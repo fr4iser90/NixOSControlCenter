@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- Dropped the stray duplicate `ui/tui/tui copy.nix`: an old copy of the TUI build script (Dec 2025) superseded by `module-manager-tui.nix` and `tui.nix`. Nothing referenced it, and as dead weight in the module tree it shipped into every deployed copy.
+
 ## [1.0.0] - 2025-12-09
 
 ### Added
