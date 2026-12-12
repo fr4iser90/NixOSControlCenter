@@ -28,6 +28,7 @@ in {
     (import ./handlers/system-logging.nix { inherit config lib pkgs systemConfig getModuleConfig getModuleApi getCurrentModuleMetadata; })
     # Keep other handlers
     ./handlers/channel-manager.nix
+    ./handlers/update-watcher.nix
     # NOTE: system-update and system-logging handlers kommen später
   ];
 

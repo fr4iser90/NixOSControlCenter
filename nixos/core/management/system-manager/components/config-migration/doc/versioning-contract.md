@@ -55,3 +55,5 @@ Bump only when hosts need cleanup (orphans, renames). Cross-module rename/merge 
 ## Why two tracks
 
 Same idea as DB schema version vs app package version: schema drifts slowly and is fleet-wide; module cleanups are frequent and isolated. Mixing them makes the GUI banner wrong and migrations non-generic.
+
+Pre-commit (`scripts/ensure-commit-docs.py`) checks the tracks separately. `schema/migrations/` must move `schema.currentVersion` and template `configVersion` together. `<module>/migrations/` must move `_module.metadata.version` and options `_version`. A schema plan never raises the module version.

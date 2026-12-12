@@ -48,6 +48,8 @@ Do **not** bump for docs-only / additive defaults / internal refactors.
 Central `plans.nix` stays `plans = []`.  
 Laws: [AGENTS.md](../../../AGENTS.md) (migrations) · details in skill below / `docs/developing/new-module.md`
 
+Code commits (anything under the module except `doc/` and other markdown) still need a new Keep-a-Changelog bullet in `<module>/CHANGELOG.md` under `## [Unreleased]` — a real sentence, not `TODO`. A bullet under an already released version does not count. `.githooks/pre-commit` runs `scripts/ensure-commit-docs.py` first: it stages that changelog when the edit stays inside Unreleased, and stages a version file when the only unstaged edit is the version string. Versions cannot move backwards. It does not bump either version. `<module>/migrations/` moves `_module.metadata.version`. `config-migration/schema/migrations/` moves `schema.currentVersion` and template `configVersion` together, needs `schema/vX.Y.nix` in the commit, and does not touch the module version. Docs-only commits skip this.
+
 ## New module checklist
 
 Follow [docs/developing/new-module.md](../../../docs/developing/new-module.md).  

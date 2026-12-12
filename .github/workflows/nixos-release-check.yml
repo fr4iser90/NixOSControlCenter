@@ -1,0 +1,80 @@
+name: NixOS release check
+
+# New stable branches (nixos-25.05, nixos-26.05, …) land about twice a year.
+# Weekly is enough. For a daily look, change the cron to "0 6 * * *".
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: nixos-release-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compare stable pin
+        id: rel
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/nixos_release_check.py --flake nixos/flake.nix --write
+
+      - name: Open pull request
+        if: steps.rel.outputs.update == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ steps.rel.outputs.latest }}
+          CURRENT: ${{ steps.rel.outputs.current }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- nixos/flake.nix; then
+            echo "No flake diff"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="nixos-release-${LATEST}"
+          existing="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')"
+          if [ -n "$existing" ]; then
+            echo "PR #${existing} already open"
+            exit 0
+          fi
+          git checkout -B "$branch"
+          git add nixos/flake.nix
+          git commit -m "chore: bump stable NixOS pin to ${LATEST}"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            git fetch origin "$branch"
+            expected="$(git rev-parse "refs/remotes/origin/${branch}")"
+            git push --force-with-lease="refs/heads/${branch}:${expected}" -u origin "HEAD:${branch}"
+          else
+            git push -u origin "HEAD:${branch}"
+          fi
+          gh pr create \
+            --title "chore: bump stable NixOS pin to ${LATEST}" \
+            --body "$(cat <<EOF
+          ## Summary
+          NixOS stable **${LATEST}** is on GitHub (home-manager \`release-${LATEST}\` exists). This updates the NCC flake pins:
+
+          - nixpkgs \`nixos-${CURRENT}\` → \`nixos-${LATEST}\`
+          - home-manager \`release-${CURRENT}\` → \`release-${LATEST}\`
+          - \`nixosRelease\` (stateVersion in this flake follows it)
+
+          Live hosts that should keep their current stateVersion can bump inputs only:
+
+          \`\`\`bash
+          sudo ncc system update-channels --bump-to ${LATEST}
+          \`\`\`
+
+          ## Test plan
+          - [ ] \`nix flake metadata\` in \`nixos/\` resolves the new pins
+          - [ ] Confirm the home-manager release branch is the one you want before merging
+          EOF
+          )"

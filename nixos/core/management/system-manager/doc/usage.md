@@ -109,6 +109,37 @@ system-manager = {
 
 Legacy name `auto-build` was renamed to `autoBuild`.
 
+### System-update watch
+
+When the desktop starts, and again on a schedule, NCC asks the **public** Git repo whether it has commits this PC does not. No GitHub account.
+
+That is separate from a new NixOS release (`nixos-25.05`, `nixos-26.05`). The release check is `ncc system check-release`. The repo gets those pins from the GitHub Action, not from this tray.
+
+**Update now** runs `ncc system update` from that repo only when GitHub is strictly ahead. A diverged history is reported and does not start an update. A failed compare is not an update. A clock time such as `09:00` still runs after the machine wakes, once that time has passed and today's check has not. NixOS release pins are not part of this command.
+
+Host defaults (`systemConfig` → `system-manager`):
+
+```nix
+components.updateWatcher = {
+  enable = true;
+  checkAtStartup = true;
+  checkInterval = "daily"; # hourly | daily | weekly | off | "09:00"
+  checkGithub = true;
+  notify = true;
+  tray.enable = true;
+  branch = "main";
+};
+```
+
+The System page gear writes the same switches for this user to `~/.config/ncc/update-watch.json`. That file wins over the host defaults and applies the next time the desktop starts.
+
+```bash
+ncc system update-check
+ncc system check-release
+```
+
+Exit `10` from `update-check` means GitHub is strictly ahead, or the histories diverged. Exit `1` means the branch tip could not be read, or the compare did not say which side is ahead. The installed commit is stored in `/var/lib/ncc/source-rev` by system update. Until that file exists, a git checkout on the same branch is used. With neither, the check does not notify.
+
 ### `enableChecks`
 
 **Type**: `bool`

@@ -1634,6 +1634,37 @@ EOF
       ${ui.messages.info "Note: running system is not switched until build succeeds."}
     fi
 
+    # Remember the commit we just installed (update-watch compares it to GitHub).
+    _ncc_stamp_source_rev() {
+      local _rev="" _branch="" _repo="https://github.com/fr4iser90/NixOSControlCenter.git" _origin=""
+      if ! command -v git >/dev/null 2>&1; then
+        return 0
+      fi
+      if [ "$source_choice" = "1" ] && [ -n "''${TEMP_DIR:-}" ] && [ -d "$TEMP_DIR/.git" ]; then
+        _rev=$(git -C "$TEMP_DIR" rev-parse HEAD 2>/dev/null || true)
+        _branch="''${SELECTED_BRANCH:-}"
+      elif [ "$source_choice" = "2" ] && [ -n "''${SOURCE_DIR:-}" ] && git -C "$SOURCE_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        _rev=$(git -C "$SOURCE_DIR" rev-parse HEAD 2>/dev/null || true)
+        _branch=$(git -C "$SOURCE_DIR" symbolic-ref --short HEAD 2>/dev/null || true)
+        _origin=$(git -C "$SOURCE_DIR" remote get-url origin 2>/dev/null || true)
+        if [ -n "$_origin" ]; then
+          _repo="$_origin"
+        fi
+      else
+        return 0
+      fi
+      if [ -z "$_rev" ]; then
+        return 0
+      fi
+      mkdir -p /var/lib/ncc
+      printf 'repo=%s\nbranch=%s\nrev=%s\n' "$_repo" "$_branch" "$_rev" > /var/lib/ncc/source-rev
+      chmod 644 /var/lib/ncc/source-rev
+      if [ "$VERBOSE" = "true" ]; then
+        ${ui.tables.keyValue "Tracked revision" "$_branch $_rev"}
+      fi
+    }
+    _ncc_stamp_source_rev
+
     # Post-sync: code cleanup + module migrate BEFORE build
     # QUIET: child → log; parent prints ONE "Migrations" badge (hybrid D).
     if [ "$DRY_RUN" != "true" ]; then

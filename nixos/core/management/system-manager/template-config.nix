@@ -15,6 +15,19 @@
   # Host policy: skip build y/n after system update and run build+switch
   autoBuild = false;
   localSourceDir = "";
+  # Desktop start + schedule: public Git repo ahead of this PC. No GitHub account.
+  # NixOS YY.MM is ncc system check-release, not this watch.
+  # Per-user overrides (no rebuild): ~/.config/ncc/update-watch.json
+  components.updateWatcher = {
+    enable = true;
+    checkAtStartup = true;
+    checkInterval = "daily"; # hourly | daily | weekly | off | HH:MM
+    checkGithub = true;
+    notify = true;
+    tray.enable = true;
+    repoUrl = "https://github.com/fr4iser90/NixOSControlCenter.git";
+    branch = "main";
+  };
   # Modules are managed via systemConfig (monolith nested attrs or split leaf files).
   # Each module has its own 'enable' option
 }

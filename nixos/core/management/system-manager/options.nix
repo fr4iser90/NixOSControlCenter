@@ -103,6 +103,60 @@ in
         description = "systemd OnCalendar expression for ncc-release-check (e.g. weekly, daily, *-*-01 10:00:00)";
       };
     };
+
+    # Desktop start / schedule: public Git repo has commits this PC does not.
+    # No GitHub account. NixOS YY.MM is ncc system check-release, not this watch.
+    components.updateWatcher = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "When the desktop starts and on a schedule, check whether the public Git repo has commits this PC does not, then notify";
+      };
+      checkAtStartup = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Check when the desktop starts";
+      };
+      checkInterval = lib.mkOption {
+        type = lib.types.str;
+        default = "daily";
+        example = "09:00";
+        description = ''
+          Repeat interval for the system-update watch.
+          hourly, daily, weekly, off, or a local time HH:MM.
+          off still checks at desktop start when checkAtStartup is true.
+        '';
+      };
+      checkGithub = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Compare the installed NCC revision with the public Git branch tip. No account";
+      };
+      notify = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Desktop notification when the public Git repo has commits this PC does not";
+      };
+      repoUrl = lib.mkOption {
+        type = lib.types.str;
+        default = "https://github.com/fr4iser90/NixOSControlCenter.git";
+        description = "Git repository the watch compares against";
+      };
+      branch = lib.mkOption {
+        type = lib.types.str;
+        default = "main";
+        description = ''
+          Branch to watch. system update records the installed branch in
+          /var/lib/ncc/source-rev; that stamp is used only when it matches
+          this branch.
+        '';
+      };
+      tray.enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Tray icon with Check now and Update now. Without a tray, checks still notify in the background";
+      };
+    };
   };
 
   # API is now defined generically above via configPath

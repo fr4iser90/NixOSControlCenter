@@ -151,6 +151,8 @@ bash scripts/install-git-hooks.sh
 
 That sets `core.hooksPath=.githooks` and installs `.git/hooks/pre-commit` (idempotent).
 
+Pre-commit runs `scripts/ensure-commit-docs.py` before the gates. Module code commits must add a `CHANGELOG.md` bullet under `## [Unreleased]`. An unstaged changelog, or a version edit that is the only unstaged change in `default.nix` / `options.nix`, is staged into the commit. The hook does not bump the version. Fixture: `tests/hooks/test-ensure-commit-docs.sh`.
+
 ## Soft / optional
 
 | Suite | When |

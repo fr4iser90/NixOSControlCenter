@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 
 from PySide6.QtCore import QProcess, QSettings, QTimer
@@ -48,6 +50,40 @@ _KEY_LOCAL = "system/localNixosPath"
 _KEY_BRANCH = "system/remoteBranch"
 _KEY_AUTO_BUILD = "system/autoBuild"
 _KEY_WITH_CHANNELS = "system/withChannels"
+_WATCH_FILE = Path.home() / ".config" / "ncc" / "update-watch.json"
+_WATCH_ETC = Path("/etc/ncc/update-watch.json")
+_WATCH_KEYS = ("enable", "checkAtStartup", "checkInterval", "notify", "tray")
+_TIME_RE = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
+
+
+def _read_json(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def load_watch_prefs() -> dict:
+    merged = {
+        "enable": True,
+        "checkAtStartup": True,
+        "checkInterval": "daily",
+        "notify": True,
+        "tray": True,
+    }
+    for src in (_read_json(_WATCH_ETC), _read_json(_WATCH_FILE)):
+        for key in _WATCH_KEYS:
+            if key in src and src[key] is not None:
+                merged[key] = src[key]
+    return merged
+
+
+def save_watch_prefs(prefs: dict) -> None:
+    _WATCH_FILE.parent.mkdir(parents=True, exist_ok=True)
+    current = _read_json(_WATCH_FILE)
+    current.update(prefs)
+    _WATCH_FILE.write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")
 
 
 def _default_local_nixos() -> str:
@@ -82,7 +118,7 @@ class SystemSettingsDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("System settings")
         self.setStyleSheet(APP_STYLE)
-        self.resize(520, 280)
+        self.resize(560, 520)
         self._settings = QSettings(_SETTINGS_ORG, _SETTINGS_APP)
 
         root = QVBoxLayout(self)
@@ -129,6 +165,66 @@ class SystemSettingsDialog(QDialog):
         form.addRow(opts_w)
         root.addWidget(sync_box)
 
+        watch = load_watch_prefs()
+        watch_box = QGroupBox("Update watch")
+        watch_form = QFormLayout(watch_box)
+        watch_tip = QLabel(
+            "Asks the public Git repo if it has commits this PC does not. "
+            "No GitHub account. Check at startup means when the desktop starts. "
+            "Update now runs only when that repo is strictly ahead. "
+            "A new NixOS version (25.05, 26.05) is separate: ncc system check-release. "
+            "Saved for this user; applies the next time the desktop starts."
+        )
+        watch_tip.setObjectName("nccPageSubtitle")
+        watch_tip.setWordWrap(True)
+        watch_form.addRow(watch_tip)
+
+        self.watch_enable = QCheckBox("Watch for updates")
+        self.watch_enable.setChecked(bool(watch.get("enable", True)))
+        self.watch_startup = QCheckBox("Check at startup")
+        self.watch_startup.setChecked(bool(watch.get("checkAtStartup", True)))
+        self.watch_notify = QCheckBox("Desktop notification")
+        self.watch_notify.setChecked(bool(watch.get("notify", True)))
+        self.watch_tray = QCheckBox("Tray icon")
+        self.watch_tray.setChecked(bool(watch.get("tray", True)))
+        flags = QHBoxLayout()
+        flags.addWidget(self.watch_enable)
+        flags.addWidget(self.watch_startup)
+        flags.addWidget(self.watch_notify)
+        flags.addWidget(self.watch_tray)
+        flags.addStretch(1)
+        flags_w = QWidget()
+        flags_w.setLayout(flags)
+        watch_form.addRow(flags_w)
+
+        self.watch_interval = QComboBox()
+        for label, value in (
+            ("Off", "off"),
+            ("Hourly", "hourly"),
+            ("Daily", "daily"),
+            ("Weekly", "weekly"),
+            ("Every day at", "at"),
+        ):
+            self.watch_interval.addItem(label, value)
+        interval = str(watch.get("checkInterval") or "daily")
+        self.watch_time = QLineEdit()
+        self.watch_time.setPlaceholderText("09:00")
+        if _TIME_RE.fullmatch(interval):
+            self.watch_interval.setCurrentIndex(self.watch_interval.findData("at"))
+            self.watch_time.setText(interval)
+        else:
+            idx = self.watch_interval.findData(interval)
+            self.watch_interval.setCurrentIndex(idx if idx >= 0 else 2)
+        self.watch_interval.currentIndexChanged.connect(self._sync_watch_time)
+        when = QHBoxLayout()
+        when.addWidget(self.watch_interval)
+        when.addWidget(self.watch_time)
+        when_w = QWidget()
+        when_w.setLayout(when)
+        watch_form.addRow("Repeat", when_w)
+        self._sync_watch_time()
+        root.addWidget(watch_box)
+
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(self.reject)
         buttons.accepted.connect(self.accept)
@@ -143,6 +239,29 @@ class SystemSettingsDialog(QDialog):
         self._settings.setValue(_KEY_AUTO_BUILD, self.auto_build.isChecked())
         self._settings.setValue(_KEY_WITH_CHANNELS, self.with_channels.isChecked())
         self._settings.sync()
+        save_watch_prefs(
+            {
+                "enable": self.watch_enable.isChecked(),
+                "checkAtStartup": self.watch_startup.isChecked(),
+                "checkInterval": self._watch_interval_value(),
+                "notify": self.watch_notify.isChecked(),
+                "tray": self.watch_tray.isChecked(),
+                "branch": self.branch.currentText().strip() or "main",
+            }
+        )
+
+    def _sync_watch_time(self) -> None:
+        self.watch_time.setEnabled(self.watch_interval.currentData() == "at")
+
+    def _watch_interval_value(self) -> str:
+        kind = self.watch_interval.currentData()
+        if kind == "at":
+            text = self.watch_time.text().strip()
+            match = _TIME_RE.fullmatch(text)
+            if match:
+                return f"{int(match.group(1)):02d}:{match.group(2)}"
+            return "daily"
+        return str(kind or "daily")
 
     def sync_values(self) -> dict:
         self.persist()
@@ -230,6 +349,11 @@ class SystemPage(DomainPage):
             "Check versions",
             lambda: self._run_quick(("check-versions",), "Check versions", False),
             ncc=("system", "check-versions"),
+        )
+        self.add_action(
+            "Check for updates",
+            self._check_updates,
+            ncc=("system", "update-check"),
         )
         self.add_action(
             "Validate config",
@@ -1017,6 +1141,23 @@ class SystemPage(DomainPage):
             on_done=_done,
             follow_target=True,
         )
+
+    def _check_updates(self) -> None:
+        if self.set_busy():
+            return
+        proc = self.run_ncc(
+            "system",
+            "update-check",
+            follow_target=True,
+            show_error=False,
+        )
+        text = strip_ansi(((proc.stdout or "") + (proc.stderr or "")).strip())
+        if proc.returncode == 10:
+            info(self, "System update", text or "The public repo has commits this PC does not.")
+        elif proc.returncode != 0:
+            error(self, "Check for updates", text or "Check failed.")
+        else:
+            info(self, "Up to date", text or "Nothing newer.")
 
     def _run_quick(self, args: tuple[str, ...], label: str, need_confirm: bool) -> None:
         if self.set_busy():

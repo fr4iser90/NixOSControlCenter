@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Wire Git pre-commit → tests/run-gates.sh (like deepseek-harness postinstall).
+# Wire Git pre-commit → changelog/version staging, then tests/run-gates.sh.
 # Idempotent. No Node/lefthook — plain Git.
 #
 # Called automatically from:

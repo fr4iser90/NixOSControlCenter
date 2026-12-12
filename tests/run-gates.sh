@@ -33,6 +33,7 @@ run() {
   fi
 }
 
+run "commit-docs" bash "$ROOT/tests/hooks/test-ensure-commit-docs.sh"
 run "ncc-nix" bash "$ROOT/tests/gates/validate-ncc-nix.sh"
 run "ncc-assistant-python" bash "$ROOT/tests/gates/validate-ncc-assistant-python.sh"
 

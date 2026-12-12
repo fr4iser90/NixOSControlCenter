@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Desktop system-update watch compares the installed revision with the public Git repo, notifies when GitHub is strictly ahead or the histories diverged, and starts a system update only for a fast-forward. NixOS stable releases stay on `ncc system check-release`.
+
 ## [1.0.0] - 2025-12-09
 
 ### Added

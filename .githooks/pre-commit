@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Pre-commit → full hard gates (migrations, systemConfig, catalog, GUI, …).
+# Pre-commit: stage module CHANGELOG + version-only edits, then full hard gates.
 # Auto-wired by scripts/install-git-hooks.sh (also self-heals via run-gates).
 # Do not require a manual `git config core.hooksPath` — the installer does that.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+python3 "$ROOT/scripts/ensure-commit-docs.py" --repo "$ROOT"
 exec bash "$ROOT/tests/run-gates.sh"

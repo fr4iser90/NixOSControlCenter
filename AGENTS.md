@@ -19,13 +19,15 @@ Hosts deploy the **`nixos/`** tree via `ncc system-update` (not the whole git ro
 6. Bash in Nix `''` strings: shell vars as `''${VAR}`; Nix as `${pkgs…}`.
 7. Version bump + `<module>/migrations/` only when hosts need cleanup — not for docs/additive defaults.
 8. Tests only under repo-root `tests/` — never `nixos/**/test_*.py` (would deploy).
+9. A commit that changes module code includes a new `## [Unreleased]` bullet in that module's `CHANGELOG.md`. `.githooks/pre-commit` stages a written changelog and a version-only edit so they stay in the commit. Config schema (`currentVersion` / `configVersion`) and module version (`_module.metadata.version`) stay separate tracks. Version bumps stay law 7.
 
 ## Layout
 
 ```
 AGENTS.md                        # ← you are here (all agents)
 .agents/skills/*/SKILL.md        # portable workflow skills
-.githooks/pre-commit             # real Git hooks
+.githooks/pre-commit             # changelog/version staging, then gates
+scripts/ensure-commit-docs.py    # stages CHANGELOG + version-only edits
 scripts/install-git-hooks.sh     # wires core.hooksPath → .githooks
 nixos/…
 tests/

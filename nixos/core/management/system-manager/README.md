@@ -13,6 +13,7 @@ The System Manager module is a **core module** that provides system-level manage
 - **Health Checks**: System health monitoring and checks
 - **Config Migration**: Automatic configuration migration
 - **Version Checking**: NixOS version compatibility checking
+- **System-update watch**: desktop start / schedule, public Git repo ahead of this PC, notification, tray
 - **Deprecation Warnings**: Warnings for deprecated configurations
 - **API Access**: APIs for backup, config helpers, and more
 

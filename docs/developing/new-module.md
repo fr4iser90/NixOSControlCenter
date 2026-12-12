@@ -222,6 +222,8 @@ Default: **no** version bump for docs, additive options, or internal refactors.
 
 Bump `_version` / metadata `version` **and** add `<module>/migrations/vFROM-to-vTO.nix` only when hosts need cleanup (deleted packaging-sensitive paths, renames, breaking options).
 
+Code changes still need a bullet under `## [Unreleased]` in `CHANGELOG.md` even when the version stays put. The pre-commit hook blocks the commit otherwise and stages the changelog if it is already written.
+
 ```nix
 # migrations/v1.0.0-to-v1.1.0.nix
 { lib }: {

@@ -3,7 +3,7 @@
 
   inputs = {
     # SSOT stable release: keep nixpkgs-stable, home-manager-stable, and stateVersion in sync.
-    # Repo bump: shell/scripts/checks/system/check-nixos-version.sh
+    # Repo bump: .github/workflows/nixos-release-check.yml (weekly PR)
     # Live hosts: ncc system update-channels --bump-to YY.MM (inputs only; stateVersion unchanged)
     nixpkgs-stable.url = "github:NixOS/nixpkgs/nixos-26.05";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";

@@ -9,6 +9,9 @@
 | Command | Purpose | Dry-run | Needs root |
 |---------|---------|---------|------------|
 | `ncc system update` | Sync tree from local/remote + merge host flake extras | `--dry-run` / `-d` | yes (except dry-run) |
+| `ncc system update-check` | Public Git repo has commits this PC does not | `--json` | no |
+| `ncc system update-watch` | Tray or background check when the desktop starts | — | no |
+| `ncc system check-release` | Newer NixOS stable (25.05, 26.05, …) | `--json` | no |
 | `ncc system update-modules` | Module tree update | `--dry-run` | yes |
 | `ncc system migrate-config` | Schema / platform heal | via `ncc-config-check --dry-run` | yes |
 | `ncc-config-check` | Validate (+ migrate unless dry-run) | `--dry-run` | no for dry-run |
