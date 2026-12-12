@@ -93,6 +93,34 @@ class UpdateWatchScheduleTest(unittest.TestCase):
         )
         self.assertIsNone(argv)
 
+    def test_end_user_text_hides_the_repository(self) -> None:
+        msg = self.mod.end_user_message
+        self.assertEqual(msg("update-available", "main"), "NixOS update available")
+        self.assertEqual(
+            msg("update-available", "develop"),
+            "NixOS update available (Development)",
+        )
+        self.assertEqual(
+            msg("update-available", "experimental"),
+            "NixOS update available (Experimental)",
+        )
+        self.assertEqual(msg("current", "main"), "NixOS is up to date")
+        self.assertEqual(msg("local-ahead", "develop"), "NixOS is up to date (Development)")
+        self.assertNotIn("GitHub", msg("diverged", "develop"))
+        self.assertTrue(self.mod.tray_should_show("update-available"))
+        self.assertTrue(self.mod.tray_should_show("diverged"))
+        self.assertFalse(self.mod.tray_should_show("current"))
+        self.assertFalse(self.mod.tray_should_show("local-ahead"))
+
+    def test_display_choice_covers_wayland_and_x11(self) -> None:
+        choose = self.mod.choose_display
+        self.assertEqual(choose("wayland", "wayland-1", ":0"), ("WAYLAND_DISPLAY", "wayland-1"))
+        self.assertEqual(choose("", "wayland-1", ":0"), ("WAYLAND_DISPLAY", "wayland-1"))
+        self.assertEqual(choose("x11", "wayland-1", ":0"), ("DISPLAY", ":0"))
+        self.assertEqual(choose("x11", None, ":1"), ("DISPLAY", ":1"))
+        self.assertEqual(choose("", None, ":0"), ("DISPLAY", ":0"))
+        self.assertIsNone(choose("wayland", None, None))
+
     def test_rejects_bad_branch(self) -> None:
         argv = self.mod.update_argv(
             {"branch": "main"},

@@ -154,7 +154,7 @@ in
       tray.enable = lib.mkOption {
         type = lib.types.bool;
         default = true;
-        description = "Tray icon with Check now and Update now. Without a tray, checks still notify in the background";
+        description = "Tray icon when a NixOS update is available for the channel this PC uses. Hidden while up to date. Without a tray, checks still notify in the background";
       };
     };
   };

@@ -81,11 +81,11 @@ in {
           Foreground entry for the user service started when the desktop
           starts, if system-manager.components.updateWatcher.enable is true.
 
-          Shows a tray icon when a graphical session is available and tray
-          is enabled. Otherwise checks in the background and sends a
-          desktop notification when GitHub is strictly ahead or the histories
-          diverged. Update now runs system update only when GitHub is strictly
-          ahead. It does not bump the NixOS release.
+          The tray icon appears when a NixOS update is available for the
+          channel this PC already uses (Stable, Development, or Experimental).
+          It stays hidden while NixOS is up to date. Update now runs a system
+          update for that channel. It does not switch release numbers
+          (25.05, 26.05). That is ncc system check-release.
 
           Per-user overrides: ~/.config/ncc/update-watch.json
           Host defaults:      /etc/ncc/update-watch.json

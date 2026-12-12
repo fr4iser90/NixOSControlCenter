@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Desktop system-update watch compares the installed revision with the public Git repo, notifies when GitHub is strictly ahead or the histories diverged, and starts a system update only for a fast-forward. NixOS stable releases stay on `ncc system check-release`.
+- The update tray attaches to the running session: a Wayland socket, or an X11 `DISPLAY` socket. `XDG_SESSION_TYPE=x11` selects X11 when both exist.
+- The tray stays hidden while NixOS is up to date. When an update exists it says "NixOS update available", with Development or Experimental when that is the channel this PC uses. Stable and Development are checked separately.
 
 ## [1.0.0] - 2025-12-09
 

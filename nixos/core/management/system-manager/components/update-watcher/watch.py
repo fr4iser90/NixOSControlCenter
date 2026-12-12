@@ -5,7 +5,8 @@ Host defaults: /etc/ncc/update-watch.json
 This user:     ~/.config/ncc/update-watch.json (GUI settings override)
 
 The check itself is ``ncc-update-check``: public Git repo ahead of this PC.
-No GitHub account. NixOS YY.MM is ``ncc system check-release``, not this watch.
+The tray says whether this PC's NixOS channel has an update.
+A new release number (25.05, 26.05) is ``ncc system check-release``.
 """
 
 from __future__ import annotations
@@ -40,11 +41,20 @@ DEFAULTS: dict = {
 _TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})$")
 _BRANCH_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
 _PERIODS = {"hourly": 3600.0, "daily": 86400.0, "weekly": 604800.0}
-# Notify when GitHub is ahead or the histories diverged.
-# Update now only when GitHub is a fast-forward ahead of this PC.
+# Notify when this PC's channel has an update, or the channel and this PC differ.
+# Update now only when that channel is a straight update of this PC.
 _NOTIFY = {"update-available", "diverged"}
 _UPDATE = {"update-available"}
+_TRAY_VISIBLE = {"update-available", "diverged"}
 _POLL_SECONDS = 30.0
+_CHANNEL_NOTES = {
+    "main": "",
+    "master": "",
+    "develop": " (Development)",
+    "dev": " (Development)",
+    "development": " (Development)",
+    "experimental": " (Experimental)",
+}
 
 
 def log(msg: str) -> None:
@@ -162,6 +172,43 @@ def fingerprint(report: dict) -> str:
     )
 
 
+def channel_note(branch: str) -> str:
+    """End-user label for the channel this PC follows. Stable stays unlabeled."""
+    key = (branch or "").strip()
+    if key in _CHANNEL_NOTES:
+        return _CHANNEL_NOTES[key]
+    if not key:
+        return ""
+    return f" ({key})"
+
+
+def end_user_message(status: str, branch: str = "") -> str:
+    """What the tray and the notification say. No repository wording."""
+    note = channel_note(branch)
+    if status == "update-available":
+        return f"NixOS update available{note}"
+    if status == "diverged":
+        return (
+            f"This PC does not match its NixOS update channel{note}. "
+            "Update was not started."
+        )
+    if status in ("error", "differs"):
+        return "Could not check for a NixOS update"
+    if status == "untracked":
+        return "No NixOS version recorded on this PC yet"
+    return f"NixOS is up to date{note}"
+
+
+def tray_should_show(status: str) -> bool:
+    """The icon appears when this PC's NixOS channel has something to look at."""
+    return status in _TRAY_VISIBLE
+
+
+def _github(report: dict) -> dict:
+    github = report.get("github")
+    return github if isinstance(github, dict) else {}
+
+
 def report_summary(report: dict) -> str:
     summary = str(report.get("summary") or "").strip()
     if summary:
@@ -186,13 +233,11 @@ def run_check(cfg: dict) -> dict:
     if not cfg.get("checkGithub", True):
         cmd.append("--skip-github")
     env = os.environ.copy()
-    branch = str(cfg.get("branch") or "main")
-    repo = str(cfg.get("repoUrl") or "")
+    # The installed channel (source-rev: main, develop, experimental, …) wins.
+    # A host default is only the fallback before the first system update.
+    env.pop("NCC_WATCH_BRANCH", None)
+    env.pop("NCC_WATCH_REPO", None)
     local_dir = str(cfg.get("localSourceDir") or "")
-    if branch:
-        env["NCC_WATCH_BRANCH"] = branch
-    if repo:
-        env["NCC_WATCH_REPO"] = repo
     if local_dir:
         env["NCC_WATCH_LOCAL_DIR"] = local_dir
     try:
@@ -239,18 +284,21 @@ def notify(title: str, body: str) -> None:
 
 
 def actionable(report: dict) -> bool:
-    github = report.get("github") if isinstance(report.get("github"), dict) else {}
-    return str(github.get("status") or "") in _NOTIFY
+    return str(_github(report).get("status") or "") in _NOTIFY
 
 
 def handle_report(cfg: dict, report: dict, *, manual: bool) -> None:
-    summary = report_summary(report)
+    github = _github(report)
+    summary = end_user_message(
+        str(github.get("status") or report.get("status") or ""),
+        str(github.get("branch") or ""),
+    )
     log(summary.replace("\n", " | "))
     state = load_state()
     fp = fingerprint(report)
     should_notify = bool(cfg.get("notify", True)) and actionable(report)
     if should_notify and (manual or fp != state.get("fingerprint")):
-        notify("System update", summary)
+        notify("NixOS update", summary)
         state["fingerprint"] = fp
     elif not actionable(report):
         state["fingerprint"] = fp
@@ -261,7 +309,7 @@ def handle_report(cfg: dict, report: dict, *, manual: bool) -> None:
 
 def update_argv(cfg: dict, report: dict) -> list[str] | None:
     """System update from the public repo. Does not bump the NixOS release."""
-    github = report.get("github") if isinstance(report.get("github"), dict) else {}
+    github = _github(report)
     gh_status = str(github.get("status") or "")
     branch = str(github.get("branch") or cfg.get("branch") or "main")
     if gh_status not in _UPDATE:
@@ -315,17 +363,14 @@ def terminal_argv(command: str) -> list[str] | None:
 def launch_update(cfg: dict, report: dict) -> None:
     argv = update_argv(cfg, report)
     if not argv:
-        github = report.get("github") if isinstance(report.get("github"), dict) else {}
-        status = str(github.get("status") or "")
-        if status == "diverged":
-            notify(
-                "System update",
-                "GitHub and this PC have diverged. Update now stays off.",
-            )
-        elif status == "differs":
-            notify("System update", "Could not tell whether GitHub is ahead.")
-        else:
-            notify("System update", "The public repo matches this PC.")
+        github = _github(report)
+        notify(
+            "NixOS update",
+            end_user_message(
+                str(github.get("status") or report.get("status") or ""),
+                str(github.get("branch") or ""),
+            ),
+        )
         return
     command = " ".join(shlex.quote(part) for part in argv)
     command += '; echo; read -r -p "Press Enter to close..." _'
@@ -339,36 +384,123 @@ def launch_update(cfg: dict, report: dict) -> None:
     subprocess.Popen(term, start_new_session=True)
 
 
-def _adopt_display_from_runtime() -> bool:
-    """Set WAYLAND_DISPLAY from the socket file when the variable is unset.
+_X11_DIR = "/tmp/.X11-unix"
+_X11_NAME = re.compile(r"^X(\d+)$")
 
-    A user service does not receive WAYLAND_DISPLAY from the compositor.
-    The newest socket named ``wayland-N`` in ``$XDG_RUNTIME_DIR`` is the display.
+
+def choose_display(
+    session: str, wayland_name: str | None, x11_display: str | None
+) -> tuple[str, str] | None:
+    """Pick the display variable for this session.
+
+    ``XDG_SESSION_TYPE=x11`` with an X socket selects ``DISPLAY``.
+    A Wayland socket selects ``WAYLAND_DISPLAY`` in every other case, including
+    when XWayland also created an X socket. X11 is used when it is the only socket.
+    """
+    if (session or "").strip().lower() == "x11" and x11_display:
+        return ("DISPLAY", x11_display)
+    if wayland_name:
+        return ("WAYLAND_DISPLAY", wayland_name)
+    if x11_display:
+        return ("DISPLAY", x11_display)
+    return None
+
+
+def _newest_owned_socket(directory: str, accept) -> str | None:
+    """Return the accepted name of the newest socket in ``directory`` owned by this user."""
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return None
+    newest: tuple[float, str] | None = None
+    uid = os.getuid()
+    for name in names:
+        chosen = accept(name)
+        if not chosen:
+            continue
+        path = os.path.join(directory, name)
+        try:
+            st = os.stat(path, follow_symlinks=False)
+        except OSError:
+            continue
+        if st.st_uid != uid or not stat.S_ISSOCK(st.st_mode):
+            continue
+        if newest is None or st.st_mtime >= newest[0]:
+            newest = (st.st_mtime, chosen)
+    return None if newest is None else newest[1]
+
+
+def _wayland_socket_name(name: str) -> str | None:
+    if name.startswith("wayland-") and not name.endswith(".lock"):
+        return name
+    return None
+
+
+def _x11_display_name(name: str) -> str | None:
+    match = _X11_NAME.fullmatch(name)
+    if match is None:
+        return None
+    return f":{match.group(1)}"
+
+
+def _adopt_xauthority() -> None:
+    """Point XAUTHORITY at this user's cookie when the session did not export it."""
+    if os.environ.get("XAUTHORITY"):
+        return
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or ""
+    newest: tuple[float, str] | None = None
+    if runtime:
+        try:
+            names = os.listdir(runtime)
+        except OSError:
+            names = []
+        uid = os.getuid()
+        for name in names:
+            if name != ".Xauthority" and not name.startswith("xauth"):
+                continue
+            path = os.path.join(runtime, name)
+            try:
+                st = os.stat(path, follow_symlinks=False)
+            except OSError:
+                continue
+            if st.st_uid != uid or not stat.S_ISREG(st.st_mode):
+                continue
+            if newest is None or st.st_mtime >= newest[0]:
+                newest = (st.st_mtime, path)
+    if newest is not None:
+        os.environ["XAUTHORITY"] = newest[1]
+        return
+    home_auth = os.path.join(os.path.expanduser("~"), ".Xauthority")
+    try:
+        st = os.stat(home_auth, follow_symlinks=False)
+    except OSError:
+        return
+    if st.st_uid == os.getuid() and stat.S_ISREG(st.st_mode):
+        os.environ["XAUTHORITY"] = home_auth
+
+
+def _adopt_display_from_runtime() -> bool:
+    """Set WAYLAND_DISPLAY or DISPLAY from the socket when neither variable is set.
+
+    A user service receives neither variable from the compositor.
+    Wayland uses the newest ``wayland-N`` socket in ``$XDG_RUNTIME_DIR``.
+    X11 uses the newest ``X<N>`` socket in ``/tmp/.X11-unix`` as ``DISPLAY=:<N>``.
     """
     if os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"):
         return True
     runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
     os.environ.setdefault("XDG_RUNTIME_DIR", runtime)
-    newest: tuple[float, str] | None = None
-    try:
-        names = os.listdir(runtime)
-    except OSError:
-        names = []
-    for name in names:
-        if not name.startswith("wayland-") or name.endswith(".lock"):
-            continue
-        path = os.path.join(runtime, name)
-        try:
-            st = os.stat(path, follow_symlinks=False)
-        except OSError:
-            continue
-        if not stat.S_ISSOCK(st.st_mode):
-            continue
-        if newest is None or st.st_mtime >= newest[0]:
-            newest = (st.st_mtime, name)
-    if newest is None:
+    picked = choose_display(
+        os.environ.get("XDG_SESSION_TYPE") or "",
+        _newest_owned_socket(runtime, _wayland_socket_name),
+        _newest_owned_socket(_X11_DIR, _x11_display_name),
+    )
+    if picked is None:
         return False
-    os.environ["WAYLAND_DISPLAY"] = newest[1]
+    key, value = picked
+    os.environ[key] = value
+    if key == "DISPLAY":
+        _adopt_xauthority()
     return True
 
 
@@ -428,9 +560,10 @@ def run_tray(cfg: dict) -> int:
 
     bridge = Bridge()
     tray = QSystemTrayIcon(_icon("unknown"))
-    tray.setToolTip("NCC update watch")
+    tray.setToolTip("NixOS update")
+    tray.hide()
     menu = QMenu()
-    status_action = menu.addAction("Checking…")
+    status_action = menu.addAction("NixOS update")
     status_action.setEnabled(False)
     check_action = menu.addAction("Check now")
     update_action = menu.addAction("Update now")
@@ -445,13 +578,18 @@ def run_tray(cfg: dict) -> int:
 
     def apply_report(report: dict, manual: bool) -> None:
         state["report"] = report
-        status = str(report.get("status") or "unknown")
-        summary = report_summary(report)
-        tray.setIcon(_icon(status))
-        tray.setToolTip(summary.replace("\n", " — ")[:200] or "NCC update watch")
-        status_action.setText(summary.split("\n", 1)[0][:80] or status)
+        github = _github(report)
+        status = str(github.get("status") or report.get("status") or "")
+        text = end_user_message(status, str(github.get("branch") or ""))
         update_action.setEnabled(update_argv(load_config(), report) is not None)
         handle_report(load_config(), report, manual=manual)
+        if tray_should_show(status):
+            tray.setIcon(_icon(status))
+            tray.setToolTip(text[:200])
+            status_action.setText(text[:80])
+            tray.show()
+        else:
+            tray.hide()
 
     def on_ready(report: object, manual: bool) -> None:
         state["busy"] = False
@@ -491,7 +629,6 @@ def run_tray(cfg: dict) -> int:
         if reason == QSystemTrayIcon.ActivationReason.Trigger
         else None
     )
-    tray.show()
     if cfg.get("checkAtStartup", True):
         QTimer.singleShot(1500, lambda: check_async(False))
     else:

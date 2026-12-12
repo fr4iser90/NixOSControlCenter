@@ -111,11 +111,23 @@ Legacy name `auto-build` was renamed to `autoBuild`.
 
 ### System-update watch
 
-When the desktop starts, and again on a schedule, NCC asks the **public** Git repo whether it has commits this PC does not. No GitHub account.
+When the desktop starts, and again on a schedule, NCC checks whether **this PC's NixOS** has an update on the channel it already uses. The tray icon appears only then, with the text **NixOS update available**. While the system is up to date, the icon stays hidden.
 
-That is separate from a new NixOS release (`nixos-25.05`, `nixos-26.05`). The release check is `ncc system check-release`. The repo gets those pins from the GitHub Action, not from this tray.
+The channel is the one the last system update installed:
 
-**Update now** runs `ncc system update` from that repo only when GitHub is strictly ahead. A diverged history is reported and does not start an update. A failed compare is not an update. A clock time such as `09:00` still runs after the machine wakes, once that time has passed and today's check has not. NixOS release pins are not part of this command.
+| What the PC is on | Tray text when an update exists |
+| --- | --- |
+| Stable (`main`) | NixOS update available |
+| Development (`develop`) | NixOS update available (Development) |
+| Experimental | NixOS update available (Experimental) |
+
+A PC on Development is not offered Stable updates, and the other way around. The channel changes when a system update installs that channel.
+
+That is separate from a new NixOS release number (`nixos-25.05`, `nixos-26.05`). That check is `ncc system check-release`.
+
+**Update now** runs a system update for this PC's channel. If this PC and that channel have diverged, the tray says the update was not started. A failed check does not show the icon. A clock time such as `09:00` still runs after the machine wakes, once that time has passed and today's check has not.
+
+The icon uses the session that is running: a Wayland socket on Hyprland, Sway, Plasma, and GNOME, or an X11 socket on Plasma X11, XFCE, and i3. It shows up in that desktop's tray (waybar, a Plasma panel, xfce4-panel, polybar).
 
 Host defaults (`systemConfig` → `system-manager`):
 
@@ -138,7 +150,7 @@ ncc system update-check
 ncc system check-release
 ```
 
-Exit `10` from `update-check` means GitHub is strictly ahead, or the histories diverged. Exit `1` means the branch tip could not be read, or the compare did not say which side is ahead. The installed commit is stored in `/var/lib/ncc/source-rev` by system update. Until that file exists, a git checkout on the same branch is used. With neither, the check does not notify.
+Exit `10` from `update-check` means a NixOS update is available on this PC's channel, or the channel and this PC differ. Exit `1` means the check failed. The installed channel and version are stored in `/var/lib/ncc/source-rev` by system update. Until that file exists, the check does not show the tray.
 
 ### `enableChecks`
 

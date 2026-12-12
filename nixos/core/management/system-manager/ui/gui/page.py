@@ -56,6 +56,25 @@ _WATCH_KEYS = ("enable", "checkAtStartup", "checkInterval", "notify", "tray")
 _TIME_RE = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
 
 
+def _select_channel(box, stored: str) -> None:
+    stored = (stored or "main").strip()
+    idx = box.findData(stored)
+    if idx >= 0:
+        box.setCurrentIndex(idx)
+        return
+    box.setCurrentText(stored)
+
+
+def _channel_name(box) -> str:
+    text = box.currentText().strip()
+    idx = box.findText(text)
+    if idx >= 0:
+        data = box.itemData(idx)
+        if isinstance(data, str) and data:
+            return data
+    return text or "main"
+
+
 def _read_json(path: Path) -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -141,10 +160,14 @@ class SystemSettingsDialog(QDialog):
 
         self.branch = QComboBox()
         self.branch.setEditable(True)
-        for b in ("main", "develop", "experimental"):
-            self.branch.addItem(b)
-        self.branch.setCurrentText(str(self._settings.value(_KEY_BRANCH, "main")))
-        form.addRow("GitHub branch", self.branch)
+        for label, value in (
+            ("Stable", "main"),
+            ("Development", "develop"),
+            ("Experimental", "experimental"),
+        ):
+            self.branch.addItem(label, value)
+        _select_channel(self.branch, str(self._settings.value(_KEY_BRANCH, "main")))
+        form.addRow("Update channel", self.branch)
 
         opts = QHBoxLayout()
         self.auto_build = QCheckBox("Build && switch after sync")
@@ -169,10 +192,11 @@ class SystemSettingsDialog(QDialog):
         watch_box = QGroupBox("Update watch")
         watch_form = QFormLayout(watch_box)
         watch_tip = QLabel(
-            "Asks the public Git repo if it has commits this PC does not. "
-            "No GitHub account. Check at startup means when the desktop starts. "
-            "Update now runs only when that repo is strictly ahead. "
-            "A new NixOS version (25.05, 26.05) is separate: ncc system check-release. "
+            "The tray icon appears when a NixOS update is available for the channel "
+            "this PC already uses: Stable, Development, or Experimental. "
+            "While NixOS is up to date, the icon stays hidden. "
+            "Check at startup means when the desktop starts. "
+            "A new release number (25.05, 26.05) is a separate check. "
             "Saved for this user; applies the next time the desktop starts."
         )
         watch_tip.setObjectName("nccPageSubtitle")
@@ -235,7 +259,7 @@ class SystemSettingsDialog(QDialog):
 
     def persist(self) -> None:
         self._settings.setValue(_KEY_LOCAL, self.local_path.text().strip())
-        self._settings.setValue(_KEY_BRANCH, self.branch.currentText().strip() or "main")
+        self._settings.setValue(_KEY_BRANCH, _channel_name(self.branch))
         self._settings.setValue(_KEY_AUTO_BUILD, self.auto_build.isChecked())
         self._settings.setValue(_KEY_WITH_CHANNELS, self.with_channels.isChecked())
         self._settings.sync()
@@ -246,7 +270,6 @@ class SystemSettingsDialog(QDialog):
                 "checkInterval": self._watch_interval_value(),
                 "notify": self.watch_notify.isChecked(),
                 "tray": self.watch_tray.isChecked(),
-                "branch": self.branch.currentText().strip() or "main",
             }
         )
 
@@ -267,7 +290,7 @@ class SystemSettingsDialog(QDialog):
         self.persist()
         return {
             "local_path": self.local_path.text().strip(),
-            "branch": self.branch.currentText().strip() or "main",
+            "branch": _channel_name(self.branch),
             "auto_build": self.auto_build.isChecked(),
             "with_channels": self.with_channels.isChecked(),
         }
@@ -1153,7 +1176,7 @@ class SystemPage(DomainPage):
         )
         text = strip_ansi(((proc.stdout or "") + (proc.stderr or "")).strip())
         if proc.returncode == 10:
-            info(self, "System update", text or "The public repo has commits this PC does not.")
+            info(self, "NixOS update", text or "NixOS update available.")
         elif proc.returncode != 0:
             error(self, "Check for updates", text or "Check failed.")
         else:

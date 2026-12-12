@@ -12,9 +12,9 @@ let
   localDefault = lib.escapeShellArg localSourceDir;
 
   # Exit codes:
-  #   0  = nothing to install (current, local-ahead, untracked, or compare unknown)
-  #  10  = GitHub is strictly ahead, or the histories diverged
-  #   1  = the branch tip could not be read, or the compare did not say which side is ahead
+  #   0  = this PC is up to date, or no version is recorded yet
+  #  10  = a NixOS update is available on this PC's channel, or the channel differs
+  #   1  = the check failed
   checkScript = pkgs.writeScriptBin "ncc-update-check" ''
     #!${pkgs.bash}/bin/bash
     set -euo pipefail
@@ -49,8 +49,8 @@ let
           ;;
         --help|-h)
           echo "Usage: ncc system update-check [--quiet] [--json] [--branch NAME] [--repo URL] [--skip-github]"
-          echo "Exit 0 = repo matches this PC, 10 = public repo is ahead, 1 = error"
-          echo "NixOS release (25.05, 26.05, …): ncc system check-release"
+          echo "Exit 0 = this PC is up to date, 10 = a NixOS update is available or the channel differs, 1 = the check failed"
+          echo "A new NixOS release number (25.05, 26.05, …): ncc system check-release"
           exit 0
           ;;
         *)
@@ -148,27 +148,37 @@ let
       fi
     }
 
+    channel_note() {
+      case "$BRANCH" in
+        main|master) printf '%s' "" ;;
+        develop|dev|development) printf '%s' " (Development)" ;;
+        experimental) printf '%s' " (Experimental)" ;;
+        *) printf '%s' " ($BRANCH)" ;;
+      esac
+    }
+    NOTE="$(channel_note)"
+
     if [ "$CHECK_GITHUB" -eq 1 ]; then
       if [ "$QUIET" -eq 0 ] && [ "$JSON" -eq 0 ]; then
-        ${ui.messages.loading "Checking GitHub ($BRANCH)..."}
+        ${ui.messages.loading "Checking for a NixOS update..."}
       fi
       LS=$(${timeout} 20 ${git} ls-remote --heads "$REPO" "refs/heads/$BRANCH" 2>/dev/null || true)
       GH_REMOTE=$(printf '%s\n' "$LS" | ${pkgs.coreutils}/bin/head -1 | ${pkgs.coreutils}/bin/cut -f1)
       if ! is_sha "$GH_REMOTE"; then
         GH_STATUS="error"
         HARD_FAIL=1
-        add_summary "Could not fetch GitHub branch $BRANCH"
+        add_summary "Could not check for a NixOS update"
       elif [ -z "$LOCAL_SHA" ]; then
         GH_STATUS="untracked"
-        add_summary "GitHub $BRANCH is $GH_REMOTE — no installed revision yet"
+        add_summary "No NixOS version recorded on this PC yet"
       elif [ "$LOCAL_SHA" = "$GH_REMOTE" ]; then
         GH_STATUS="current"
-        add_summary "GitHub $BRANCH matches this system"
+        add_summary "NixOS is up to date$NOTE"
       else
         SLUG=$(slug "$REPO")
         if ! printf '%s' "$SLUG" | ${grep} -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'; then
           GH_STATUS="differs"
-          add_summary "Could not compare $BRANCH (repository is not a GitHub owner/name)"
+          add_summary "Could not check for a NixOS update"
         else
           COMPARE=$(${timeout} 20 ${curl} -fsSL -A ncc-update-check \
             -H "Accept: application/vnd.github+json" \
@@ -177,23 +187,23 @@ let
           case "$CMP_STATUS" in
             ahead)
               GH_STATUS="update-available"
-              add_summary "GitHub $BRANCH is ahead of this system"
+              add_summary "NixOS update available$NOTE"
               ;;
             behind)
               GH_STATUS="local-ahead"
-              add_summary "This system is ahead of GitHub $BRANCH"
+              add_summary "NixOS is up to date$NOTE"
               ;;
             diverged)
               GH_STATUS="diverged"
-              add_summary "GitHub $BRANCH and this system have diverged"
+              add_summary "This PC does not match its NixOS update channel$NOTE. Update was not started."
               ;;
             identical)
               GH_STATUS="current"
-              add_summary "GitHub $BRANCH matches this system"
+              add_summary "NixOS is up to date$NOTE"
               ;;
             *)
               GH_STATUS="differs"
-              add_summary "Could not tell whether GitHub $BRANCH is ahead"
+              add_summary "Could not check for a NixOS update"
               ;;
           esac
         fi
@@ -242,22 +252,20 @@ let
           ${ui.messages.warning "$line"}
         done
         if [ -z "''${NCC_CLI_NESTED:-}" ] && [ "$GH_STATUS" = "update-available" ]; then
-          ${ui.messages.info "Next: sudo ncc system update --yes --remote --branch $BRANCH"}
+          ${ui.messages.info "Next: update this PC from the tray"}
         fi
-      elif [ "$OVERALL" = "error" ]; then
+      elif [ "$OVERALL" = "error" ] || [ "$GH_STATUS" = "differs" ]; then
         printf '%s\n' "$SUMMARY" | while IFS= read -r line; do
           [ -n "$line" ] || continue
           ${ui.messages.error "$line"}
         done
-      elif [ "$GH_STATUS" = "local-ahead" ]; then
-        ${ui.messages.success "This system is ahead of GitHub $BRANCH"}
-      elif [ "$GH_STATUS" = "differs" ]; then
-        ${ui.messages.warning "Could not tell whether GitHub $BRANCH is ahead"}
-      else
-        ${ui.messages.success "This PC matches the public Git repo"}
-        if [ "$GH_STATUS" = "untracked" ] && [ -z "''${NCC_CLI_NESTED:-}" ]; then
-          ${ui.messages.info "Next: run a system update once so this host records its revision"}
+      elif [ "$GH_STATUS" = "untracked" ]; then
+        ${ui.messages.success "No NixOS version recorded on this PC yet"}
+        if [ -z "''${NCC_CLI_NESTED:-}" ]; then
+          ${ui.messages.info "Next: run a system update once so this PC records its version"}
         fi
+      else
+        ${ui.messages.success "NixOS is up to date$NOTE"}
       fi
     fi
 

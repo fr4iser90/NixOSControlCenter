@@ -44,8 +44,9 @@ in {
 
     environment.etc."ncc/update-watch.json".text = builtins.toJSON settings;
 
-    # This Hyprland session is started from the compositor, which does not
-    # activate graphical-session.target. default.target is the unit that runs.
+    # The user manager starts this unit. This Hyprland config does not activate
+    # graphical-session.target. The process reads the Wayland or X11 socket
+    # when WAYLAND_DISPLAY and DISPLAY are unset.
     systemd.user.services.ncc-update-watch = {
       description = "NCC system-update watch (public Git repo ahead of this PC)";
       wantedBy = [ "default.target" ];
