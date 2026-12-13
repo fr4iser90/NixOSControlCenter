@@ -512,7 +512,7 @@ in {
             --channels           Automatically select channel update (option 3)
             --source-dir PATH    Local tree to copy from (with --local; GUI / scripts)
             --branch NAME        Git branch for --remote (default: main when --yes)
-            --with-channels      After config update, auto-include channel bump if newer pin exists
+            --with-channels      Legacy: pin bumps happen in the repo now; guidance shown instead
             --auto-build         Automatically build and switch after update
             --verbose, -v        Show verbose output during update
             --force-migration    Force migration even if versions match
@@ -537,8 +537,8 @@ in {
             # Local update from a configured path (system-manager.localSourceDir)
             sudo ncc system update -y --local --source-dir /path/to/nixos --auto-build
 
-            # Local update + channel bump (when available) + rebuild
-            sudo ncc system update --yes --local --with-channels --auto-build
+            # Local update + rebuild (channel guidance shown when the repo lags GitHub)
+            sudo ncc system update --yes --local --auto-build
 
             # Remote update (branch defaults to main with --yes)
             sudo ncc system update --yes --remote --branch main --auto-build

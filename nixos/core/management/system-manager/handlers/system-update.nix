@@ -1752,8 +1752,9 @@ EOF
     # $VAR (not ''${}) — badge text is Nix-baked; bash expands $HEALED_PLATFORM at runtime
     ${ui.badges.success "Platform: $HEALED_PLATFORM"}
 
-    # After config update (opt 1/2): offer channel bump when a newer stable pin exists
-    CHANNELS_UPDATED=false
+    # After config update (opt 1/2): report a newer upstream stable pin.
+    # The repo owns the pin — /etc/nixos/flake.nix is a synced copy, so a
+    # host-side bump would be overwritten by the next update. Report only.
     if command -v ncc-check-release >/dev/null 2>&1; then
       set +e
       CHECK_JSON=$(ncc-check-release --json --flake "$NIXOS_DIR/flake.nix" 2>/dev/null)
@@ -1764,44 +1765,10 @@ EOF
         LATEST_PIN=$(echo "$CHECK_JSON" | ${pkgs.jq}/bin/jq -r '.latest // empty' 2>/dev/null || true)
         ${ui.messages.warning "Channel update available"}
         echo "  nixos-''${CURRENT_PIN:-unknown} → nixos-''${LATEST_PIN:-unknown}"
-        ${ui.messages.info "This bumps flake input URLs and runs nix flake update (stateVersion unchanged)."}
-        do_channels=false
+        ${ui.messages.info "Pin bumps happen in the repo — /etc/nixos/flake.nix is a synced copy."}
+        ${ui.messages.info "Merge the release-check PR (or commit the flake.nix bump), then re-run: sudo ncc system update"}
         if [ "$WITH_CHANNELS" = "true" ]; then
-          do_channels=true
-          ${ui.messages.info "--with-channels: including channel update"}
-        elif [ "$AUTO_CONFIRM" = "true" ]; then
-          ${ui.messages.info "Skipping channel update (use --with-channels to include)"}
-        else
-          while true; do
-            printf "Also perform channel update? (y/n): "
-            if ! read -r channel_choice; then
-              channel_choice=n
-            fi
-            case "$channel_choice" in
-              y|Y) do_channels=true; break ;;
-              n|N) do_channels=false; break ;;
-              *)
-                ${ui.messages.warning "Please answer y or n"}
-                ;;
-            esac
-          done
-        fi
-        if [ "$do_channels" = "true" ]; then
-          if command -v ncc-update-channels >/dev/null 2>&1; then
-            BUMP_ARGS=(--skip-rebuild --flake "$NIXOS_DIR")
-            if [ -n "''${LATEST_PIN:-}" ]; then
-              BUMP_ARGS+=(--bump-to "$LATEST_PIN")
-            fi
-            if ncc-update-channels "''${BUMP_ARGS[@]}"; then
-              CHANNELS_UPDATED=true
-              ${ui.badges.success "Channel: nixos-$LATEST_PIN"}
-            else
-              ${ui.badges.error "Channel"}
-              ${ui.messages.error "Channel update failed — continuing with config-only rebuild"}
-            fi
-          else
-            ${ui.messages.warning "ncc-update-channels not found — skip channel update"}
-          fi
+          ${ui.messages.info "--with-channels: no host-side bump — the synced source owns the pin"}
         fi
       elif [ "$CHECK_RC" -eq 0 ]; then
         CURRENT_PIN=$(echo "$CHECK_JSON" | ${pkgs.jq}/bin/jq -r '.current // empty' 2>/dev/null || true)
@@ -1818,10 +1785,6 @@ EOF
       fi
     fi
 
-    if [ "$CHANNELS_UPDATED" = "true" ] && [ "$VERBOSE" = "true" ]; then
-      ${ui.messages.info "Config + channel updates ready — one rebuild applies both"}
-    fi
-    
     # Check if auto-build or --auto-build flag is enabled
     if [ "$AUTO_BUILD" = "true" ] || [ "$NCC_HOST_AUTO_BUILD" = "true" ]; then
       BUILD_CMD="${nccBuildSwitchCmd}"
