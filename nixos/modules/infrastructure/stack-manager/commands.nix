@@ -101,11 +101,27 @@ let
       fi
     fi
 
+    # Container health via docker inspect (state + healthcheck status)
+    CONTAINERS_JSON="[]"
+    UNHEALTHY_JSON="[]"
+    if [[ "$DOCKER_RUNNING" == true ]]; then
+      CIDS=$(docker ps -aq 2>/dev/null || true)
+      if [[ -n "$CIDS" ]]; then
+        INSPECT_JSON=$(docker inspect --format '{{json .}}' $CIDS 2>/dev/null || true)
+        if [[ -n "$INSPECT_JSON" ]]; then
+          CONTAINERS_JSON=$(echo "$INSPECT_JSON" | ${pkgs.jq}/bin/jq -s '[.[] | {name: (.Name | ltrimstr("/")), state: .State.Status, health: (if .State.Health then .State.Health.Status else null end), restarts: .RestartCount}]')
+          UNHEALTHY_JSON=$(echo "$CONTAINERS_JSON" | ${pkgs.jq}/bin/jq -c '[.[] | select(.state != "running" or .health == "unhealthy") | .name]')
+        fi
+      fi
+    fi
+
     if [[ "$JSON" == true ]]; then
       ${pkgs.jq}/bin/jq -n \
         --argjson docker_installed "$DOCKER_INSTALLED" \
         --argjson docker_running "$DOCKER_RUNNING" \
         --argjson catalog_present "$CATALOG_PRESENT" \
+        --argjson containers "$CONTAINERS_JSON" \
+        --argjson unhealthy "$UNHEALTHY_JSON" \
         --arg swarm_status "$SWARM_STATUS" \
         --arg swarm_role "$SWARM_ROLE" \
         --arg domain "$DOMAIN" \
@@ -116,6 +132,8 @@ let
           docker_installed: $docker_installed,
           docker_running: $docker_running,
           catalog_present: $catalog_present,
+          containers: $containers,
+          unhealthy: $unhealthy,
           swarm_status: $swarm_status,
           swarm_role: $swarm_role,
           domain: $domain,
@@ -146,6 +164,20 @@ let
     [[ -n "$DOMAIN" ]] && ${ui.tables.keyValue "Domain" "$DOMAIN"}
     [[ -n "$EMAIL" ]] && ${ui.tables.keyValue "Email" "$EMAIL"}
     [[ -n "$VIRT_USER" ]] && ${ui.tables.keyValue "Virt user" "$VIRT_USER"}
+    # Container health summary
+    if [[ "$DOCKER_RUNNING" == true ]]; then
+      C_TOTAL=$(echo "$CONTAINERS_JSON" | ${pkgs.jq}/bin/jq 'length')
+      C_BAD_JSON=$(echo "$CONTAINERS_JSON" | ${pkgs.jq}/bin/jq -c '[.[] | select(.state != "running" or .health == "unhealthy")]')
+      C_BAD=$(echo "$C_BAD_JSON" | ${pkgs.jq}/bin/jq 'length')
+      if [[ "$C_TOTAL" == "0" ]]; then
+        ${ui.messages.info "No containers found"}
+      elif [[ "$C_BAD" == "0" ]]; then
+        ${ui.messages.success "Containers: $C_TOTAL running — all healthy or without healthcheck"}
+      else
+        ${ui.messages.warning "$C_BAD of $C_TOTAL container(s) unhealthy or stopped"}
+        echo "$C_BAD_JSON" | ${pkgs.jq}/bin/jq -r '.[] | "  " + .name + ": " + .state + " " + (.health // "no-healthcheck") + " (restarts: " + (.restarts | tostring) + ")"'
+      fi
+    fi
     ${ui.messages.success "Stacks status ready"}
     if [[ -z "''${NCC_CLI_NESTED:-}" ]]; then
       ${ui.messages.info "Next: ncc stacks fetch   or   ncc stacks ops status"}
@@ -309,7 +341,7 @@ ncc stacks — Homelab + compute catalog (CLI)
 Usage:
   ncc stacks                 Help
   ncc stacks --gui           Domain GUI
-  ncc stacks status [--json]
+  ncc stacks status [--json] Docker / Swarm / container health
   ncc stacks fetch           Clone/update catalog (as virt user)
   ncc stacks list-profiles   Compatible profiles (use --remote to browse without fetch)
   ncc stacks list-catalog    Individual catalog services (group/service)

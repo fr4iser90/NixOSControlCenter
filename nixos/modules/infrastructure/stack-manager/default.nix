@@ -25,6 +25,7 @@ in {
     ./handlers/stacks-create.nix
     ./handlers/stacks-catalog.nix
     ./handlers/stacks-operator.nix
+    ./handlers/stacks-health-watch.nix
   ];
 
   environment.systemPackages = mkIf (cfg.enable or false) (

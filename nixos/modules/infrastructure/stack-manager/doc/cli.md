@@ -8,7 +8,7 @@
 
 | Command | Purpose | Dry-run | Needs root |
 |---------|---------|---------|------------|
-| `ncc stacks status` | Docker / Swarm / config facts | N/A (`--json`) | no |
+| `ncc stacks status` | Docker / Swarm / container health / config facts | N/A (`--json`) | no |
 | `ncc stacks fetch` | Clone/update catalog into virt home | no (N/A) | virt/admin user |
 | `ncc stacks list-profiles` | Profiles for this host (arch filter) | N/A | no |
 | `ncc stacks list-catalog` | Individual `group/service` entries | N/A | no |

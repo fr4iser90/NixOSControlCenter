@@ -76,6 +76,31 @@ in {
       ];
     };
 
+    # Container health watch: tray icon + desktop notifications on Docker
+    # healthcheck transitions. Requires enable = true as well.
+    watch = {
+      enable = lib.mkEnableOption "container health watch (tray + notifications)";
+
+      interval = lib.mkOption {
+        type = lib.types.str;
+        default = "5m";
+        example = "60s";
+        description = "Poll interval for the health watch (Ns, Nm or Nh)";
+      };
+
+      notify = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Desktop notification when a container turns unhealthy/stopped or recovers (transitions only, no polling spam)";
+      };
+
+      tray = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Tray icon with the health summary; click opens the Stacks GUI (falls back to background checks without a tray)";
+      };
+    };
+
     fleetTags = lib.mkOption {
       type = lib.types.attrsOf (lib.types.listOf lib.types.str);
       default = {};

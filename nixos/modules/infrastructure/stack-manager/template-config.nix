@@ -15,6 +15,14 @@
 
   stacks = [];
 
+  # Container health watch (tray + desktop notifications)
+  watch = {
+    enable = false;
+    interval = "5m"; # Ns / Nm / Nh
+    notify = true;
+    tray = true;
+  };
+
   # Declarative fleet labels (creds key user@host) — merged with GUI cockpit tags
   fleetTags = {};
 

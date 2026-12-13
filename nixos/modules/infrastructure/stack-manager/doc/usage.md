@@ -86,6 +86,41 @@ stacks = [
 
 ## Advanced Topics
 
+### Container Health Watch
+
+`stack-manager.watch` runs a background health watch over the Docker containers
+(tray icon + desktop notifications), so problems reach you instead of you
+checking the server:
+
+```nix
+watch = {
+  enable = true;
+  interval = "5m"; # Ns / Nm / Nh
+  notify = true;   # notification on unhealthy/stopped/recovered transitions
+  tray = true;     # tray icon; click opens the Stacks GUI
+};
+```
+
+- The watcher polls `docker inspect` for state + healthcheck status and
+  notifies **only on transitions**: a running container turns unhealthy or
+  stops, the Docker daemon disappears, or a problem recovers. One-shot jobs
+  and containers that were already stopped at baseline stay silent — no
+  polling spam, and the first run only records a baseline.
+- Tray icon: green = all healthy, yellow = starting, red = unhealthy/stopped/
+  daemon down. A click opens `ncc stacks --gui`; the context menu offers
+  Refresh and the unhealthy list.
+- `ncc stacks status --json` carries the same facts without SSH: a
+  `containers` array (name, state, health, restarts) plus an `unhealthy`
+  name list.
+- Health verdicts come from the compose files: a service without a
+  `healthcheck:` block only reports running/stopped, never "up but broken".
+  Add healthchecks in the NCC-Stacks catalog for full coverage.
+- Service: `systemctl --user status ncc-stacks-health-watch`.
+  Config override: `~/.config/ncc/stack-health-watch.json`
+  (host defaults: `/etc/ncc/stack-health-watch.json`).
+- One-shot check for scripts: `ncc-stacks-health-watch --once`
+  (prints JSON, exit 0 = ok/starting/empty, 1 = problem).
+
 ### Docker Swarm Mode
 
 The module automatically detects Docker Swarm mode:
@@ -116,7 +151,7 @@ The homelab manager works with Docker packages:
 Available through ncc command-center:
 
 - `ncc stacks --gui` — Domain GUI (overview, containers, ports, domains, stacks)
-- `ncc stacks status [--json]` — Docker/Swarm status plus domain, email, virt user
+- `ncc stacks status [--json]` — Docker/Swarm status, container health, domain, email, virt user
 - `ncc stacks list-containers` — `name|status|image|ports`
 - `ncc stacks list-ports` — published `container|proto|host_ip|host_port|container_port`
 - `ncc stacks list-domains` — config domain plus Traefik/`VIRTUAL_HOST` discoveries

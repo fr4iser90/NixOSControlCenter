@@ -36,6 +36,7 @@ run() {
 run "commit-docs" bash "$ROOT/tests/hooks/test-ensure-commit-docs.sh"
 run "ncc-nix" bash "$ROOT/tests/gates/validate-ncc-nix.sh"
 run "ncc-assistant-python" bash "$ROOT/tests/gates/validate-ncc-assistant-python.sh"
+run "stack-health" bash "$ROOT/tests/gates/validate-stack-health.sh"
 
 if [[ "${SKIP_GUI:-}" != "1" ]]; then
   if command -v python3 >/dev/null 2>&1; then
