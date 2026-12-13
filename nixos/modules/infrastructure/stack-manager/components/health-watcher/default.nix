@@ -2,6 +2,7 @@
 , interval
 , notify
 , tray
+, hosts
 }:
 
 let
@@ -24,7 +25,7 @@ let
   '';
   settings = {
     enable = true;
-    inherit interval notify tray;
+    inherit interval notify tray hosts;
   };
 in {
   inherit watchScript;

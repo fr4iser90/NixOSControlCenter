@@ -81,6 +81,17 @@ in {
     watch = {
       enable = lib.mkEnableOption "container health watch (tray + notifications)";
 
+      hosts = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [];
+        example = [ "docker@192.168.178.33" ];
+        description = ''
+          Remote Docker hosts polled over non-interactive SSH (user@host).
+          SSH keys/known_hosts must work for the watching user; the tray and
+          notifications cover the local host plus these targets.
+        '';
+      };
+
       interval = lib.mkOption {
         type = lib.types.str;
         default = "5m";

@@ -98,6 +98,7 @@ watch = {
   interval = "5m"; # Ns / Nm / Nh
   notify = true;   # notification on unhealthy/stopped/recovered transitions
   tray = true;     # tray icon; click opens the Stacks GUI
+  hosts = [ "docker@192.168.178.33" ];  # remote Docker hosts over SSH
 };
 ```
 
@@ -107,8 +108,14 @@ watch = {
   and containers that were already stopped at baseline stay silent — no
   polling spam, and the first run only records a baseline.
 - Tray icon: green = all healthy, yellow = starting, red = unhealthy/stopped/
-  daemon down. A click opens `ncc stacks --gui`; the context menu offers
-  Refresh and the unhealthy list.
+  daemon down. A click opens `ncc stacks --gui`; the right-click menu lists
+  every compose stack per host (grouped by host, problem stacks first) with
+  its Traefik domains and a verdict, e.g.
+  `✓ onprem — ai.fr4iser.com — healthy (2/2)`,
+  `✗ simpleseccheck — scan.fr4iser.com — 1/5 unhealthy: SimpleSecCheck_worker (unhealthy)`,
+  `○ immich — photos.fr4iser.com — stopped (2)` — plus Refresh and the
+  unhealthy list. Stacks group by the `com.docker.compose.project` label;
+  domains come from Traefik router labels.
 - `ncc stacks status --json` carries the same facts without SSH: a
   `containers` array (name, state, health, restarts) plus an `unhealthy`
   name list.
@@ -119,7 +126,18 @@ watch = {
   Config override: `~/.config/ncc/stack-health-watch.json`
   (host defaults: `/etc/ncc/stack-health-watch.json`).
 - One-shot check for scripts: `ncc-stacks-health-watch --once`
-  (prints JSON, exit 0 = ok/starting/empty, 1 = problem).
+  (prints `{"status": …, "reports": {host: …}}`, exit 0 = ok/starting/empty,
+  1 = problem).
+- Remote hosts (`watch.hosts`, `user@host`) are polled over non-interactive
+  SSH (`BatchMode=yes`; keys and known_hosts must work for the watching
+  user). Notification and menu lines from a remote host carry its label,
+  e.g. `✗ [192.168.178.33] onprem-api — UNHEALTHY (healthcheck)`; an
+  unreachable host reports as a problem of its own, not of the local one.
+- A host without a baseline records one on its first poll: during that cycle
+  it reports *Recording baseline* (yellow) instead of a problem verdict.
+  Daemon unreachability counts as a problem even without a baseline.
+- The state cache (`~/.cache/ncc/stack-health-state.json`) keeps per-host
+  fingerprints; flat v1 states (local only) migrate automatically.
 
 ### Docker Swarm Mode
 

@@ -21,6 +21,7 @@
     interval = "5m"; # Ns / Nm / Nh
     notify = true;
     tray = true;
+    hosts = [ ]; # remote Docker hosts over SSH, e.g. [ "docker@192.168.178.33" ]
   };
 
   # Declarative fleet labels (creds key user@host) — merged with GUI cockpit tags

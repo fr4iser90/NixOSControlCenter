@@ -16,6 +16,7 @@ import fcntl
 import json
 import os
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -30,11 +31,19 @@ DEFAULTS: dict = {
     "interval": "5m",
     "notify": True,
     "tray": True,
+    "hosts": [],
 }
 
 _INTERVAL_RE = re.compile(r"^(\d+)\s*(s|m|h)$")
 # Severities that page the user; "starting" is transient and stays quiet.
 _PROBLEM = ("down", "unhealthy")
+# Remote hosts are polled over non-interactive SSH (keys/known_hosts must exist).
+_SSH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
+_INSPECT_FMT = (
+    "{{.Name}}\t{{.State.Status}}\t"
+    "{{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}\t{{.RestartCount}}\t"
+    "{{json .Config.Labels}}"
+)
 _ICON_COLORS = {
     "ok": "#3DDC97",
     "starting": "#E6A23C",
@@ -86,8 +95,18 @@ def cache_dir() -> Path:
     return path
 
 
+def _normalize_state(state: dict) -> dict:
+    """v1 states were flat (fingerprints/daemonUp at top level); they describe
+    the local host. v2 stores one entry per host under ``hosts``."""
+    if not state:
+        return {"hosts": {}}
+    if isinstance(state.get("hosts"), dict):
+        return state
+    return {"hosts": {"local": state}}
+
+
 def load_state() -> dict:
-    return _read_json(cache_dir() / "stack-health-state.json")
+    return _normalize_state(_read_json(cache_dir() / "stack-health-state.json"))
 
 
 def save_state(state: dict) -> None:
@@ -106,8 +125,106 @@ def acquire_lock():
     return handle
 
 
+def _parse_inspect_lines(stdout: str) -> list:
+    containers = []
+    for line in stdout.splitlines():
+        parts = line.split("\t")
+        if len(parts) < 4:
+            continue
+        restarts = parts[3]
+        entry = {
+            "name": parts[0].lstrip("/"),
+            "state": parts[1],
+            "health": parts[2],
+            "restarts": int(restarts) if restarts.isdigit() else 0,
+        }
+        if len(parts) >= 5:
+            entry.update(_stack_labels(parts[4]))
+        containers.append(entry)
+    return containers
+
+
+_TRAEFIK_RULE_RE = re.compile(r"Host\(`([^`]+)`\)")
+_STACK_FALLBACK = "(no stack)"
+
+
+def _stack_labels(blob: str) -> dict:
+    """Compose project + Traefik domains from a container's label JSON."""
+    try:
+        labels = json.loads(blob)
+    except (TypeError, ValueError):
+        return {}
+    if not isinstance(labels, dict):
+        return {}
+    out: dict = {}
+    project = labels.get("com.docker.compose.project")
+    if project:
+        out["project"] = str(project)
+    domains = set()
+    for key, value in labels.items():
+        if key.startswith("traefik.http.routers.") and key.endswith(".rule"):
+            domains.update(_TRAEFIK_RULE_RE.findall(str(value)))
+    if domains:
+        out["domains"] = sorted(domains)
+    return out
+
+
+def _stack_of(container: dict) -> str:
+    return str(container.get("project") or _STACK_FALLBACK)
+
+
+def stack_groups(report: dict, prev_host) -> list:
+    """One row per compose stack of a host's report, problem stacks first.
+
+    Row: ``{name, domains, total, running, bad: [container, ...]}``.
+    """
+    if not report.get("daemon"):
+        return []
+    problems = {c["name"] for c in problem_containers(report, prev_host)}
+    groups: dict = {}
+    for c in report.get("containers") or []:
+        key = _stack_of(c)
+        g = groups.setdefault(
+            key, {"name": key, "domains": set(), "total": 0, "running": 0, "bad": []}
+        )
+        g["total"] += 1
+        if str(c.get("state")) == "running":
+            g["running"] += 1
+        for d in c.get("domains") or []:
+            g["domains"].add(str(d))
+        if c["name"] in problems:
+            g["bad"].append(c)
+    rows = []
+    for g in groups.values():
+        g["domains"] = sorted(g["domains"])
+        g["bad"].sort(key=lambda c: str(c.get("name")))
+        rows.append(g)
+    rows.sort(key=lambda g: (not g["bad"], g["name"]))
+    return rows
+
+
+def stack_line(group: dict) -> str:
+    """Tray-menu line: marker, stack name, domains, verdict."""
+    where = f" — {', '.join(group['domains'])}" if group["domains"] else ""
+    if group["bad"]:
+        detail = []
+        for c in group["bad"][:3]:
+            state = str(c.get("state"))
+            tag = "unhealthy" if state == "running" else state
+            detail.append(f"{c.get('name')} ({tag})")
+        if len(group["bad"]) > 3:
+            detail.append(f"(+{len(group['bad']) - 3})")
+        return (
+            f"✗ {group['name']}{where} — {len(group['bad'])}/{group['total']} "
+            f"unhealthy: {', '.join(detail)}"
+        )
+    if group["running"] > 0:
+        return f"✓ {group['name']}{where} — healthy ({group['running']}/{group['total']})"
+    return f"○ {group['name']}{where} — stopped ({group['total']})"
+
+
 def collect_containers() -> dict:
-    """Snapshot of all containers: ``{containers, daemon, error}``.
+    """Snapshot of all local containers: ``{containers, daemon, error}``.
 
     ``containers`` entries carry name, state, healthcheck status (``-`` when
     the image defines none) and the restart count.
@@ -124,13 +241,9 @@ def collect_containers() -> dict:
     ids = proc.stdout.split()
     if not ids:
         return {"containers": [], "daemon": True, "error": None}
-    fmt = (
-        "{{.Name}}\t{{.State.Status}}\t"
-        "{{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}\t{{.RestartCount}}"
-    )
     try:
         proc = subprocess.run(
-            ["docker", "inspect", "--format", fmt, *ids],
+            ["docker", "inspect", "--format", _INSPECT_FMT, *ids],
             capture_output=True, text=True, timeout=60,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -138,21 +251,53 @@ def collect_containers() -> dict:
     if proc.returncode != 0:
         detail = (proc.stderr or "docker inspect failed").strip()
         return {"containers": [], "daemon": True, "error": detail[:200]}
-    containers = []
-    for line in proc.stdout.splitlines():
-        parts = line.split("\t")
-        if len(parts) < 4:
-            continue
-        restarts = parts[3]
-        containers.append(
-            {
-                "name": parts[0].lstrip("/"),
-                "state": parts[1],
-                "health": parts[2],
-                "restarts": int(restarts) if restarts.isdigit() else 0,
-            }
-        )
-    return {"containers": containers, "daemon": True, "error": None}
+    return {"containers": _parse_inspect_lines(proc.stdout), "daemon": True, "error": None}
+
+
+def _host_label(host: str) -> str:
+    """Short display label for a watch target (local stays unlabeled)."""
+    return "" if host == "local" else str(host).split("@")[-1]
+
+
+def _ssh_run(host: str, argv: list) -> subprocess.CompletedProcess:
+    remote = " ".join(shlex.quote(a) for a in argv)
+    return subprocess.run(
+        ["ssh", *_SSH_OPTS, host, remote],
+        capture_output=True, text=True, timeout=45,
+    )
+
+
+def collect_containers_remote(host: str) -> dict:
+    """Same snapshot shape as :func:`collect_containers`, over non-interactive SSH."""
+    try:
+        proc = _ssh_run(host, ["docker", "ps", "-aq"])
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"containers": [], "daemon": False, "error": f"ssh {host}: {exc}"}
+    if proc.returncode == 255:
+        detail = (proc.stderr or f"ssh {host} failed").strip()
+        return {"containers": [], "daemon": False, "error": detail[:200]}
+    if proc.returncode != 0:
+        detail = (proc.stderr or "docker ps failed").strip()
+        return {"containers": [], "daemon": False, "error": detail[:200]}
+    ids = proc.stdout.split()
+    if not ids:
+        return {"containers": [], "daemon": True, "error": None}
+    try:
+        proc = _ssh_run(host, ["docker", "inspect", "--format", _INSPECT_FMT, *ids])
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"containers": [], "daemon": True, "error": f"ssh {host}: {exc}"}
+    if proc.returncode != 0:
+        detail = (proc.stderr or "docker inspect failed").strip()
+        return {"containers": [], "daemon": True, "error": detail[:200]}
+    return {"containers": _parse_inspect_lines(proc.stdout), "daemon": True, "error": None}
+
+
+def collect_reports(cfg: dict) -> dict:
+    """Per-host snapshots: ``{"local": report, "<ssh target>": report, ...}``."""
+    reports = {"local": collect_containers()}
+    for host in cfg.get("hosts") or []:
+        reports[str(host)] = collect_containers_remote(str(host))
+    return reports
 
 
 def classify(container: dict) -> str:
@@ -182,11 +327,12 @@ def _was_running(fp: str | None) -> bool:
 
 
 def benign_stopped(container: dict, prev_fp: str | None) -> bool:
-    """A container that was already exited at baseline and stays exited is
-    normal (one-shot jobs, stopped devcontainers) — not a problem.
+    """A container that was already non-running at baseline and stays in the
+    same state is normal (one-shot jobs, stopped devcontainers, leftovers
+    that were never started) — not a problem.
     """
     return (
-        container.get("state") == "exited"
+        container.get("state") in ("exited", "created")
         and prev_fp is not None
         and prev_fp == _fingerprint(container)
     )
@@ -288,6 +434,22 @@ def status_text(status: str, report: dict, prev_state: dict | None = None) -> st
     return f"{len(bad)}/{total} containers unhealthy or stopped: {names}"
 
 
+def fleet_status_text(reports: dict, prev_hosts: dict | None = None) -> str:
+    """Per-host status lines joined; remote hosts carry their label."""
+    prev_hosts = prev_hosts or {}
+    parts = []
+    for host, report in reports.items():
+        prev_host = prev_hosts.get(host)
+        if prev_host is None and report.get("daemon"):
+            total = len(report.get("containers") or [])
+            text = f"Recording baseline ({total} containers)"
+        else:
+            text = status_text(overall_status(report, prev_host), report, prev_host)
+        label = _host_label(host)
+        parts.append(text if not label else f"{label}: {text}")
+    return " | ".join(parts)
+
+
 def notify(title: str, body: str, urgency: str = "normal") -> None:
     binary = os.environ.get("NCC_NOTIFY_SEND") or shutil.which("notify-send")
     if not binary:
@@ -298,20 +460,30 @@ def notify(title: str, body: str, urgency: str = "normal") -> None:
     )
 
 
+def _host_prefix(container: dict) -> str:
+    host = container.get("host")
+    if not host or host == "local":
+        return ""
+    return f"[{_host_label(host)}] "
+
+
 def _problem_line(container: dict) -> str:
-    """One clearly recognizable line per stack: marker, name, verdict."""
+    """One clearly recognizable line per stack: marker, host, name, verdict."""
+    prefix = _host_prefix(container)
     name = str(container.get("name"))
     if classify(container) == "unhealthy":
-        return f"✗ {name} — UNHEALTHY (healthcheck)"
+        return f"✗ {prefix}{name} — UNHEALTHY (healthcheck)"
     state = str(container.get("state") or "?")
     restarts = int(container.get("restarts") or 0)
     if state == "restarting":
-        return f"✗ {name} — RESTARTING ({restarts} restarts)"
-    return f"✗ {name} — STOPPED ({state})"
+        return f"✗ {prefix}{name} — RESTARTING ({restarts} restarts)"
+    if state == "created":
+        return f"✗ {prefix}{name} — NEVER STARTED (created)"
+    return f"✗ {prefix}{name} — STOPPED ({state})"
 
 
 def _recovered_line(container: dict) -> str:
-    return f"✓ {container.get('name')} — healthy again"
+    return f"✓ {_host_prefix(container)}{container.get('name')} — healthy again"
 
 
 def notify_transitions(cfg: dict, result: dict) -> None:
@@ -332,31 +504,80 @@ def notify_transitions(cfg: dict, result: dict) -> None:
         notify(f"Stack recovered ({len(recovered)})", body, "normal")
 
 
-def save_snapshot(report: dict, status: str) -> None:
+def save_snapshot(reports: dict, status: str) -> None:
     state = {
-        "fingerprints": {
-            str(c.get("name")): _fingerprint(c)
-            for c in report.get("containers") or []
+        "hosts": {
+            host: {
+                "fingerprints": {
+                    str(c.get("name")): _fingerprint(c)
+                    for c in report.get("containers") or []
+                },
+                "daemonUp": bool(report.get("daemon")),
+            }
+            for host, report in reports.items()
         },
-        "daemonUp": bool(report.get("daemon")),
         "checkedAt": datetime.now().replace(microsecond=0).isoformat(),
         "status": status,
     }
     save_state(state)
 
 
-def handle_report(cfg: dict, report: dict) -> str:
-    prev = load_state()
-    result = diff_transitions(prev, report)
-    status = overall_status(report, prev)
-    log(status_text(status, report, prev))
+_STATUS_RANK = {
+    "ok": 0,
+    "empty": 0,
+    "starting": 1,
+    "unhealthy": 2,
+    "down": 3,
+    "daemon-down": 4,
+    "error": 5,
+}
+
+
+def aggregate_status(statuses: dict) -> str:
+    """Worst per-host status wins for the shared tray icon."""
+    worst = "ok"
+    for status in statuses.values():
+        if _STATUS_RANK.get(status, 0) > _STATUS_RANK.get(worst, 0):
+            worst = status
+    return worst
+
+
+def handle_report(cfg: dict, reports: dict) -> str:
+    prev = load_state().get("hosts") or {}
+    result = {
+        "newly_problem": [],
+        "recovered": [],
+        "daemon_lost": False,
+        "daemon_returned": False,
+        "first_run": True,
+    }
+    statuses = {}
+    for host, report in reports.items():
+        prev_host = prev.get(host)
+        diff = diff_transitions(prev_host, report)
+        if not diff["first_run"]:
+            result["first_run"] = False
+        for container in diff["newly_problem"]:
+            result["newly_problem"].append({**container, "host": host})
+        for container in diff["recovered"]:
+            result["recovered"].append({**container, "host": host})
+        result["daemon_lost"] = result["daemon_lost"] or diff["daemon_lost"]
+        result["daemon_returned"] = result["daemon_returned"] or diff["daemon_returned"]
+        if prev_host is None and report.get("daemon"):
+            # No baseline yet: this poll records one. Settling, not a verdict
+            # — daemon reachability still counts either way.
+            statuses[host] = "starting"
+        else:
+            statuses[host] = overall_status(report, prev_host)
+    status = aggregate_status(statuses)
+    log(fleet_status_text(reports, prev))
     notify_transitions(cfg, result)
-    save_snapshot(report, status)
+    save_snapshot(reports, status)
     return status
 
 
 def run_check(cfg: dict) -> dict:
-    return collect_containers()
+    return collect_reports(cfg)
 
 
 def open_stacks_gui() -> None:
@@ -526,6 +747,7 @@ def _icon(status: str):
 
 def run_tray(cfg: dict) -> int:
     from PySide6.QtCore import QObject, QTimer, Signal
+    from PySide6.QtGui import QAction
     from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
     app = QApplication([])
@@ -544,6 +766,7 @@ def run_tray(cfg: dict) -> int:
     menu = QMenu()
     status_action = menu.addAction("Stacks health")
     status_action.setEnabled(False)
+    menu.addSeparator()
     gui_action = menu.addAction("Open Stacks GUI")
     refresh_action = menu.addAction("Refresh now")
     unhealthy_action = menu.addAction("Show unhealthy")
@@ -552,6 +775,35 @@ def run_tray(cfg: dict) -> int:
     tray.setContextMenu(menu)
 
     state: dict = {"report": {}, "busy": False, "last_check": 0.0}
+    row_actions: list = []
+
+    def rebuild_stack_rows(reports: dict, prev: dict) -> None:
+        """Menu body between the separators: per-host stack lines."""
+        for action in row_actions:
+            menu.removeAction(action)
+            action.deleteLater()
+        row_actions.clear()
+        local_title = os.uname().nodename
+        for host, report in (reports or {}).items():
+            total = len(report.get("containers") or [])
+            title = local_title if host == "local" else _host_label(host)
+            prev_host = prev.get(host)
+            rows = []
+            if not report.get("daemon"):
+                rows.append(f"  ✗ unreachable — {str(report.get('error') or '')[:60]}")
+            elif prev_host is None:
+                rows.append(f"  Recording baseline ({total} containers)")
+            else:
+                rows.extend(f"  {stack_line(g)}" for g in stack_groups(report, prev_host))
+            header = QAction(f"{title} ({total} containers)", menu)
+            header.setEnabled(False)
+            menu.insertAction(gui_action, header)
+            row_actions.append(header)
+            for text in rows:
+                action = QAction(text, menu)
+                action.setEnabled(False)
+                menu.insertAction(gui_action, action)
+                row_actions.append(action)
     timer = QTimer()
     timer.setInterval(int(_TRAY_TICK_SECONDS * 1000))
 
@@ -561,11 +813,13 @@ def run_tray(cfg: dict) -> int:
             return
         state["report"] = report
         state["last_check"] = time.time()
+        prev = load_state().get("hosts") or {}
         status = handle_report(load_config(), report)
-        text = status_text(status, report)
+        text = fleet_status_text(report, prev)
         tray.setIcon(_icon(status))
         tray.setToolTip(text[:200])
         status_action.setText(text[:80])
+        rebuild_stack_rows(report, prev)
         tray.show()
 
     bridge.ready.connect(apply_report)
@@ -594,15 +848,14 @@ def run_tray(cfg: dict) -> int:
     refresh_action.triggered.connect(check_async)
 
     def show_unhealthy() -> None:
-        report = state["report"]
-        prev = load_state()
-        bad = problem_containers(report, prev)
+        reports = state["report"] or {}
+        prev = load_state().get("hosts") or {}
+        bad = []
+        for host, report in reports.items():
+            for container in problem_containers(report, prev.get(host)):
+                bad.append({**container, "host": host})
         if not bad:
-            notify(
-                "Stack watch",
-                status_text(overall_status(report, prev), report, prev),
-                "normal",
-            )
+            notify("Stack watch", fleet_status_text(reports, prev), "normal")
             return
         detail = "\n".join(_problem_line(c) for c in bad)
         notify(f"Stack unhealthy ({len(bad)})", detail, "critical")
@@ -636,11 +889,15 @@ def run_headless(cfg: dict) -> int:
 
 def run_once() -> int:
     cfg = load_config()
-    report = run_check(cfg)
-    prev = load_state()
-    status = overall_status(report, prev)
-    print(json.dumps({"status": status, **report}, indent=2))
-    handle_report(cfg, report)
+    reports = run_check(cfg)
+    prev = load_state().get("hosts") or {}
+    statuses = {
+        host: overall_status(report, prev.get(host))
+        for host, report in reports.items()
+    }
+    status = aggregate_status(statuses)
+    print(json.dumps({"status": status, "reports": reports}, indent=2))
+    handle_report(cfg, reports)
     return 0 if status in ("ok", "starting", "empty") else 1
 
 

@@ -5,6 +5,7 @@ off so a green run never leaves __pycache__ inside the deployed tree.
 """
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -252,3 +253,231 @@ def test_multi_problem_body_is_one_line_per_container():
     assert sent == [
         ("Stack unhealthy (2)", "✗ a — STOPPED (exited)\n✗ b — UNHEALTHY (healthcheck)", "critical")
     ]
+
+
+def test_steady_created_container_is_benign():
+    c = _container(name="hx", state="created", health="-")
+    assert watch.benign_stopped(c, "created|-")
+    report = {"daemon": True, "containers": [c, _container(name="portfolio")]}
+    prev = {"fingerprints": {"hx": "created|-", "portfolio": "running|healthy"}}
+    assert watch.problem_containers(report, prev) == []
+    assert watch.overall_status(report, prev) == "ok"
+
+
+def test_newly_created_container_is_flagged():
+    c = _container(name="fresh", state="created", health="-")
+    report = {"daemon": True, "containers": [c]}
+    prev = {"fingerprints": {}}
+    assert [x["name"] for x in watch.problem_containers(report, prev)] == ["fresh"]
+
+
+def test_problem_line_created_reads_never_started():
+    assert (
+        watch._problem_line(_container(name="hx", state="created", health="-"))
+        == "✗ hx — NEVER STARTED (created)"
+    )
+
+
+def test_normalize_state_migrates_flat_v1_state():
+    flat = {"fingerprints": {"x": "running|healthy"}, "daemonUp": True, "status": "ok"}
+    assert watch._normalize_state(flat) == {"hosts": {"local": flat}}
+    assert watch._normalize_state({}) == {"hosts": {}}
+    v2 = {"hosts": {"local": flat}, "status": "ok"}
+    assert watch._normalize_state(v2) == v2
+
+
+def test_aggregate_status_worst_wins():
+    assert watch.aggregate_status({"local": "ok", "h": "down"}) == "down"
+    assert watch.aggregate_status({"local": "ok", "h": "error"}) == "error"
+    assert watch.aggregate_status({"local": "ok", "h": "starting"}) == "starting"
+    assert watch.aggregate_status({"local": "ok"}) == "ok"
+
+
+def test_problem_line_carries_remote_host_label():
+    container = _container(name="onprem-api", state="exited", health="-")
+    container["host"] = "docker@192.168.178.33"
+    assert (
+        watch._problem_line(container)
+        == "✗ [192.168.178.33] onprem-api — STOPPED (exited)"
+    )
+    assert watch._recovered_line({"name": "svc", "host": "local"}) == "✓ svc — healthy again"
+
+
+def test_fleet_status_text_labels_remote_hosts():
+    reports = {
+        "local": {"daemon": True, "containers": [_container()]},
+        "docker@192.168.178.33": {
+            "daemon": True,
+            "containers": [_container(name="svc", state="exited", health="-")],
+        },
+    }
+    prev = {
+        "local": {"fingerprints": {"svc": "running|healthy"}, "daemonUp": True},
+        "docker@192.168.178.33": {"fingerprints": {"svc": "running|-"}, "daemonUp": True},
+    }
+    text = watch.fleet_status_text(reports, prev)
+    assert text.startswith("Stacks healthy (1 containers)")
+    assert "192.168.178.33: 1/1 containers unhealthy or stopped: svc" in text
+
+
+def test_first_poll_without_baseline_settles_to_starting(monkeypatch, tmp_path):
+    monkeypatch.setattr(watch, "cache_dir", lambda: tmp_path)
+    monkeypatch.setattr(watch, "notify", lambda *a, **k: None)
+    reports = {
+        "local": {"daemon": True, "containers": [_container()]},
+        "docker@192.168.178.33": {
+            "daemon": True,
+            "containers": [_container(name="svc", state="exited", health="-")],
+        },
+    }
+    # No baseline anywhere yet: recording, not a problem verdict (yellow).
+    assert watch.handle_report({"notify": True}, reports) == "starting"
+    text = watch.fleet_status_text(reports, {})
+    assert "Recording baseline (1 containers)" in text
+    assert "192.168.178.33: Recording baseline" in text
+    # Second poll compares against the saved baseline: steady exited is benign.
+    assert watch.handle_report({"notify": True}, reports) == "ok"
+
+
+def test_parse_inspect_lines_reads_stack_labels():
+    labels = json.dumps(
+        {
+            "com.docker.compose.project": "onprem",
+            "traefik.http.routers.a.rule": "Host(`ai.fr4iser.com`) && PathPrefix(`/v1`)",
+            "traefik.http.routers.b.rule": "Host(`ai.fr4iser.com`)",
+        }
+    )
+    out = watch._parse_inspect_lines(f"/onprem-api\trunning\thealthy\t0\t{labels}\n")
+    assert out == [
+        {
+            "name": "onprem-api",
+            "state": "running",
+            "health": "healthy",
+            "restarts": 0,
+            "project": "onprem",
+            "domains": ["ai.fr4iser.com"],
+        }
+    ]
+    # 4-field lines (older payload) still parse without stack keys.
+    out = watch._parse_inspect_lines("/svc\trunning\thealthy\t0\n")
+    assert out == [
+        {"name": "svc", "state": "running", "health": "healthy", "restarts": 0}
+    ]
+
+
+def test_stack_labels_tolerates_junk():
+    assert watch._stack_labels("null") == {}
+    assert watch._stack_labels("not json") == {}
+    assert watch._stack_labels(
+        json.dumps({"traefik.http.routers.x.rule": "Host(`a.b`) && PathPrefix(`/x`)"})
+    ) == {"domains": ["a.b"]}
+    assert watch._stack_labels(json.dumps({"com.docker.compose.project": "p"})) == {
+        "project": "p"
+    }
+
+
+def test_stack_groups_and_lines():
+    report = {
+        "daemon": True,
+        "containers": [
+            {
+                "name": "web",
+                "state": "running",
+                "health": "healthy",
+                "restarts": 0,
+                "project": "site",
+                "domains": ["shift.fr4iser.com"],
+            },
+            {
+                "name": "db",
+                "state": "running",
+                "health": "healthy",
+                "restarts": 0,
+                "project": "site",
+            },
+            {
+                "name": "api",
+                "state": "exited",
+                "health": "-",
+                "restarts": 0,
+                "project": "onprem",
+                "domains": ["ai.fr4iser.com"],
+            },
+            {"name": "loose", "state": "created", "health": "-", "restarts": 0},
+        ],
+    }
+    prev = {
+        "fingerprints": {
+            "web": "running|healthy",
+            "db": "running|healthy",
+            "api": "running|-",
+            "loose": "created|-",
+        },
+        "daemonUp": True,
+    }
+    rows = watch.stack_groups(report, prev)
+    assert rows[0]["name"] == "onprem"  # problem stack first
+    by_name = {g["name"]: g for g in rows}
+    assert by_name["site"]["bad"] == [] and by_name["site"]["running"] == 2
+    assert watch.stack_line(by_name["site"]) == "✓ site — shift.fr4iser.com — healthy (2/2)"
+    assert (
+        watch.stack_line(by_name["onprem"])
+        == "✗ onprem — ai.fr4iser.com — 1/1 unhealthy: api (exited)"
+    )
+    assert watch.stack_line(by_name["(no stack)"]) == "○ (no stack) — stopped (1)"
+    assert watch.stack_groups({"daemon": False, "containers": []}, None) == []
+
+
+def test_collect_containers_remote_parses_and_handles_ssh_failure(monkeypatch):
+    class Proc:
+        def __init__(self, rc, out="", err=""):
+            self.returncode, self.stdout, self.stderr = rc, out, err
+
+    calls = []
+
+    def fake_run(argv, **kw):
+        calls.append(argv)
+        remote = argv[-1]
+        if "docker ps -aq" in remote:
+            return Proc(0, "/aaa\n/bbb\n")
+        return Proc(0, "/aaa\trunning\thealthy\t0\n/bbb\texited\t-\t2\n")
+
+    monkeypatch.setattr(watch.subprocess, "run", fake_run)
+    report = watch.collect_containers_remote("docker@core")
+    assert report["daemon"] is True and report["error"] is None
+    assert report["containers"] == [
+        {"name": "aaa", "state": "running", "health": "healthy", "restarts": 0},
+        {"name": "bbb", "state": "exited", "health": "-", "restarts": 2},
+    ]
+    assert calls[0][:4] == ["ssh", "-o", "BatchMode=yes", "-o"]
+
+    monkeypatch.setattr(
+        watch.subprocess,
+        "run",
+        lambda argv, **kw: Proc(255, "", "ssh: connect to host core port 22: refused"),
+    )
+    down = watch.collect_containers_remote("docker@core")
+    assert down["daemon"] is False and "refused" in down["error"]
+
+
+def test_handle_report_pages_remote_transition_once(monkeypatch, tmp_path):
+    monkeypatch.setattr(watch, "cache_dir", lambda: tmp_path)
+    sent = []
+    monkeypatch.setattr(
+        watch, "notify", lambda title, body, urgency="normal": sent.append((title, body, urgency))
+    )
+    cfg = {"notify": True}
+    good_local = {"daemon": True, "containers": [_container()]}
+    good_remote = {"daemon": True, "containers": [_container(name="svc")]}
+    watch.handle_report(cfg, {"local": good_local, "docker@core": good_remote})
+    assert sent == []  # first run records the baseline, stays silent
+
+    broken_remote = {
+        "daemon": True,
+        "containers": [_container(name="svc", state="exited", health="-")],
+    }
+    status = watch.handle_report(cfg, {"local": good_local, "docker@core": broken_remote})
+    assert status == "down"
+    assert sent == [("Stack unhealthy (1)", "✗ [core] svc — STOPPED (exited)", "critical")]
+    state = watch.load_state()
+    assert set(state["hosts"]) == {"local", "docker@core"}

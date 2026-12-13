@@ -11,6 +11,7 @@ let
     interval = watch.interval or "5m";
     notify = watch.notify or true;
     tray = watch.tray or true;
+    hosts = watch.hosts or [ ];
   };
 in {
   config = lib.mkIf watchOn healthWatcher.nixosConfig;
