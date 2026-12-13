@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Container health watch (`stack-manager.watch`): a user service polls Docker for per-container state and healthcheck status, notifies only on transitions (unhealthy/stopped/daemon-down and recovery), and shows a tray icon (green/yellow/red) whose click opens the Stacks GUI. `ncc stacks status` and its `--json` output now carry per-container health (name, state, health, restarts) plus an `unhealthy` name list; `ncc-stacks-health-watch --once` runs a one-shot check for scripts.
+- Container health watch (`stack-manager.watch`): a user service polls Docker for per-container state and healthcheck status, notifies only on transitions (unhealthy/stopped/daemon-down and recovery), and shows a tray icon (green/yellow/red) whose click opens the Stacks GUI. `ncc stacks status` and its `--json` output now carry per-container health (name, state, health, restarts) plus an `unhealthy` name list; `ncc-stacks-health-watch --once` runs a one-shot check for scripts. The service wrapper puts the Docker CLI and the system profile on PATH explicitly — NixOS user units otherwise get a minimal reproducible PATH, which made every poll report a false daemon-down.
 - `ncc homelab status --json` overview (docker, swarm, domain, email, virt user)
 - `ncc homelab list-containers` / `list-ports` / `list-domains` for inventory
 - Homelab Domain GUI: overview form + containers, ports, domains, stacks lists

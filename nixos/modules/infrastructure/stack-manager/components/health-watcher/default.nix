@@ -13,6 +13,11 @@ let
   watchScript = pkgs.writeScriptBin "ncc-stacks-health-watch" ''
     #!${pkgs.bash}/bin/bash
     set -euo pipefail
+    # NixOS gives user units only a minimal reproducible PATH (coreutils/grep/…);
+    # put the Docker CLI (polling) and the system profile (ncc for the tray's
+    # "open Stacks GUI") on PATH explicitly, else docker resolves to ENOENT and
+    # every poll reports a false daemon-down.
+    export PATH=${pkgs.docker}/bin:/run/current-system/sw/bin:$PATH
     export NCC_NOTIFY_SEND=${lib.escapeShellArg "${pkgs.libnotify}/bin/notify-send"}
     export NCC_STACK_HEALTH_CONFIG=/etc/ncc/stack-health-watch.json
     exec ${python}/bin/python3 ${watchPy} "$@"
