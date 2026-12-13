@@ -107,6 +107,14 @@ watch = {
   stops, the Docker daemon disappears, or a problem recovers. One-shot jobs
   and containers that were already stopped at baseline stay silent — no
   polling spam, and the first run only records a baseline.
+- One-shot job containers opt into finished handling with the label
+  `com.ncc.health.oneoff=true` (e.g. SimpleSecCheck scan containers). Such a
+  container that exits with code 0 is reported as *finished* — one normal
+  notification per transition (`✓ name — finished (exit 0)`), the tray stays
+  green, and a stack of only finished jobs shows `○ … finished (n)`. An exit
+  code ≠ 0 pages critically as `JOB FAILED (exit N)`. Undeclared containers
+  keep the classic behavior (exit = stopped problem); stopped ones now carry
+  their exit code in the message.
 - Tray icon: green = all healthy, yellow = starting, red = unhealthy/stopped/
   daemon down. A click opens `ncc stacks --gui`; the right-click menu lists
   every compose stack per host (grouped by host, problem stacks first) with
@@ -117,8 +125,8 @@ watch = {
   unhealthy list. Stacks group by the `com.docker.compose.project` label;
   domains come from Traefik router labels.
 - `ncc stacks status --json` carries the same facts without SSH: a
-  `containers` array (name, state, health, restarts) plus an `unhealthy`
-  name list.
+  `containers` array (name, state, health, restarts, exit code) plus an
+  `unhealthy` name list.
 - Health verdicts come from the compose files: a service without a
   `healthcheck:` block only reports running/stopped, never "up but broken".
   Add healthchecks in the NCC-Stacks catalog for full coverage.

@@ -42,7 +42,7 @@ _SSH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
 _INSPECT_FMT = (
     "{{.Name}}\t{{.State.Status}}\t"
     "{{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}\t{{.RestartCount}}\t"
-    "{{json .Config.Labels}}"
+    "{{json .Config.Labels}}\t{{.State.ExitCode}}"
 )
 _ICON_COLORS = {
     "ok": "#3DDC97",
@@ -140,6 +140,11 @@ def _parse_inspect_lines(stdout: str) -> list:
         }
         if len(parts) >= 5:
             entry.update(_stack_labels(parts[4]))
+        if len(parts) >= 6:
+            try:
+                entry["exitcode"] = int(parts[5])
+            except ValueError:
+                pass
         containers.append(entry)
     return containers
 
@@ -160,6 +165,8 @@ def _stack_labels(blob: str) -> dict:
     project = labels.get("com.docker.compose.project")
     if project:
         out["project"] = str(project)
+    if str(labels.get("com.ncc.health.oneoff", "")).strip().lower() in ("1", "true", "yes"):
+        out["oneoff"] = True
     domains = set()
     for key, value in labels.items():
         if key.startswith("traefik.http.routers.") and key.endswith(".rule"):
@@ -185,11 +192,14 @@ def stack_groups(report: dict, prev_host) -> list:
     for c in report.get("containers") or []:
         key = _stack_of(c)
         g = groups.setdefault(
-            key, {"name": key, "domains": set(), "total": 0, "running": 0, "bad": []}
+            key,
+            {"name": key, "domains": set(), "total": 0, "running": 0, "finished": 0, "bad": []},
         )
         g["total"] += 1
         if str(c.get("state")) == "running":
             g["running"] += 1
+        elif classify(c) == "finished":
+            g["finished"] += 1
         for d in c.get("domains") or []:
             g["domains"].add(str(d))
         if c["name"] in problems:
@@ -220,6 +230,8 @@ def stack_line(group: dict) -> str:
         )
     if group["running"] > 0:
         return f"✓ {group['name']}{where} — healthy ({group['running']}/{group['total']})"
+    if group.get("finished") and group["finished"] == group["total"]:
+        return f"○ {group['name']}{where} — finished ({group['total']})"
     return f"○ {group['name']}{where} — stopped ({group['total']})"
 
 
@@ -227,7 +239,9 @@ def collect_containers() -> dict:
     """Snapshot of all local containers: ``{containers, daemon, error}``.
 
     ``containers`` entries carry name, state, healthcheck status (``-`` when
-    the image defines none) and the restart count.
+    the image defines none), restart count, exit code, and the one-shot
+    declaration (``oneoff``) when the container carries the
+    ``com.ncc.health.oneoff`` label.
     """
     try:
         proc = subprocess.run(
@@ -301,7 +315,13 @@ def collect_reports(cfg: dict) -> dict:
 
 
 def classify(container: dict) -> str:
-    """Per-container severity: ok | starting | unhealthy | down."""
+    """Per-container severity: ok | starting | unhealthy | down | finished.
+
+    ``finished`` is reserved for containers that declared themselves a
+    one-shot job (``com.ncc.health.oneoff``) and exited with code 0 — a
+    successful completion, not a problem. Everything else that is not
+    running stays ``down``.
+    """
     state = str(container.get("state") or "")
     health = str(container.get("health") or "-")
     if state == "running":
@@ -310,6 +330,8 @@ def classify(container: dict) -> str:
         if health == "starting":
             return "starting"
         return "ok"
+    if state == "exited" and container.get("oneoff") and container.get("exitcode") == 0:
+        return "finished"
     return "down"
 
 
@@ -379,6 +401,7 @@ def diff_transitions(prev_state: dict | None, report: dict) -> dict:
     """
     result = {
         "newly_problem": [],
+        "newly_finished": [],
         "recovered": [],
         "daemon_lost": False,
         "daemon_returned": False,
@@ -410,6 +433,11 @@ def diff_transitions(prev_state: dict | None, report: dict) -> dict:
             # watcher never pages for containers that exit by design.
             if old is not None and _was_running(old) and old != fp:
                 result["newly_problem"].append(c)
+        elif severity == "finished":
+            # Info only: a declared one-shot job ended successfully. Announce
+            # the transition once; a finished container that lingers stays quiet.
+            if old is None or old != fp:
+                result["newly_finished"].append(c)
         elif severity == "ok" and old is not None:
             if _severity_from_fingerprint(old) in _PROBLEM:
                 result["recovered"].append(c)
@@ -479,11 +507,22 @@ def _problem_line(container: dict) -> str:
         return f"✗ {prefix}{name} — RESTARTING ({restarts} restarts)"
     if state == "created":
         return f"✗ {prefix}{name} — NEVER STARTED (created)"
-    return f"✗ {prefix}{name} — STOPPED ({state})"
+    if container.get("oneoff"):
+        code = container.get("exitcode")
+        return f"✗ {prefix}{name} — JOB FAILED (exit {code if code is not None else '?'})"
+    exitcode = container.get("exitcode")
+    suffix = f", exit {exitcode}" if exitcode not in (None, 0) else ""
+    return f"✗ {prefix}{name} — STOPPED ({state}{suffix})"
 
 
 def _recovered_line(container: dict) -> str:
     return f"✓ {_host_prefix(container)}{container.get('name')} — healthy again"
+
+
+def _finished_line(container: dict) -> str:
+    code = container.get("exitcode")
+    suffix = f" (exit {code})" if code is not None else ""
+    return f"✓ {_host_prefix(container)}{container.get('name')} — finished{suffix}"
 
 
 def notify_transitions(cfg: dict, result: dict) -> None:
@@ -502,6 +541,10 @@ def notify_transitions(cfg: dict, result: dict) -> None:
     if recovered:
         body = "\n".join(_recovered_line(c) for c in recovered)
         notify(f"Stack recovered ({len(recovered)})", body, "normal")
+    finished = result.get("newly_finished") or []
+    if finished:
+        body = "\n".join(_finished_line(c) for c in finished)
+        notify(f"Stack job finished ({len(finished)})", body, "normal")
 
 
 def save_snapshot(reports: dict, status: str) -> None:
@@ -546,6 +589,7 @@ def handle_report(cfg: dict, reports: dict) -> str:
     prev = load_state().get("hosts") or {}
     result = {
         "newly_problem": [],
+        "newly_finished": [],
         "recovered": [],
         "daemon_lost": False,
         "daemon_returned": False,
@@ -559,6 +603,8 @@ def handle_report(cfg: dict, reports: dict) -> str:
             result["first_run"] = False
         for container in diff["newly_problem"]:
             result["newly_problem"].append({**container, "host": host})
+        for container in diff["newly_finished"]:
+            result["newly_finished"].append({**container, "host": host})
         for container in diff["recovered"]:
             result["recovered"].append({**container, "host": host})
         result["daemon_lost"] = result["daemon_lost"] or diff["daemon_lost"]

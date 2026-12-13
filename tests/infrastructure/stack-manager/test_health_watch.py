@@ -481,3 +481,149 @@ def test_handle_report_pages_remote_transition_once(monkeypatch, tmp_path):
     assert sent == [("Stack unhealthy (1)", "✗ [core] svc — STOPPED (exited)", "critical")]
     state = watch.load_state()
     assert set(state["hosts"]) == {"local", "docker@core"}
+
+
+def _job(name="job", exitcode=0, oneoff=True):
+    """One-shot job container as produced by the 6-field inspect payload."""
+    c = {"name": name, "state": "exited", "health": "-", "restarts": 0}
+    if oneoff:
+        c["oneoff"] = True
+    if exitcode is not None:
+        c["exitcode"] = exitcode
+    return c
+
+
+def test_parse_inspect_lines_reads_exitcode_and_oneoff():
+    labels = json.dumps({"com.ncc.health.oneoff": "true"})
+    out = watch._parse_inspect_lines(f"/ssc-scan-e092beb5\texited\t-\t0\t{labels}\t0\n")
+    assert out == [
+        {
+            "name": "ssc-scan-e092beb5",
+            "state": "exited",
+            "health": "-",
+            "restarts": 0,
+            "oneoff": True,
+            "exitcode": 0,
+        }
+    ]
+    # 5-field line: oneoff is read, exitcode stays absent (older payload).
+    out = watch._parse_inspect_lines(f"/job\texited\t-\t0\t{labels}\n")
+    assert out == [
+        {"name": "job", "state": "exited", "health": "-", "restarts": 0, "oneoff": True}
+    ]
+
+
+def test_classify_finished_needs_declaration_and_clean_exit():
+    assert watch.classify(_job()) == "finished"
+    assert watch.classify(_job(exitcode=137)) == "down"
+    assert watch.classify(_job(exitcode=None)) == "down"
+    assert watch.classify(_job(oneoff=False)) == "down"  # undeclared: status quo
+    created = {
+        "name": "job", "state": "created", "health": "-", "restarts": 0,
+        "oneoff": True, "exitcode": 0,
+    }
+    assert watch.classify(created) == "down"
+
+
+def test_oneoff_success_notifies_finished_once():
+    report = {"daemon": True, "containers": [_job()]}
+    # Seen running before, now exited(0): announce the transition.
+    prev = {"fingerprints": {"job": "running|-"}, "daemonUp": True}
+    result = watch.diff_transitions(prev, report)
+    assert [c["name"] for c in result["newly_finished"]] == ["job"]
+    assert result["newly_problem"] == []
+    # First sighting already exited(0) (window missed): still announced.
+    result = watch.diff_transitions({"fingerprints": {}, "daemonUp": True}, report)
+    assert [c["name"] for c in result["newly_finished"]] == ["job"]
+    # Lingering finished container: fingerprint matches → stays quiet.
+    result = watch.diff_transitions(
+        {"fingerprints": {"job": "exited|-"}, "daemonUp": True}, report
+    )
+    assert result["newly_finished"] == []
+
+
+def test_oneoff_failure_is_critical_with_exit_code():
+    failed = _job(exitcode=137)
+    prev = {"fingerprints": {"job": "running|-"}, "daemonUp": True}
+    result = watch.diff_transitions(prev, {"daemon": True, "containers": [failed]})
+    assert [c["name"] for c in result["newly_problem"]] == ["job"]
+    assert result["newly_finished"] == []
+    assert watch._problem_line(failed) == "✗ job — JOB FAILED (exit 137)"
+
+
+def test_problem_line_shows_exit_code_for_plain_exited():
+    c = {"name": "svc", "state": "exited", "health": "-", "restarts": 0, "exitcode": 2}
+    assert watch._problem_line(c) == "✗ svc — STOPPED (exited, exit 2)"
+    # Exit 0 without declaration: message stays unchanged (status quo).
+    c0 = {"name": "svc", "state": "exited", "health": "-", "restarts": 0, "exitcode": 0}
+    assert watch._problem_line(c0) == "✗ svc — STOPPED (exited)"
+
+
+def test_finished_line_and_notification():
+    c = _job(name="ssc-scan-e092beb5")
+    c["host"] = "docker@core"
+    assert watch._finished_line(c) == "✓ [core] ssc-scan-e092beb5 — finished (exit 0)"
+    result = {
+        "newly_problem": [],
+        "newly_finished": [c],
+        "recovered": [],
+        "daemon_lost": False,
+        "daemon_returned": False,
+        "first_run": False,
+    }
+    sent = []
+    original = watch.notify
+    watch.notify = lambda title, body, urgency="normal": sent.append((title, body, urgency))
+    try:
+        watch.notify_transitions({"notify": True}, result)
+    finally:
+        watch.notify = original
+    assert sent == [
+        (
+            "Stack job finished (1)",
+            "✓ [core] ssc-scan-e092beb5 — finished (exit 0)",
+            "normal",
+        )
+    ]
+
+
+def test_stack_groups_counts_finished():
+    report = {
+        "daemon": True,
+        "containers": [
+            {**_job(name="job1"), "project": "jobs"},
+            {**_job(name="job2"), "project": "jobs"},
+            {**_container(name="web"), "project": "jobs"},
+        ],
+    }
+    rows = watch.stack_groups(report, {"fingerprints": {}, "daemonUp": True})
+    by_name = {g["name"]: g for g in rows}
+    assert by_name["jobs"]["total"] == 3
+    assert by_name["jobs"]["finished"] == 2 and by_name["jobs"]["running"] == 1
+    assert watch.stack_line(by_name["jobs"]) == "✓ jobs — healthy (1/3)"
+    only_jobs = {"daemon": True, "containers": [_job(name="a"), _job(name="b")]}
+    rows = watch.stack_groups(only_jobs, {"fingerprints": {}, "daemonUp": True})
+    assert rows[0]["finished"] == 2
+    assert watch.stack_line(rows[0]) == "○ (no stack) — finished (2)"
+
+
+def test_handle_report_announces_finished_job_once(monkeypatch, tmp_path):
+    monkeypatch.setattr(watch, "cache_dir", lambda: tmp_path)
+    sent = []
+    monkeypatch.setattr(
+        watch, "notify", lambda title, body, urgency="normal": sent.append((title, body, urgency))
+    )
+    cfg = {"notify": True}
+    running = {
+        "daemon": True,
+        "containers": [_container(name="job", state="running", health="-")],
+    }
+    watch.handle_report(cfg, {"local": running})  # baseline: silent
+    assert sent == []
+    done = {"daemon": True, "containers": [_job(name="job")]}
+    status = watch.handle_report(cfg, {"local": done})
+    assert status == "ok"  # finished is not a problem → tray stays green
+    assert sent == [("Stack job finished (1)", "✓ job — finished (exit 0)", "normal")]
+    sent.clear()
+    status = watch.handle_report(cfg, {"local": done})
+    assert sent == []  # lingering finished container: no repeat
