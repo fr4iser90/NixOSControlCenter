@@ -8,6 +8,9 @@ Stacks GUI on click.
 
 Host defaults: /etc/ncc/stack-health-watch.json
 This user:     ~/.config/ncc/stack-health-watch.json
+
+The tray stack menu can be narrowed with the ``show`` setting (all /
+running / problems); notifications always cover every transition.
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ DEFAULTS: dict = {
     "notify": True,
     "tray": True,
     "hosts": [],
+    "show": "all",
 }
 
 _INTERVAL_RE = re.compile(r"^(\d+)\s*(s|m|h)$")
@@ -42,7 +46,7 @@ _SSH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
 _INSPECT_FMT = (
     "{{.Name}}\t{{.State.Status}}\t"
     "{{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}\t{{.RestartCount}}\t"
-    "{{json .Config.Labels}}\t{{.State.ExitCode}}"
+    "{{json .Config.Labels}}\t{{.State.ExitCode}}\t{{json .NetworkSettings.Ports}}"
 )
 _ICON_COLORS = {
     "ok": "#3DDC97",
@@ -145,6 +149,8 @@ def _parse_inspect_lines(stdout: str) -> list:
                 entry["exitcode"] = int(parts[5])
             except ValueError:
                 pass
+        if len(parts) >= 7:
+            entry["ports"] = _parse_ports(parts[6])
         containers.append(entry)
     return containers
 
@@ -180,10 +186,48 @@ def _stack_of(container: dict) -> str:
     return str(container.get("project") or _STACK_FALLBACK)
 
 
+def _parse_ports(blob: str) -> list:
+    """Published port bindings → ``[{"host_ip", "host_port", "container_port", "proto"}]``."""
+    try:
+        raw = json.loads(blob)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(raw, dict):
+        return []
+    out: list = []
+    for container_side, bindings in raw.items():
+        cport, _, proto = str(container_side).partition("/")
+        if not isinstance(bindings, list):
+            continue
+        for binding in bindings:
+            if not isinstance(binding, dict):
+                continue
+            out.append(
+                {
+                    "host_ip": str(binding.get("HostIp") or ""),
+                    "host_port": str(binding.get("HostPort") or ""),
+                    "container_port": cport or proto,
+                    "proto": proto or "tcp",
+                }
+            )
+    return out
+
+
+def _port_label(port: dict) -> str:
+    """Readable published-port label: localhost:8080, 192.168.1.5:8080, or 8080."""
+    ip = str(port.get("host_ip") or "")
+    host = str(port.get("host_port") or "?")
+    if ip in ("127.0.0.1", "::1"):
+        return f"localhost:{host}"
+    if ip in ("", "0.0.0.0"):
+        return host
+    return f"{ip}:{host}"
+
+
 def stack_groups(report: dict, prev_host) -> list:
     """One row per compose stack of a host's report, problem stacks first.
 
-    Row: ``{name, domains, total, running, bad: [container, ...]}``.
+    Row: ``{name, domains, ports, total, running, finished, bad: [container, ...]}``.
     """
     if not report.get("daemon"):
         return []
@@ -193,7 +237,15 @@ def stack_groups(report: dict, prev_host) -> list:
         key = _stack_of(c)
         g = groups.setdefault(
             key,
-            {"name": key, "domains": set(), "total": 0, "running": 0, "finished": 0, "bad": []},
+            {
+                "name": key,
+                "domains": set(),
+                "ports": set(),
+                "total": 0,
+                "running": 0,
+                "finished": 0,
+                "bad": [],
+            },
         )
         g["total"] += 1
         if str(c.get("state")) == "running":
@@ -202,11 +254,16 @@ def stack_groups(report: dict, prev_host) -> list:
             g["finished"] += 1
         for d in c.get("domains") or []:
             g["domains"].add(str(d))
+        for p in c.get("ports") or []:
+            label = _port_label(p)
+            if label:
+                g["ports"].add(label)
         if c["name"] in problems:
             g["bad"].append(c)
     rows = []
     for g in groups.values():
         g["domains"] = sorted(g["domains"])
+        g["ports"] = sorted(g["ports"])
         g["bad"].sort(key=lambda c: str(c.get("name")))
         rows.append(g)
     rows.sort(key=lambda g: (not g["bad"], g["name"]))
@@ -214,8 +271,18 @@ def stack_groups(report: dict, prev_host) -> list:
 
 
 def stack_line(group: dict) -> str:
-    """Tray-menu line: marker, stack name, domains, verdict."""
-    where = f" — {', '.join(group['domains'])}" if group["domains"] else ""
+    """Tray-menu line: marker, stack name, reachability, verdict.
+
+    Reachability = the stack's Traefik domains; a stack without domains
+    carries its published ports (max two, then ``+n``) instead.
+    """
+    reach = list(group["domains"])
+    if not reach:
+        ports = list(group.get("ports") or [])
+        reach = ports[:2]
+        if len(ports) > 2:
+            reach.append(f"+{len(ports) - 2}")
+    where = f" — {', '.join(reach)}" if reach else ""
     if group["bad"]:
         detail = []
         for c in group["bad"][:3]:
@@ -233,6 +300,15 @@ def stack_line(group: dict) -> str:
     if group.get("finished") and group["finished"] == group["total"]:
         return f"○ {group['name']}{where} — finished ({group['total']})"
     return f"○ {group['name']}{where} — stopped ({group['total']})"
+
+
+def _show_rows(rows: list, mode: str) -> list:
+    """Apply the tray ``show`` preference (all / running / problems)."""
+    if mode == "running":
+        return [g for g in rows if g["running"] > 0]
+    if mode == "problems":
+        return [g for g in rows if g["bad"]]
+    return rows
 
 
 def collect_containers() -> dict:
@@ -840,7 +916,11 @@ def run_tray(cfg: dict) -> int:
             elif prev_host is None:
                 rows.append(f"  Recording baseline ({total} containers)")
             else:
-                rows.extend(f"  {stack_line(g)}" for g in stack_groups(report, prev_host))
+                shown = _show_rows(
+                    stack_groups(report, prev_host),
+                    str(load_config().get("show") or "all"),
+                )
+                rows.extend(f"  {stack_line(g)}" for g in shown)
             header = QAction(f"{title} ({total} containers)", menu)
             header.setEnabled(False)
             menu.insertAction(gui_action, header)

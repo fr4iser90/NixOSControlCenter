@@ -12,6 +12,7 @@ let
     notify = watch.notify or true;
     tray = watch.tray or true;
     hosts = watch.hosts or [ ];
+    show = watch.show or "all";
   };
 in {
   config = lib.mkIf watchOn healthWatcher.nixosConfig;

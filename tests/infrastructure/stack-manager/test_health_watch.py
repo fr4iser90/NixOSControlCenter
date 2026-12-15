@@ -627,3 +627,89 @@ def test_handle_report_announces_finished_job_once(monkeypatch, tmp_path):
     sent.clear()
     status = watch.handle_report(cfg, {"local": done})
     assert sent == []  # lingering finished container: no repeat
+
+
+def test_parse_ports_reads_bindings():
+    blob = json.dumps(
+        {
+            "8080/tcp": [{"HostIp": "0.0.0.0", "HostPort": "8080"}],
+            "2283/tcp": [{"HostIp": "127.0.0.1", "HostPort": "2283"}],
+        }
+    )
+    assert watch._parse_ports(blob) == [
+        {"host_ip": "0.0.0.0", "host_port": "8080", "container_port": "8080", "proto": "tcp"},
+        {"host_ip": "127.0.0.1", "host_port": "2283", "container_port": "2283", "proto": "tcp"},
+    ]
+    assert watch._parse_ports("{}") == []
+    assert watch._parse_ports("null") == []
+    assert watch._parse_ports("not json") == []
+    assert watch._parse_ports("") == []
+
+
+def test_port_label_locales_loopback():
+    assert watch._port_label({"host_ip": "127.0.0.1", "host_port": "2283"}) == "localhost:2283"
+    assert watch._port_label({"host_ip": "0.0.0.0", "host_port": "8080"}) == "8080"
+    assert watch._port_label({"host_ip": "", "host_port": "80"}) == "80"
+    assert watch._port_label({"host_ip": "192.168.1.5", "host_port": "9000"}) == "192.168.1.5:9000"
+
+
+def test_parse_inspect_lines_reads_ports():
+    labels = json.dumps({"com.docker.compose.project": "immich"})
+    ports = json.dumps({"2283/tcp": [{"HostIp": "127.0.0.1", "HostPort": "2283"}]})
+    out = watch._parse_inspect_lines(f"/immich\trunning\thealthy\t0\t{labels}\t0\t{ports}\n")
+    assert out[0]["ports"] == [
+        {"host_ip": "127.0.0.1", "host_port": "2283", "container_port": "2283", "proto": "tcp"}
+    ]
+    # 6-field line: no ports key (older payload).
+    out = watch._parse_inspect_lines(f"/immich\trunning\thealthy\t0\t{labels}\t0\n")
+    assert "ports" not in out[0]
+
+
+def test_stack_groups_collects_port_labels():
+    c1 = {
+        "name": "web", "state": "running", "health": "healthy", "restarts": 0,
+        "project": "site",
+        "ports": [
+            {"host_ip": "0.0.0.0", "host_port": "8080"},
+            {"host_ip": "127.0.0.1", "host_port": "8080"},
+        ],
+    }
+    c2 = {
+        "name": "web2", "state": "running", "health": "healthy", "restarts": 0,
+        "project": "site",
+        "ports": [{"host_ip": "0.0.0.0", "host_port": "8080"}],
+    }
+    rows = watch.stack_groups(
+        {"daemon": True, "containers": [c1, c2]}, {"fingerprints": {}, "daemonUp": True}
+    )
+    assert rows[0]["ports"] == ["8080", "localhost:8080"]  # deduped + sorted
+
+
+def test_stack_line_shows_ports_when_no_domains():
+    group = {
+        "name": "api", "domains": [], "ports": ["localhost:8080"],
+        "total": 1, "running": 1, "finished": 0, "bad": [],
+    }
+    assert watch.stack_line(group) == "✓ api — localhost:8080 — healthy (1/1)"
+    many = {
+        "name": "api", "domains": [], "ports": ["80", "443", "localhost:8080", "9000"],
+        "total": 1, "running": 1, "finished": 0, "bad": [],
+    }
+    assert watch.stack_line(many) == "✓ api — 80, 443, +2 — healthy (1/1)"
+    both = {
+        "name": "immich", "domains": ["photos.fr4iser.com"], "ports": ["localhost:2283"],
+        "total": 2, "running": 2, "finished": 0, "bad": [],
+    }
+    assert watch.stack_line(both) == "✓ immich — photos.fr4iser.com — healthy (2/2)"
+
+
+def test_show_rows_filter():
+    rows = [
+        {"name": "a", "running": 1, "bad": [], "total": 1},
+        {"name": "b", "running": 0, "bad": [], "total": 1},
+        {"name": "c", "running": 0, "bad": [{"name": "c"}], "total": 1},
+    ]
+    assert [g["name"] for g in watch._show_rows(rows, "all")] == ["a", "b", "c"]
+    assert [g["name"] for g in watch._show_rows(rows, "running")] == ["a"]
+    assert [g["name"] for g in watch._show_rows(rows, "problems")] == ["c"]
+    assert [g["name"] for g in watch._show_rows(rows, "garbage")] == ["a", "b", "c"]

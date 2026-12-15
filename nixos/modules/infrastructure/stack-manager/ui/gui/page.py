@@ -12,6 +12,7 @@ Perf (gui-engine performance.md):
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,6 +20,7 @@ from typing import Any
 
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal, QTimer
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -28,6 +30,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QPushButton,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -117,6 +120,126 @@ def _tags_map() -> dict[str, list[str]]:
 
 def _host_tags(key: str) -> list[str]:
     return list(_tags_map().get(key) or [])
+
+
+_WATCH_ETC = Path("/etc/ncc/stack-health-watch.json")
+_WATCH_USER = Path.home() / ".config" / "ncc" / "stack-health-watch.json"
+_WATCH_SHOW_MODES = ("all", "running", "problems")
+_WATCH_INTERVAL_RE = re.compile(r"^\d+\s*[smh]$")
+
+
+def _watch_config() -> dict[str, Any]:
+    """Effective watch config: /etc defaults overridden by the user layer."""
+    cfg: dict[str, Any] = {}
+    for path in (_WATCH_ETC, _WATCH_USER):
+        raw = _load_json(path, {})
+        if isinstance(raw, dict):
+            cfg.update({k: v for k, v in raw.items() if v is not None})
+    return cfg
+
+
+class WatchSettingsDialog(QDialog):
+    """Edit the stack health watch config (user layer overrides /etc).
+
+    Saving writes only ``~/.config/ncc/stack-health-watch.json``; the tray
+    re-reads config on every tick, so changes apply on the next poll.
+    """
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Stack watch settings")
+        cfg = _watch_config()
+        form = QFormLayout(self)
+
+        self.enable = QCheckBox("Poll Docker and track transitions")
+        self.enable.setChecked(bool(cfg.get("enable", True)))
+        form.addRow(self.enable)
+        self.notify_cb = QCheckBox("Desktop notifications on transitions")
+        self.notify_cb.setChecked(bool(cfg.get("notify", True)))
+        form.addRow(self.notify_cb)
+        self.tray_cb = QCheckBox("Tray icon (click opens the Stacks GUI)")
+        self.tray_cb.setChecked(bool(cfg.get("tray", True)))
+        form.addRow(self.tray_cb)
+
+        self.interval = QLineEdit(str(cfg.get("interval") or "5m"))
+        form.addRow("Interval (e.g. 30s, 5m, 1h):", self.interval)
+
+        self.show_cb = QComboBox()
+        for mode in _WATCH_SHOW_MODES:
+            self.show_cb.addItem(mode, mode)
+        self.show_cb.setCurrentIndex(
+            max(0, self.show_cb.findData(str(cfg.get("show") or "all")))
+        )
+        form.addRow("Tray menu lists:", self.show_cb)
+
+        hosts_box = QHBoxLayout()
+        self.hosts = QListWidget()
+        hosts = cfg.get("hosts")
+        for host in hosts if isinstance(hosts, list) else []:
+            self.hosts.addItem(QListWidgetItem(str(host)))
+        hosts_box.addWidget(self.hosts, 1)
+        side = QVBoxLayout()
+        self.host_input = QLineEdit()
+        self.host_input.setPlaceholderText("user@host")
+        self.host_input.returnPressed.connect(self._add_host)
+        side.addWidget(self.host_input)
+        add_btn = QPushButton("Add")
+        add_btn.clicked.connect(self._add_host)
+        side.addWidget(add_btn)
+        rm_btn = QPushButton("Remove selected")
+        rm_btn.clicked.connect(self._remove_host)
+        side.addWidget(rm_btn)
+        hosts_box.addLayout(side)
+        form.addRow("Remote hosts:", hosts_box)
+
+        self.error = QLabel("")
+        self.error.setVisible(False)
+        form.addRow(self.error)
+        note = QLabel(
+            "System defaults: /etc/ncc/stack-health-watch.json (Nix). Saving "
+            "writes ~/.config/ncc/stack-health-watch.json — the user layer "
+            "overrides per key. The tray applies changes on its next poll; "
+            "no restart needed."
+        )
+        note.setWordWrap(True)
+        form.addRow(note)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(self._save)
+        buttons.rejected.connect(self.reject)
+        form.addRow(buttons)
+
+    def _add_host(self) -> None:
+        host = (self.host_input.text() or "").strip()
+        existing = {self.hosts.item(i).text() for i in range(self.hosts.count())}
+        if host and host not in existing:
+            self.hosts.addItem(QListWidgetItem(host))
+        self.host_input.clear()
+
+    def _remove_host(self) -> None:
+        for item in self.hosts.selectedItems():
+            self.hosts.takeItem(self.hosts.row(item))
+
+    def _save(self) -> None:
+        interval = (self.interval.text() or "").strip()
+        if not _WATCH_INTERVAL_RE.match(interval):
+            self.error.setText("Invalid interval — use a value like 30s, 5m or 1h.")
+            self.error.setVisible(True)
+            return
+        _save_json(
+            _WATCH_USER,
+            {
+                "enable": self.enable.isChecked(),
+                "notify": self.notify_cb.isChecked(),
+                "tray": self.tray_cb.isChecked(),
+                "interval": interval,
+                "show": self.show_cb.currentData() or "all",
+                "hosts": [self.hosts.item(i).text() for i in range(self.hosts.count())],
+            },
+        )
+        self.accept()
 
 
 def _merged_host_tags(key: str, declarative: dict[str, list[str]]) -> list[str]:
@@ -513,6 +636,11 @@ class StacksPage(DomainPage):
         self.btn_edit_tags = self.add_action(
             "Edit tags…",
             self._edit_fleet_tags,
+            local=True,
+        )
+        self.btn_watch_settings = self.add_action(
+            "Watch settings…",
+            self._open_watch_settings,
             local=True,
         )
         self.btn_init_swarm = self.add_action(
@@ -1589,6 +1717,9 @@ class StacksPage(DomainPage):
         self.log_append(f"• tags {key}: {', '.join(tags) or 'cleared'}\n")
         self._paint_fleet(cache_only=True)
         self._paint_metrics_from_cache()
+
+    def _open_watch_settings(self) -> None:
+        WatchSettingsDialog(self).exec()
 
 
 def create_page() -> StacksPage:

@@ -110,6 +110,18 @@ in {
         default = true;
         description = "Tray icon with the health summary; click opens the Stacks GUI (falls back to background checks without a tray)";
       };
+
+      show = lib.mkOption {
+        type = lib.types.enum [ "all" "running" "problems" ];
+        default = "all";
+        description = ''
+          Which stacks the tray menu lists: ``all`` (every stack), ``running``
+          (only stacks with at least one running container), or ``problems``
+          (only stacks with unhealthy/stopped containers). Display preference
+          only — notifications still cover every transition. The user config
+          layer (~/.config/ncc/stack-health-watch.json) overrides this key.
+        '';
+      };
     };
 
     fleetTags = lib.mkOption {

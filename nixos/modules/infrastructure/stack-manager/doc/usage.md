@@ -99,6 +99,7 @@ watch = {
   notify = true;   # notification on unhealthy/stopped/recovered transitions
   tray = true;     # tray icon; click opens the Stacks GUI
   hosts = [ "docker@192.168.178.33" ];  # remote Docker hosts over SSH
+  show = "all";    # tray menu lists: "all" | "running" | "problems"
 };
 ```
 
@@ -115,6 +116,15 @@ watch = {
   code ≠ 0 pages critically as `JOB FAILED (exit N)`. Undeclared containers
   keep the classic behavior (exit = stopped problem); stopped ones now carry
   their exit code in the message.
+- Tray menu filtering and reachability: the `show` setting (`all`, `running`,
+  `problems`) narrows the stack menu to stacks with running containers or to
+  problem stacks — a display preference only, notifications still cover every
+  transition. Stack lines carry the stack's Traefik domains or, when it has
+  none, its published ports (`localhost:8080` for loopback binds, max two
+  then `+n`). The Stacks GUI's **Watch settings…** dialog edits the same
+  config: the user layer (`~/.config/ncc/stack-health-watch.json`) overrides
+  the Nix `/etc` layer per key, and the tray applies changes on its next
+  poll — no restart needed.
 - Tray icon: green = all healthy, yellow = starting, red = unhealthy/stopped/
   daemon down. A click opens `ncc stacks --gui`; the right-click menu lists
   every compose stack per host (grouped by host, problem stacks first) with
