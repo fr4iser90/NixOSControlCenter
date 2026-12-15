@@ -437,11 +437,12 @@ single flat list.
 | **Safety** (gui-engine) | Always — host policy; OK = CommitBar-shaped Apply (write `host-policy`, then shared rebuild modal). Never blocks UI on rebuild. |
 | Module `ui/gui/settings.py` | If `get_settings_tab()` returns a `SettingsTabSpec` and `requires_domains` are enabled |
 
-**Window geometry (kit):** Root shell and Settings dialog restore last size via
-`ncc_gui.window_geom` / QSettings (`geometry/…`). Minimum sizes prevent clipped
-labels. Prefer **restore last geometry**; first open uses a sane default. Modals
-stay modals for chrome prefs; a full Settings *page* is optional later if the
-dialog keeps growing.
+**Window geometry (kit):** Root shell, standalone domain windows, and Settings
+dialog restore last size via `ncc_gui.window_geom` / QSettings (`geometry/…`;
+domain windows use per-domain `geometry/domain/<id>` keys). Minimum sizes
+prevent clipped labels. Prefer **restore last geometry**; first open uses a
+sane default. Modals stay modals for chrome prefs; a full Settings *page* is
+optional later if the dialog keeps growing.
 
 ### What the GUI remembers (SSOT)
 
