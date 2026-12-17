@@ -220,6 +220,33 @@ Available through ncc command-center:
 - Regularly verify snapshot integrity
 - Keep encryption key backups separate
 
+## Declared, Not Wired (Known Gaps)
+
+Audit finding 2026-12-17 (`dead-option`): the options below are declared in
+`options.nix` and mirrored in `template-config.nix`, but **no code reads
+them** — not by name, not via generic `attrNames`/`getAttr`/serialization, and
+not from any other module (no external consumer of
+`systemConfig.modules.system.lock` exists). Setting them in a host config
+today has **no effect**. Wiring them changes security-relevant behaviour
+(encryption, credential scanning, backups), so connecting them is an explicit
+owner decision — they are documented here rather than silently stubbed.
+
+| Option | Actual behaviour today |
+|---|---|
+| `scanners.credentials.requireFIDO2` | FIDO2 use is decided **only** by `encryption.method`: the `ncc-discover` script passes `--method` (`config.nix`, `commands.nix`), which sets the bash-local `USE_FIDO2` in `handlers/encryption.nix` (L55–66, L116). The option itself is never read — even `includePrivateKeys = true` does not force FIDO2. |
+| `audit.logFile` | No audit-logging implementation exists anywhere in the module. (Same for `audit.enable` and `audit.logLevel` — declared, never read.) |
+| `retention.maxSnapshots` | Snapshots are created by the `ncc-discover` timer/service but **never deleted, pruned, or counted** anywhere. |
+| `retention.maxAge` | Same as above — no age-based cleanup code exists. |
+| `retention.compressOld` | Same as above — no compression code exists. |
+| `compliance.requireEncryption` | No compliance checks exist. Encryption is controlled solely by `encryption.enable`; nothing "fails if encryption is disabled". |
+| `compliance.requireGitHubBackup` | No compliance checks exist. Upload is controlled solely by `github.enable` + non-empty `github.repository`. |
+| `compliance.dataClassification` | No compliance checks exist; the classification level is never evaluated. |
+| `encryption.fido2.pin` (bonus, same class) | Declared, never read — `handlers/encryption.nix` drives `age-plugin-yubikey` interactively; no PIN argument is passed. |
+
+Do not rely on these options in host configurations until they are wired or
+removed. Removal is a breaking change for hosts that set them (AGENTS.md
+Law 7) and requires an owner decision.
+
 ## See Also
 
 - [Architecture](./architecture.md) - System architecture
