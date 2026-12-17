@@ -1,7 +1,10 @@
 { lib, colors }:
 
 with lib;
-{
+# `rec`: moduleDetailBox ruft infoBox auf — ein normales (nicht-rekursives) Attrset
+# kann Geschwister-Attrs nicht sehen; ohne `rec`: Eval-Fehler
+# "undefined variable 'infoBox'".
+rec {
   # Original box function
   box = text: let
     line = "─";

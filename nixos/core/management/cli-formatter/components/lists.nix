@@ -1,6 +1,19 @@
 { lib, colors }:
 
 with lib;
+
+let
+  # nixpkgs lib has no `elemIndex` (verified: `hasAttr "elemIndex" lib` = false).
+  # Index of the first occurrence of `value` in `list`; yields {-1} if absent.
+  elemIndex = value: list:
+    let
+      go = i: rest:
+        if rest == [] then -1
+        else if builtins.head rest == value then i
+        else go (i + 1) (builtins.tail rest);
+    in
+      go 0 list;
+in
 {
   listItems = color: items: 
     concatMapStrings (item: ''
@@ -12,13 +25,13 @@ with lib;
   '') items;
 
   numberList = items: concatMapStrings (item: let
-    index = toString (lib.elemIndex item items + 1);
+    index = toString (elemIndex item items + 1);
   in ''
     printf '%b\n' "  ${index}. ${item}"
   '') items;
 
   checkList = items: checked: concatMapStrings (item: let
-    index = lib.elemIndex item items;
+    index = elemIndex item items;
     mark = if builtins.elem index checked then "☒" else "☐";
   in ''
     printf '%b\n' "  ${mark} ${item}"

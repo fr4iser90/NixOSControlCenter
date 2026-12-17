@@ -19,7 +19,8 @@ in {
         ;;
     '') actions);
   in ''
-    ${text.clear}
+    # core/text.nix hat keinen `clear`-Helper — dasselbe bash-`clear` wie mainMenuTemplate
+    clear
     ${content}
 
     ${text.newline}
