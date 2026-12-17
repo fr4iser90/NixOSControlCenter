@@ -568,6 +568,39 @@ def check_empty_source_files(repo: Path, mods, findings: list[Finding]) -> None:
         ))
 
 
+def check_shared_tmp_test_paths(repo: Path, findings: list[Finding]) -> None:
+    """Test files writing to a fixed /tmp/<name> path (instead of a unique
+    temp dir) race under parallel execution. Measured 2026-12-17: 16 literals
+    across 12 files; two wave-11 workers independently hit gate-red from
+    concurrent evals of /tmp/ncc-schedule-grant-eval.nix (foreign values in
+    the eval result). Fix: tempfile.mkdtemp() or PID-unique paths."""
+    tests_dir = repo / "tests"
+    if not tests_dir.is_dir():
+        return
+    hit_re = re.compile(r'(?:Path|open)\(\s*["\'](/tmp/[A-Za-z0-9_.\-]+)["\']')
+    ok_re = re.compile(r'tempfile|mkdtemp|mkstemp|gettempdir|TMPDIR|NamedTemporary')
+    for p in sorted(tests_dir.rglob("*.py")):
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        rel = p.relative_to(repo)
+        top = rel.parts[1] if rel.parts[0] == "tests" else rel.parts[0]
+        mod = "gui-engine" if top == "gui" else top
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if ok_re.search(line):
+                continue
+            m = hit_re.search(line)
+            if not m:
+                continue
+            findings.append(Finding(
+                mod, "shared-tmp-test-path", 6,
+                f"{mod}: {rel}:{lineno} schreibt auf fixen Pfad {m.group(1)}",
+                "Auf tempfile.mkdtemp()/PID-eindeutigen Pfad umstellen — parallele Wellen-Worker schreiben sonst in denselben Pfad (gemessen: Gate-Races Welle 11). Suite muss danach grün bleiben.",
+                detail=f"{rel}:{lineno}",
+            ))
+
+
 def coverage_snapshot(nixos: Path) -> dict:
     snap: dict = {}
     env_dir = nixos / "core/base/desktop/components/environments"
@@ -660,6 +693,7 @@ def main() -> int:
     check_unwired_tests(repo, mods, findings)
     check_broken_doc_links(repo, mods, findings)
     check_empty_source_files(repo, mods, findings)
+    check_shared_tmp_test_paths(repo, findings)
     findings = aggregate(findings)
 
     deferred = parse_deferred(repo)

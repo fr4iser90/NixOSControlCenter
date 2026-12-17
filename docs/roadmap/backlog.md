@@ -4,7 +4,7 @@
      Backlog ist eine Funktion des Repo-Zustands: behobene Items verschwinden.
      Festgehackte Items nach docs/roadmap/deferred.md (Item-ID in Backticks). -->
 
-Generated: 2026-12-17 18:24 UTC · Commit: `bc7f9062` · Module: 26 · Offene Items: 0 · Deferred: 17
+Generated: 2026-12-17 18:36 UTC · Commit: `9a3c8b09` · Module: 26 · Offene Items: 2 · Deferred: 17
 
 ## Bekannte Ausnahmen (bewusst nicht gescort — Owner-Entscheidung nötig)
 
@@ -14,8 +14,18 @@ Generated: 2026-12-17 18:24 UTC · Commit: `bc7f9062` · Module: 26 · Offene It
 
 | # | Score | Modul | Kategorie | Befund | Nächster Schritt | ID |
 |---|-------|-------|-----------|--------|------------------|----|
+| 1 | 6 | `install-wizard` | `shared-tmp-test-path` | install-wizard: tests/install-wizard/test_remote_deploy.py:27 schreibt auf fixen Pfad /tmp/ncc-test-staging-hostname (2 Stellen) | Auf tempfile.mkdtemp()/PID-eindeutigen Pfad umstellen — parallele Wellen-Worker schreiben sonst in denselben Pfad (gemessen: Gate-Races Welle 11). Suite muss danach grün bleiben. | `install-wizard/shared-tmp-test-path` |
+| 2 | 6 | `ncc-assistant` | `shared-tmp-test-path` | ncc-assistant: tests/ncc-assistant/test_ask_user_v1.py:33 schreibt auf fixen Pfad /tmp/ncc-assistant-ask-test (14 Stellen) | Auf tempfile.mkdtemp()/PID-eindeutigen Pfad umstellen — parallele Wellen-Worker schreiben sonst in denselben Pfad (gemessen: Gate-Races Welle 11). Suite muss danach grün bleiben. | `ncc-assistant/shared-tmp-test-path` |
 
 ## Alle Items nach Modul
+
+### install-wizard
+- **[6]** shared-tmp-test-path: install-wizard: tests/install-wizard/test_remote_deploy.py:27 schreibt auf fixen Pfad /tmp/ncc-test-staging-hostname (2 Stellen) — `tests/install-wizard/test_remote_deploy.py:27; tests/install-wizard/test_wizard_logic.py:24`
+  - Aktion: Auf tempfile.mkdtemp()/PID-eindeutigen Pfad umstellen — parallele Wellen-Worker schreiben sonst in denselben Pfad (gemessen: Gate-Races Welle 11). Suite muss danach grün bleiben.
+
+### ncc-assistant
+- **[6]** shared-tmp-test-path: ncc-assistant: tests/ncc-assistant/test_ask_user_v1.py:33 schreibt auf fixen Pfad /tmp/ncc-assistant-ask-test (14 Stellen) — `tests/ncc-assistant/test_ask_user_v1.py:33; tests/ncc-assistant/test_chat_switch_blocks_on_list_models.py:34; tests/ncc-assistant/test_context_compaction_v1.py:38; +11 weitere`
+  - Aktion: Auf tempfile.mkdtemp()/PID-eindeutigen Pfad umstellen — parallele Wellen-Worker schreiben sonst in denselben Pfad (gemessen: Gate-Races Welle 11). Suite muss danach grün bleiben.
 
 ## Deferred (nicht neu picken, solange sich nichts ändert)
 
