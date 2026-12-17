@@ -16,6 +16,7 @@ class ExamplePage(DomainPage):
 
 | Doc | Topic |
 |-----|--------|
+| [architecture.md](./architecture.md) | Nix wiring / registration channels / data flow |
 | [gui-design.md](./gui-design.md) | Layout / chrome / document model |
 | [page-template.md](./page-template.md) | Copy-paste page skeleton |
 | [performance.md](./performance.md) | Cache / hot paths |
