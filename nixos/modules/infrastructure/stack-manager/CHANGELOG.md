@@ -33,7 +33,9 @@ repair: the rename commit carried the changelog over unchanged.
 - CLI: new `ncc stacks` command family — `status [--json]`, `fetch`, `init`
   (init-homelab / init-compute via `--profile`), `ops`, `swarm`,
   `list-stacks` / `list-containers` / `list-ports` / `list-domains`, `--gui`,
-  `manager` (TUI); `ncc homelab` remains as an alias.
+  `manager` (TUI). `ncc homelab` existed as an alias at release time; it was
+  removed three days later in `3f3f3d80` (2026-08-23, "removed legacy
+  aliases") — there is no alias today (see `doc/cli.md`).
 - Handlers: `homelab-create` / `homelab-fetch` replaced by `stacks-create` /
   `stacks-fetch`; the `homelab-delete`, `homelab-status` and `homelab-update`
   handlers were removed; `lib/homelab-utils` became `lib/stacks-utils`;
