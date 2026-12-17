@@ -4,7 +4,7 @@
      Backlog ist eine Funktion des Repo-Zustands: behobene Items verschwinden.
      Festgehackte Items nach docs/roadmap/deferred.md (Item-ID in Backticks). -->
 
-Generated: 2026-12-17 22:06 UTC · Commit: `81b6f2e2` · Module: 26 · Offene Items: 1 · Deferred: 22
+Generated: 2026-12-17 22:10 UTC · Commit: `69b6f75e` · Module: 26 · Offene Items: 0 · Deferred: 23
 
 ## Bekannte Ausnahmen (bewusst nicht gescort — Owner-Entscheidung nötig)
 
@@ -14,13 +14,8 @@ Generated: 2026-12-17 22:06 UTC · Commit: `81b6f2e2` · Module: 26 · Offene It
 
 | # | Score | Modul | Kategorie | Befund | Nächster Schritt | ID |
 |---|-------|-------|-----------|--------|------------------|----|
-| 1 | 3 | `module-manager` | `todo-markers` | module-manager: 4 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `module-manager/todo-markers/ui-tui-update-go-216-ui-tui-update-go-220-ui-tui` |
 
 ## Alle Items nach Modul
-
-### module-manager
-- **[3]** todo-markers: module-manager: 4 TODO/FIXME/HACK-Marker offen — `ui/tui/update.go:216; ui/tui/update.go:220; ui/tui/update.go:230; ui/tui/update.go:234`
-  - Aktion: Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.
 
 ## Deferred (nicht neu picken, solange sich nichts ändert)
 
@@ -32,6 +27,7 @@ Generated: 2026-12-17 22:06 UTC · Commit: `81b6f2e2` · Module: 26 · Offene It
 - `user/tui-stub-wrapper/ui-tui-default-nix` — user: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub)
 - `cli-registry/tui-stub-wrapper/ui-tui-default-nix` — cli-registry: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub)
 - `install-wizard/tui-parity-missing/install-wizard-gui-fl-che-ohne-tui-parit-t` — install-wizard: GUI-Fläche ohne TUI-Parität
+- `module-manager/todo-markers/ui-tui-update-go-216-ui-tui-update-go-220-ui-tui` — module-manager: 4 TODO/FIXME/HACK-Marker offen
 - `system-manager/todo-markers/ui-tui-update-go-217-ui-tui-update-go-228-handle` — system-manager: 6 TODO/FIXME/HACK-Marker offen
 - `vm/tui-stub-wrapper/ui-tui-default-nix` — vm: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub)
 - `ssh-manager/todo-markers/ui-tui-update-go-217-ui-tui-update-go-228-client` — ssh-manager: 4 TODO/FIXME/HACK-Marker offen
