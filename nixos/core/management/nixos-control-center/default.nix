@@ -13,7 +13,6 @@ in {
   imports = [
     ./options.nix
     ./config.nix
-    ./commands.nix
   ];
 
   # When using an explicit `config` attr, `_module` must live inside it

@@ -8,9 +8,9 @@
 
 | Command | Purpose | Dry-run | Needs root |
 |---------|---------|---------|------------|
+| _(none)_ | No `ncc` subcommands registered by this module — the root `ncc` CLI is assembled by `cli-registry` (see Notes) | N/A | N/A |
 | `ncc-priv` / `ncc-priv-run` | Privileged user-pkg + account writes | no | yes (pkexec/sudo) |
 | `ncc-priv-security-tests` | Policy self-tests | N/A | no |
-| `ncc-hello` | Example stub package | N/A | no |
 
 ## Self-audit
 
@@ -22,5 +22,18 @@
 - [x] README links here
 
 ## Notes
+
+This is the NCC **root package module**: it deliberately registers **no**
+commands via `cliRegistry.registerCommandsFor`. The root `ncc` CLI does exist —
+it is assembled by the `cli-registry` module, and every domain module registers
+its commands in its own `commands.nix`. What this module ships directly:
+
+- Standalone privileged helpers `ncc-priv` / `ncc-priv-run` /
+  `ncc-priv-security-tests`, installed as plain `environment.systemPackages`
+  entries by `scripts/privileged-helper.nix` and
+  `scripts/privileged-security-tests.nix` — invoked directly or via pkexec, not
+  as `ncc` subcommands.
+- The internal `api` facade option (`formatter` / `registry` via
+  `getModuleApi`) that `config.nix` exposes to peers.
 
 Facade API exposes `formatter` to peers. Security-test PASS/FAIL lines stay plain for grep (machine-readable). Docs under `*.md` may still use emoji checklists (not CLI status).
