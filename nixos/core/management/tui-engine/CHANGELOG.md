@@ -32,6 +32,24 @@ releases.
   (the module is not a flake input — hosts deploy `nixos/` via
   `ncc system-update`). The engine's build path is `config.nix`
   (`createTuiScript`/`createTuiBinary` + `gomod2nix.toml`).
+- `builders.nix` — the orphaned `buildTUIApp` helper from the first
+  implementation (`17dfa974`, 2025-12-27; last touched by `4154abba`
+  2026-08-07, which only realigned its signature `go ? null` → `go`).
+  Evidence: zero code references repo-wide and none in the full git
+  history — `default.nix` imports only `options.nix`/`config.nix`, neither
+  `config.nix` nor `api.nix` ever imported it (the `17dfa974` `api.nix`
+  carried an empty inline `builders = {}` attr instead), the deleted
+  `package.nix` defined `buildTUIApp` inline rather than importing this
+  file, and `git log --all -S'./builders'` matches only the plan-doc tree
+  line in `doc/implementation.md` (kept as the historical record). Its
+  content duplicates build logic that runs differently today: `config.nix`
+  `createTuiBinary` calls `buildGoApplication` directly (per-module source
+  merge, `gomod2nix.toml`, no shell-completion `postInstall`), so the
+  helper describes the historical `module-manager-tui` package shape, not
+  the current pipeline. Never evaluated by any host (nothing imports it —
+  it is not a discovery-convention file) → no host-side cleanup, no
+  version bump (law 7 N/A, same as the deleted trio). The stale
+  `doc/architecture.md` tree line for it is removed with this change.
 
 ### Changed
 - `doc/api.md`, `doc/usage.md`, `doc/architecture.md`, `README.md`
