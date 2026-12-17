@@ -18,6 +18,7 @@ workflow `workspace-brief` + Cron.
 
 - Surfaces (definitions): [doc/surfaces.md](./doc/surfaces.md)
 - Tree layout (SSOT for where code lives): [doc/layout.md](./doc/layout.md)
+- Architecture (internal wiring + data flow): [doc/architecture.md](./doc/architecture.md)
 - Usage: [doc/usage.md](./doc/usage.md)
 - CLI contract: [doc/cli.md](./doc/cli.md)
 - Roadmap: [doc/roadmap.md](./doc/roadmap.md)
