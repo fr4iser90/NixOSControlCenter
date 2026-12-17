@@ -500,8 +500,12 @@ def main() -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines), encoding="utf-8")
 
+    try:
+        shown_out = out.relative_to(repo)
+    except ValueError:
+        shown_out = out
     print(f"audit: {len(findings)} findings ({len(open_items)} open, {len(deferred_items)} deferred) "
-          f"across {len(mods)} modules -> {out.relative_to(repo)}")
+          f"across {len(mods)} modules -> {shown_out}")
     return 0
 
 
