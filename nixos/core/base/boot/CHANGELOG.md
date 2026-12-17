@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- Dropped the 0-byte placeholder `commands.nix` — the module ships no CLI by
+  design (`doc/cli.md`, status `compliant`); the file was imported by no
+  `default.nix` and unreferenced anywhere.
+
 ## [1.0.0] - 2025-12-09
 
 ### Added

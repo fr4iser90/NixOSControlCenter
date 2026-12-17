@@ -138,9 +138,14 @@ def check_module(mod: str, path: Path, layer: str, findings: list[Finding]) -> N
         "\n".join(line for _n, line in code_lines(p, text))
         for p, text in texts.items() if p.suffix in {".nix", ".py", ".go", ".sh"}
     )
-    # Engines are the API/infra for the surfaces — they don't register commands.
+    # commands.nix is required unless the module documents a deliberate no-CLI
+    # design (doc/cli.md with the _(none)_ marker). Engines are excluded too —
+    # they are the API/infra for the surfaces and never register commands.
+    cli_doc_path = path / "doc" / "cli.md"
+    deliberate_no_cli = cli_doc_path.exists() and bool(
+        re.search(r"_\(none\)_|no `ncc ", read_text(cli_doc_path)))
     required = [f for f in REQUIRED_FILES
-                if not (mod in ENGINE_MODULES and f == "commands.nix")]
+                if not (f == "commands.nix" and (mod in ENGINE_MODULES or deliberate_no_cli))]
 
     # --- required files -----------------------------------------------------
     for req in required:
@@ -191,12 +196,18 @@ def check_module(mod: str, path: Path, layer: str, findings: list[Finding]) -> N
 
     # --- CLI registration vs docs --------------------------------------------
     cli_registered = bool(re.search(r"registerCommandsFor\s+\S", code_joined))
-    if (doc_dir / "cli.md").exists() and not cli_registered:
-        findings.append(Finding(
-            mod, "cli-documented-not-registered", 8,
-            f"{mod}: doc/cli.md dokumentiert CLI, aber keine registerCommandsFor im Modul",
-            "CLI via cliRegistry.registerCommandsFor registrieren (getModuleApi 'cli-registry') — oder cli.md auf 'not implemented' umstellen.",
-        ))
+    cli_doc = doc_dir / "cli.md"
+    if cli_doc.exists() and not cli_registered:
+        # cli.md may document a deliberate absence ("_(none)_ — no ncc X CLI",
+        # Status: compliant) — that is the documented design, not a gap.
+        cli_text = read_text(cli_doc)
+        deliberate_none = re.search(r"_\(none\)_|no `ncc ", cli_text)
+        if not deliberate_none:
+            findings.append(Finding(
+                mod, "cli-documented-not-registered", 8,
+                f"{mod}: doc/cli.md dokumentiert CLI, aber keine registerCommandsFor im Modul",
+                "CLI via cliRegistry.registerCommandsFor registrieren (getModuleApi 'cli-registry') — oder cli.md auf die bewusst-keine-CLI-Form umstellen (_(none)_ + Status).",
+            ))
     if has_commands and not cli_registered and "registerGuiDomain" not in code_joined:
         findings.append(Finding(
             mod, "commands-without-registration", 6,
@@ -219,12 +230,10 @@ def check_module(mod: str, path: Path, layer: str, findings: list[Finding]) -> N
             f"{mod}: registerGuiPage ohne ui/gui/page.py im Modul",
             "page.py ergänzen oder Registrierung entfernen (mk-domain-pages verlangt page.py).",
         ))
-    if layer == "core/base" and not gui_registered:
-        findings.append(Finding(
-            mod, "core-domain-no-gui", 7,
-            f"{mod}: Core-Domain ohne GUI-Registrierung",
-            "GUI-Domain+Page registrieren (config-manager-Surface) oder dokumentieren, warum audio/boot/localization-artige Domains GUI-frei bleiben.",
-        ))
+    # NOTE: no "core domain without GUI" check here on purpose — the GUI gate
+    # (validate-gui-catalog) enforces the owner-curated CORE set, and core/base
+    # domains outside it (audio, boot, localization) are config-only by design
+    # (presets/blueprints write their options; see validate-systemconfig-writes).
 
     # --- TUI parity -----------------------------------------------------------
     has_tui = any("ui/tui/" in str(p) for p in texts) or (path / "ui" / "tui").is_dir()
