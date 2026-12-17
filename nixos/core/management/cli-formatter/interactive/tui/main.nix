@@ -1,4 +1,4 @@
-{ lib }:
+{ pkgs }:
 
 let
   bubbletea-src = "github.com/charmbracelet/bubbletea";
@@ -90,17 +90,23 @@ let
     }
 
     func runModuleManager() {
-    	// TODO: Implement module manager
+    	// Intentional placeholder: this Bubble Tea draft does not reimplement
+    	// module management — the real surface is the `ncc module-manager`
+    	// command (module-manager module, incl. its own ui/tui).
     	fmt.Println("Module Manager - Coming Soon!")
     }
 
     func runSystemManager() {
-    	// TODO: Implement system manager
+    	// Intentional placeholder: this Bubble Tea draft does not reimplement
+    	// system operations — the real surface is the `ncc system-manager`
+    	// command (system-manager module, incl. its own ui/tui).
     	fmt.Println("System Manager - Coming Soon!")
     }
 
     func runSSHManager() {
-    	// TODO: Implement SSH manager
+    	// Intentional placeholder: this Bubble Tea draft does not reimplement
+    	// SSH management — the real surface is the `ncc ssh-manager` command
+    	// (ssh-manager module, incl. its own ui/tui).
     	fmt.Println("SSH Manager - Coming Soon!")
     }
   '';
