@@ -1,13 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"log"
 	"os"
 	"os/exec"
-	"encoding/json"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"core/management/tui-engine/src/tui"
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 func main() {

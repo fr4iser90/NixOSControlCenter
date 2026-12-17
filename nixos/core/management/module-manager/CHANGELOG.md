@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `ui/tui/keymaps.go`, `ui/tui/model.go` and `ui/tui/view.go` gofmt-formatted (import order, struct alignment) — whitespace-only, no behavior change. The new `tests/gates/validate-gofmt.sh` gate keeps every `.go` under `nixos/` clean from now on.
+
 ### Fixed
 - TUI enable/disable no longer leaves a stale list: the `ModuleEnabledMsg`/`ModuleDisabledMsg` handlers in `ui/tui/update.go` ignored the command result, so the module list was never refreshed after a toggle. They now guard on `msg.Error` and re-run `refreshModulesCmd()`, matching the ssh-manager/system-manager refresh pattern. `ui/tui/update.go` additionally gofmt-formatted (import order, stray blank line).
 

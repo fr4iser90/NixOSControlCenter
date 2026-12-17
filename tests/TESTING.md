@@ -36,6 +36,7 @@
 bash tests/run-gates.sh
 # or:
 bash tests/gates/validate-ncc-nix.sh              # Nix integrity + catalog invariants
+bash tests/gates/validate-gofmt.sh                # all .go under nixos/ gofmt-clean
 bash tests/gates/validate-ncc-assistant-python.sh # assistant Python suite (needs pytest)
 bash tests/gates/validate-install-wizard-python.sh # install-wizard Python suite (needs pytest)
 bash tests/gui/validate-gui-python.sh             # GUI Python (required in run-gates)
@@ -132,6 +133,7 @@ Skip nix-build: `NCC_GUI_SKIP_NIX_PYTHON=1` (Qt tests skip; AST/smokes still run
 | Gate | Role |
 |------|------|
 | `gates/validate-ncc-nix.sh` | bash-in-nix, layer, migrations, wizard packaging, options SSOT, imports, prebuild + **imported config.nix** eval, **GUI catalog**, **module shape**, **AI packs**, **CLI/GUI surfaces** |
+| `gates/validate-gofmt.sh` | every `.go` under `nixos/` gofmt-clean (host `gofmt` → `nix shell nixpkgs#go` fallback; missing tool = FAIL, never skip; parse errors = FAIL) |
 | `gui/validate-gui-python.sh` | page smoke, argv, fs_status, session_ux, hot-path; optional soak |
 | `gates/validate-ncc-assistant-python.sh` | grant ladder, wrapper env (narrow-only, defaults not verdicts), notify wiring, companion probes |
 | `gates/validate-install-wizard-python.sh` | wizard logic vs packaged options SSOT, device discovery, preflight, remote deploy/gate checks (pytest required) |

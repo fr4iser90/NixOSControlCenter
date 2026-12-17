@@ -1,8 +1,8 @@
 package main
 
 import (
-	_ "embed"
 	"crypto/rand"
+	_ "embed"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -102,23 +102,23 @@ var gamesDatabaseJSON string
 
 // Session represents a migration session
 type Session struct {
-	ID          string    `json:"id"`
-	Status      string    `json:"status"`
-	CreatedAt   time.Time `json:"created_at"`
-	Report      *Report   `json:"report,omitempty"`
-	Config      string    `json:"config,omitempty"`
-	ISOURL      string    `json:"iso_url,omitempty"`
-	Error       string    `json:"error,omitempty"`
+	ID        string    `json:"id"`
+	Status    string    `json:"status"`
+	CreatedAt time.Time `json:"created_at"`
+	Report    *Report   `json:"report,omitempty"`
+	Config    string    `json:"config,omitempty"`
+	ISOURL    string    `json:"iso_url,omitempty"`
+	Error     string    `json:"error,omitempty"`
 }
 
 // Report represents a snapshot report from Windows/macOS/Linux
 type Report struct {
-	Timestamp string                 `json:"timestamp"`
-	OS        string                 `json:"os"`
-	Version   string                 `json:"version,omitempty"`
-	Hardware  map[string]interface{} `json:"hardware"`
+	Timestamp string                   `json:"timestamp"`
+	OS        string                   `json:"os"`
+	Version   string                   `json:"version,omitempty"`
+	Hardware  map[string]interface{}   `json:"hardware"`
 	Programs  []map[string]interface{} `json:"programs"`
-	Settings  map[string]interface{} `json:"settings"`
+	Settings  map[string]interface{}   `json:"settings"`
 }
 
 // ModuleInfo represents information about a NixOS Control Center module
@@ -129,23 +129,23 @@ type DocInfo struct {
 }
 
 type ModuleInfo struct {
-	Name        string   `json:"name"`
-	Category    string   `json:"category"`
-	Path        string   `json:"path"`
-	Description string   `json:"description"`
-	Version     string   `json:"version"`
-	Status      string   `json:"status"` // "active", "disabled", "planned" (planned = not configured yet)
-	HasTUI      bool     `json:"has_tui"`
-	HasScripts  bool     `json:"has_scripts"`
-	HasHandlers bool     `json:"has_handlers"`
-	HasLib      bool     `json:"has_lib"`
-	Commands    []string `json:"commands,omitempty"`
-	ReadmePath  string   `json:"readme_path,omitempty"`
-	GitHubURL   string   `json:"github_url,omitempty"`
-	Assets      []string `json:"assets,omitempty"` // Subdirectories like tui/, scripts/, etc.
-	Docs        []DocInfo `json:"docs,omitempty"` // Documentation files from doc/
-	DocAssets   []string  `json:"doc_assets,omitempty"` // Assets from doc/assets/
-	ShowStatusBadge bool  `json:"show_status_badge"` // Whether to show status badge in UI
+	Name            string    `json:"name"`
+	Category        string    `json:"category"`
+	Path            string    `json:"path"`
+	Description     string    `json:"description"`
+	Version         string    `json:"version"`
+	Status          string    `json:"status"` // "active", "disabled", "planned" (planned = not configured yet)
+	HasTUI          bool      `json:"has_tui"`
+	HasScripts      bool      `json:"has_scripts"`
+	HasHandlers     bool      `json:"has_handlers"`
+	HasLib          bool      `json:"has_lib"`
+	Commands        []string  `json:"commands,omitempty"`
+	ReadmePath      string    `json:"readme_path,omitempty"`
+	GitHubURL       string    `json:"github_url,omitempty"`
+	Assets          []string  `json:"assets,omitempty"`     // Subdirectories like tui/, scripts/, etc.
+	Docs            []DocInfo `json:"docs,omitempty"`       // Documentation files from doc/
+	DocAssets       []string  `json:"doc_assets,omitempty"` // Assets from doc/assets/
+	ShowStatusBadge bool      `json:"show_status_badge"`    // Whether to show status badge in UI
 }
 
 // Translations holds i18n translations
@@ -153,47 +153,47 @@ type Translations map[string]interface{}
 
 // Server holds the web service state
 type Server struct {
-	sessions      map[string]*Session
-	sessionsMutex sync.RWMutex
-	port          string
-	host          string
-	dataDir       string
-	template      *template.Template      // Main template (index.html)
-	reviewTemplate *template.Template    // Review template
-	baseTemplate  *template.Template     // Base template with header/footer
-	mappingsTemplate *template.Template  // Mappings page template
-	gamesTemplate *template.Template     // Games page template
-	aboutTemplate *template.Template     // About page template
-	
+	sessions         map[string]*Session
+	sessionsMutex    sync.RWMutex
+	port             string
+	host             string
+	dataDir          string
+	template         *template.Template // Main template (index.html)
+	reviewTemplate   *template.Template // Review template
+	baseTemplate     *template.Template // Base template with header/footer
+	mappingsTemplate *template.Template // Mappings page template
+	gamesTemplate    *template.Template // Games page template
+	aboutTemplate    *template.Template // About page template
+
 	// i18n
-	translations  map[string]Translations // lang -> translations
+	translations      map[string]Translations // lang -> translations
 	translationsMutex sync.RWMutex
-	
+
 	// Queue system
-	queue         chan string // Session IDs to process
-	workerCount   int         // Number of concurrent workers
-	
+	queue       chan string // Session IDs to process
+	workerCount int         // Number of concurrent workers
+
 	// Rate limiting
-	rateLimiter   map[string]time.Time // IP -> last request time
-	rateMutex     sync.Mutex
-	rateLimit     time.Duration // Minimum time between requests from same IP
-	
+	rateLimiter map[string]time.Time // IP -> last request time
+	rateMutex   sync.Mutex
+	rateLimit   time.Duration // Minimum time between requests from same IP
+
 	// Limits
-	maxSessions      int   // Maximum concurrent sessions
-	maxRequestSize   int64 // Maximum request body size (10MB)
-	maxPrograms      int   // Maximum programs in report
-	sessionTTL       time.Duration // Session time-to-live (24h)
-	
+	maxSessions    int           // Maximum concurrent sessions
+	maxRequestSize int64         // Maximum request body size (10MB)
+	maxPrograms    int           // Maximum programs in report
+	sessionTTL     time.Duration // Session time-to-live (24h)
+
 	// Cleanup
-	stopCleanup     chan struct{}
-	
+	stopCleanup chan struct{}
+
 	// Module discovery
 	modulesBasePath string // Path to nixos/ directory (either /app/nixos or /etc/nixos)
 	githubRepoURL   string // GitHub repository URL for module links
-	
+
 	// UI configuration
 	showStatusBadge bool // Whether to show status badges in module listings
-	
+
 	// Debug
 	debugTranslations bool // Enable debug logging for translations
 }
@@ -201,35 +201,35 @@ type Server struct {
 // loadTranslations loads i18n translations from embedded JSON files
 func loadTranslations() map[string]Translations {
 	translations := make(map[string]Translations)
-	
+
 	// Load English
 	var enTrans Translations
 	if err := json.Unmarshal([]byte(localeEN), &enTrans); err != nil {
 		log.Fatalf("Failed to load English translations: %v", err)
 	}
 	translations["en"] = enTrans
-	
+
 	// Load German
 	var deTrans Translations
 	if err := json.Unmarshal([]byte(localeDE), &deTrans); err != nil {
 		log.Fatalf("Failed to load German translations: %v", err)
 	}
 	translations["de"] = deTrans
-	
+
 	// Load French
 	var frTrans Translations
 	if err := json.Unmarshal([]byte(localeFR), &frTrans); err != nil {
 		log.Fatalf("Failed to load French translations: %v", err)
 	}
 	translations["fr"] = frTrans
-	
+
 	// Load Spanish
 	var esTrans Translations
 	if err := json.Unmarshal([]byte(localeES), &esTrans); err != nil {
 		log.Fatalf("Failed to load Spanish translations: %v", err)
 	}
 	translations["es"] = esTrans
-	
+
 	// Debug: Log loaded translations
 	if enMap := translations["en"]; enMap != nil {
 		log.Printf("Loaded translations: en has %d top-level keys: %v", len(enMap), getMapKeys(enMap))
@@ -242,7 +242,7 @@ func loadTranslations() map[string]Translations {
 			log.Printf("DEBUG: es['api'] DOES NOT EXIST!")
 		}
 	}
-	
+
 	return translations
 }
 
@@ -263,7 +263,7 @@ func (s *Server) getLanguage(r *http.Request) string {
 			return cookie.Value
 		}
 	}
-	
+
 	// Check Accept-Language header
 	acceptLang := r.Header.Get("Accept-Language")
 	if acceptLang != "" {
@@ -276,7 +276,7 @@ func (s *Server) getLanguage(r *http.Request) string {
 			}
 		}
 	}
-	
+
 	// Default to English
 	return "en"
 }
@@ -285,7 +285,7 @@ func (s *Server) getLanguage(r *http.Request) string {
 func (s *Server) t(lang, key string) string {
 	s.translationsMutex.RLock()
 	defer s.translationsMutex.RUnlock()
-	
+
 	return getTranslation(s.translations, lang, key)
 }
 
@@ -303,7 +303,7 @@ func getTranslationWithDebug(translations map[string]Translations, lang, key str
 		}
 		return key
 	}
-	
+
 	// Get translation map for language, fallback to English
 	trans, ok := translations[lang]
 	if !ok || trans == nil {
@@ -319,11 +319,11 @@ func getTranslationWithDebug(translations map[string]Translations, lang, key str
 		}
 		lang = "en"
 	}
-	
+
 	// Navigate through nested map using dot notation
 	parts := strings.Split(key, ".")
 	var current interface{} = map[string]interface{}(trans) // Convert Translations to map[string]interface{}
-	
+
 	for i, part := range parts {
 		// Type assert current to map
 		m, ok := current.(map[string]interface{})
@@ -343,7 +343,7 @@ func getTranslationWithDebug(translations map[string]Translations, lang, key str
 			}
 			return key
 		}
-		
+
 		// Get value from map
 		val, exists := m[part]
 		if !exists {
@@ -363,15 +363,15 @@ func getTranslationWithDebug(translations map[string]Translations, lang, key str
 			// Key not found - return key itself
 			return key
 		}
-		
+
 		current = val
 	}
-	
+
 	// Convert final value to string
 	if str, ok := current.(string); ok {
 		return str
 	}
-	
+
 	if debug {
 		log.Printf("DEBUG getTranslation: Final value for '%s' is not a string, type: %T, value: %v", key, current, current)
 	}
@@ -381,48 +381,48 @@ func getTranslationWithDebug(translations map[string]Translations, lang, key str
 // navigateMap navigates through a Translations map using a path of keys
 func navigateMap(m Translations, parts []string) string {
 	var current interface{} = m
-	
+
 	for _, part := range parts {
 		m, ok := current.(map[string]interface{})
 		if !ok {
 			return ""
 		}
-		
+
 		val, exists := m[part]
 		if !exists {
 			return ""
 		}
-		
+
 		current = val
 	}
-	
+
 	if str, ok := current.(string); ok {
 		return str
 	}
-	
+
 	return ""
 }
 
 // TemplateData holds data for template rendering with i18n support
 type TemplateData struct {
-	Lang        string
-	Nonce       string
-	CurrentPath string
-	tFunc       func(string) string
-	tArrayFunc  func(string) []string
-	Host        string
-	Port        string
-	Sessions    int
-	ProgramsJSON template.JS // For mappings page
-	MappingTranslationsJSON template.JS // For mappings page translations
-	GamesJSON template.JS // For games page
-	ModulesJSON  template.JS // For modules page
-	Modules      []ModuleInfo // For modules page
-	Module       *ModuleInfo // For module detail page
-	ReadmeContent string // For module detail page
-	DefaultNixContent string // For module detail page
-	DocContents  map[string]string // For module detail page: doc name -> content
-	ShowStatusBadge bool // Whether to show status badges in UI
+	Lang                    string
+	Nonce                   string
+	CurrentPath             string
+	tFunc                   func(string) string
+	tArrayFunc              func(string) []string
+	Host                    string
+	Port                    string
+	Sessions                int
+	ProgramsJSON            template.JS       // For mappings page
+	MappingTranslationsJSON template.JS       // For mappings page translations
+	GamesJSON               template.JS       // For games page
+	ModulesJSON             template.JS       // For modules page
+	Modules                 []ModuleInfo      // For modules page
+	Module                  *ModuleInfo       // For module detail page
+	ReadmeContent           string            // For module detail page
+	DefaultNixContent       string            // For module detail page
+	DocContents             map[string]string // For module detail page: doc name -> content
+	ShowStatusBadge         bool              // Whether to show status badges in UI
 	// Additional fields can be added per page
 }
 
@@ -439,12 +439,12 @@ func (td TemplateData) TArray(key string) []string {
 // newTemplateData creates a new TemplateData with i18n support
 func (s *Server) newTemplateData(r *http.Request, nonce string) TemplateData {
 	lang := s.getLanguage(r)
-	
+
 	// Create translation function that directly accesses translations
 	tFunc := func(key string) string {
 		s.translationsMutex.RLock()
 		defer s.translationsMutex.RUnlock()
-		
+
 		// Direct lookup with optional debug logging
 		result := getTranslationWithDebug(s.translations, lang, key, s.debugTranslations)
 		if result == key && key != "" && s.debugTranslations {
@@ -455,20 +455,20 @@ func (s *Server) newTemplateData(r *http.Request, nonce string) TemplateData {
 		}
 		return result
 	}
-	
+
 	// Create array translation function (for arrays in JSON)
 	tArrayFunc := func(key string) []string {
 		s.translationsMutex.RLock()
 		defer s.translationsMutex.RUnlock()
-		
+
 		trans, ok := s.translations[lang]
 		if !ok {
 			trans = s.translations["en"]
 		}
-		
+
 		parts := strings.Split(key, ".")
 		var current interface{} = trans
-		
+
 		for _, part := range parts {
 			if m, ok := current.(map[string]interface{}); ok {
 				current = m[part]
@@ -476,7 +476,7 @@ func (s *Server) newTemplateData(r *http.Request, nonce string) TemplateData {
 				return []string{}
 			}
 		}
-		
+
 		// Convert to string array
 		if arr, ok := current.([]interface{}); ok {
 			result := make([]string, len(arr))
@@ -487,19 +487,19 @@ func (s *Server) newTemplateData(r *http.Request, nonce string) TemplateData {
 			}
 			return result
 		}
-		
+
 		return []string{}
 	}
-	
+
 	return TemplateData{
-		Lang:        lang,
-		Nonce:       nonce,
-		CurrentPath: r.URL.Path,
-		tFunc:       tFunc,
-		tArrayFunc:  tArrayFunc,
-		Host:        s.host,
-		Port:        s.port,
-		Sessions:    0, // Will be set by handlers that need it
+		Lang:            lang,
+		Nonce:           nonce,
+		CurrentPath:     r.URL.Path,
+		tFunc:           tFunc,
+		tArrayFunc:      tArrayFunc,
+		Host:            s.host,
+		Port:            s.port,
+		Sessions:        0, // Will be set by handlers that need it
 		ShowStatusBadge: s.showStatusBadge,
 	}
 }
@@ -522,7 +522,7 @@ func NewServer(port, host, dataDir string) *Server {
 	} else {
 		log.Printf("📦 Using modules path from environment: %s", modulesBasePath)
 	}
-	
+
 	// GitHub repo URL
 	githubRepoURL := os.Getenv("GITHUB_REPO_URL")
 	if githubRepoURL == "" {
@@ -530,7 +530,7 @@ func NewServer(port, host, dataDir string) *Server {
 	}
 	// Load translations
 	translations := loadTranslations()
-	
+
 	// Parse templates
 	// Parse base template with all functions
 	baseTmpl, err := template.New("base").Funcs(template.FuncMap{
@@ -539,70 +539,70 @@ func NewServer(port, host, dataDir string) *Server {
 	if err != nil {
 		log.Fatalf("Failed to parse base template: %v", err)
 	}
-	
+
 	// Add all child templates to base
 	_, err = baseTmpl.New("index").Parse(indexTemplate)
 	if err != nil {
 		log.Fatalf("Failed to parse index template: %v", err)
 	}
-	
+
 	_, err = baseTmpl.New("review").Parse(reviewTemplate)
 	if err != nil {
 		log.Fatalf("Failed to parse review template: %v", err)
 	}
-	
+
 	_, err = baseTmpl.New("mappings").Parse(mappingsTemplate)
 	if err != nil {
 		log.Fatalf("Failed to parse mappings template: %v", err)
 	}
-	
+
 	_, err = baseTmpl.New("games").Parse(gamesTemplate)
 	if err != nil {
 		log.Fatalf("Failed to parse games template: %v", err)
 	}
-	
+
 	_, err = baseTmpl.New("about").Parse(aboutTemplate)
 	if err != nil {
 		log.Fatalf("Failed to parse about template: %v", err)
 	}
-	
+
 	_, err = baseTmpl.New("modules").Parse(modulesTemplate)
 	if err != nil {
 		log.Fatalf("Failed to parse modules template: %v", err)
 	}
-	
+
 	_, err = baseTmpl.New("module-detail").Parse(moduleDetailTemplate)
 	if err != nil {
 		log.Fatalf("Failed to parse module-detail template: %v", err)
 	}
 
 	server := &Server{
-		sessions:      make(map[string]*Session),
-		sessionsMutex: sync.RWMutex{},
-		port:          port,
-		host:          host,
-		dataDir:       dataDir,
-		template:      nil, // Not used anymore, we use baseTemplate
-		reviewTemplate: nil, // Not used anymore, we use baseTemplate
-		baseTemplate:  baseTmpl, // Contains all child templates
-		mappingsTemplate: baseTmpl, // Use base for all
-		gamesTemplate: baseTmpl, // Use base for all
-		aboutTemplate: baseTmpl, // Use base for all
-		translations:  translations,
+		sessions:          make(map[string]*Session),
+		sessionsMutex:     sync.RWMutex{},
+		port:              port,
+		host:              host,
+		dataDir:           dataDir,
+		template:          nil,      // Not used anymore, we use baseTemplate
+		reviewTemplate:    nil,      // Not used anymore, we use baseTemplate
+		baseTemplate:      baseTmpl, // Contains all child templates
+		mappingsTemplate:  baseTmpl, // Use base for all
+		gamesTemplate:     baseTmpl, // Use base for all
+		aboutTemplate:     baseTmpl, // Use base for all
+		translations:      translations,
 		translationsMutex: sync.RWMutex{},
-		queue:         make(chan string, 100), // Buffer 100 sessions
-		workerCount:   3,                       // 3 concurrent workers
-		rateLimiter:   make(map[string]time.Time),
-		rateMutex:     sync.Mutex{},
-		rateLimit:     5 * time.Second,        // 5 seconds between requests
-		maxSessions:   100,                    // Max 100 concurrent sessions
-		maxRequestSize: 10 * 1024 * 1024,      // 10MB max request size
-		maxPrograms:   10000,                  // Max 10000 programs per report
-		sessionTTL:    24 * time.Hour,         // Sessions expire after 24h
-		stopCleanup:   make(chan struct{}),
-		modulesBasePath: modulesBasePath,
-		githubRepoURL:   githubRepoURL,
-		showStatusBadge: os.Getenv("SHOW_STATUS_BADGE") != "false", // Default to true, set to "false" to disable
+		queue:             make(chan string, 100), // Buffer 100 sessions
+		workerCount:       3,                      // 3 concurrent workers
+		rateLimiter:       make(map[string]time.Time),
+		rateMutex:         sync.Mutex{},
+		rateLimit:         5 * time.Second,  // 5 seconds between requests
+		maxSessions:       100,              // Max 100 concurrent sessions
+		maxRequestSize:    10 * 1024 * 1024, // 10MB max request size
+		maxPrograms:       10000,            // Max 10000 programs per report
+		sessionTTL:        24 * time.Hour,   // Sessions expire after 24h
+		stopCleanup:       make(chan struct{}),
+		modulesBasePath:   modulesBasePath,
+		githubRepoURL:     githubRepoURL,
+		showStatusBadge:   os.Getenv("SHOW_STATUS_BADGE") != "false", // Default to true, set to "false" to disable
 		debugTranslations: os.Getenv("DEBUG_TRANSLATIONS") == "true", // Enable via environment variable
 	}
 
@@ -661,7 +661,7 @@ func main() {
 	http.HandleFunc("/download/windows", server.handleDownloadWindows)
 	http.HandleFunc("/download/macos", server.handleDownloadMacOS)
 	http.HandleFunc("/download/linux", server.handleDownloadLinux)
-	
+
 	// CSS file serving
 	http.HandleFunc("/static/css/", server.handleCSS)
 
@@ -682,17 +682,17 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 		log.Printf("Failed to generate nonce: %v", err)
 		nonce = ""
 	}
-	
+
 	s.setSecurityHeadersWithNonce(w, nonce)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	
+
 	data := s.newTemplateData(r, nonce)
-	
+
 	// Get session count
 	s.sessionsMutex.RLock()
 	data.Sessions = len(s.sessions)
 	s.sessionsMutex.RUnlock()
-	
+
 	// Execute base template, which will render the "index" block
 	if err := s.baseTemplate.ExecuteTemplate(w, "base", data); err != nil {
 		log.Printf("Failed to execute root template: %v", err)
@@ -706,25 +706,25 @@ func (s *Server) handleMappings(w http.ResponseWriter, r *http.Request) {
 		log.Printf("Failed to generate nonce: %v", err)
 		nonce = ""
 	}
-	
+
 	s.setSecurityHeadersWithNonce(w, nonce)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	
+
 	// Mapping DB = flake-built embed only (Nix SSOT → writeText → go:embed). No path env / no /etc.
 	mappingData := []byte(mappingDatabaseJSON)
-	
+
 	var mapping map[string]interface{}
 	if err := json.Unmarshal(mappingData, &mapping); err != nil {
 		log.Printf("Failed to parse mapping database: %v", err)
 		mapping = map[string]interface{}{"programs": map[string]interface{}{}}
 	}
-	
+
 	// Convert programs object to array format for JavaScript
 	programsObj, ok := mapping["programs"].(map[string]interface{})
 	if !ok {
 		programsObj = make(map[string]interface{})
 	}
-	
+
 	// Convert to array format
 	programsArray := make([]map[string]interface{}, 0)
 	for name, progData := range programsObj {
@@ -736,10 +736,10 @@ func (s *Server) handleMappings(w http.ResponseWriter, r *http.Request) {
 		progMap["name"] = name
 		programsArray = append(programsArray, progMap)
 	}
-	
+
 	// Convert to JSON for JavaScript
 	programsJSON, _ := json.Marshal(programsArray)
-	
+
 	// Get mapping translations for current language
 	lang := s.getLanguage(r)
 	mappingTranslations := make(map[string]interface{})
@@ -751,11 +751,11 @@ func (s *Server) handleMappings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	mappingTranslationsJSON, _ := json.Marshal(mappingTranslations)
-	
+
 	data := s.newTemplateData(r, nonce)
 	data.ProgramsJSON = template.JS(programsJSON)
 	data.MappingTranslationsJSON = template.JS(mappingTranslationsJSON)
-	
+
 	// Execute base template, which will render the "mappings" block
 	if err := s.baseTemplate.ExecuteTemplate(w, "base", data); err != nil {
 		log.Printf("Failed to execute mappings template: %v", err)
@@ -769,19 +769,19 @@ func (s *Server) handleGames(w http.ResponseWriter, r *http.Request) {
 		log.Printf("Failed to generate nonce: %v", err)
 		nonce = ""
 	}
-	
+
 	s.setSecurityHeadersWithNonce(w, nonce)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	
+
 	// Games DB = flake-built embed only (same as mapping)
 	gamesData := []byte(gamesDatabaseJSON)
-	
+
 	var gamesDB map[string]interface{}
 	if err := json.Unmarshal(gamesData, &gamesDB); err != nil {
 		log.Printf("Failed to parse games database: %v", err)
 		gamesDB = map[string]interface{}{"games": []interface{}{}}
 	}
-	
+
 	// Extract games array
 	gamesArray, ok := gamesDB["games"].([]interface{})
 	if !ok {
@@ -795,13 +795,13 @@ func (s *Server) handleGames(w http.ResponseWriter, r *http.Request) {
 			gamesArray = []interface{}{}
 		}
 	}
-	
+
 	// Convert to JSON for JavaScript
 	gamesJSON, _ := json.Marshal(gamesArray)
-	
+
 	data := s.newTemplateData(r, nonce)
 	data.GamesJSON = template.JS(gamesJSON)
-	
+
 	// Execute base template, which will render the "games" block
 	if err := s.baseTemplate.ExecuteTemplate(w, "base", data); err != nil {
 		log.Printf("Failed to execute games template: %v", err)
@@ -815,12 +815,12 @@ func (s *Server) handleAbout(w http.ResponseWriter, r *http.Request) {
 		log.Printf("Failed to generate nonce: %v", err)
 		nonce = ""
 	}
-	
+
 	s.setSecurityHeadersWithNonce(w, nonce)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	
+
 	data := s.newTemplateData(r, nonce)
-	
+
 	// Execute base template, which will render the "about" block
 	if err := s.baseTemplate.ExecuteTemplate(w, "base", data); err != nil {
 		log.Printf("Failed to execute about template: %v", err)
@@ -834,10 +834,10 @@ func (s *Server) handleModules(w http.ResponseWriter, r *http.Request) {
 		log.Printf("Failed to generate nonce: %v", err)
 		nonce = ""
 	}
-	
+
 	s.setSecurityHeadersWithNonce(w, nonce)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	
+
 	// Discover modules
 	log.Printf("🔍 Discovering modules from: %s", s.modulesBasePath)
 	modules, err := s.discoverModules()
@@ -847,14 +847,14 @@ func (s *Server) handleModules(w http.ResponseWriter, r *http.Request) {
 	} else {
 		log.Printf("✅ Discovered %d modules", len(modules))
 	}
-	
+
 	// Convert to JSON for JavaScript
 	modulesJSON, _ := json.Marshal(modules)
-	
+
 	data := s.newTemplateData(r, nonce)
 	data.ModulesJSON = template.JS(modulesJSON)
 	data.Modules = modules
-	
+
 	// Execute base template, which will render the "modules" block
 	if err := s.baseTemplate.ExecuteTemplate(w, "base", data); err != nil {
 		log.Printf("Failed to execute modules template: %v", err)
@@ -869,24 +869,24 @@ func (s *Server) handleModuleDetail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Module name required", http.StatusBadRequest)
 		return
 	}
-	
+
 	moduleName := pathParts[1]
-	
+
 	// Check if this is an asset request (e.g., /module/nixify/asset/image.png)
 	if len(pathParts) >= 4 && pathParts[2] == "asset" {
 		s.handleModuleAsset(w, r, moduleName, pathParts[3])
 		return
 	}
-	
+
 	nonce, err := generateNonce()
 	if err != nil {
 		log.Printf("Failed to generate nonce: %v", err)
 		nonce = ""
 	}
-	
+
 	s.setSecurityHeadersWithNonce(w, nonce)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	
+
 	// Discover modules and find the requested one
 	modules, err := s.discoverModules()
 	if err != nil {
@@ -894,7 +894,7 @@ func (s *Server) handleModuleDetail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to discover modules", http.StatusInternalServerError)
 		return
 	}
-	
+
 	var module *ModuleInfo
 	for i := range modules {
 		if modules[i].Name == moduleName {
@@ -902,12 +902,12 @@ func (s *Server) handleModuleDetail(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
-	
+
 	if module == nil {
 		http.Error(w, "Module not found", http.StatusNotFound)
 		return
 	}
-	
+
 	// Read README content if available (from root or doc/)
 	readmeContent := ""
 	if content, err := os.ReadFile(module.ReadmePath); err == nil {
@@ -919,7 +919,7 @@ func (s *Server) handleModuleDetail(w http.ResponseWriter, r *http.Request) {
 			readmeContent = string(content)
 		}
 	}
-	
+
 	// Read default.nix snippet (first 50 lines)
 	defaultNixContent := ""
 	defaultNixPath := filepath.Join(module.Path, "default.nix")
@@ -931,7 +931,7 @@ func (s *Server) handleModuleDetail(w http.ResponseWriter, r *http.Request) {
 			defaultNixContent = string(content)
 		}
 	}
-	
+
 	// Load all documentation files from doc/
 	docContents := make(map[string]string)
 	for _, doc := range module.Docs {
@@ -939,14 +939,14 @@ func (s *Server) handleModuleDetail(w http.ResponseWriter, r *http.Request) {
 			docContents[doc.Name] = string(content)
 		}
 	}
-	
+
 	data := s.newTemplateData(r, nonce)
 	data.CurrentPath = r.URL.Path
 	data.Module = module
 	data.ReadmeContent = readmeContent
 	data.DefaultNixContent = defaultNixContent
 	data.DocContents = docContents
-	
+
 	// Execute base template, which will render the "module-detail" block
 	if err := s.baseTemplate.ExecuteTemplate(w, "base", data); err != nil {
 		log.Printf("Failed to execute module detail template: %v", err)
@@ -962,7 +962,7 @@ func (s *Server) handleModuleAsset(w http.ResponseWriter, r *http.Request, modul
 		http.Error(w, "Invalid asset name", http.StatusBadRequest)
 		return
 	}
-	
+
 	// Discover modules and find the requested one
 	modules, err := s.discoverModules()
 	if err != nil {
@@ -970,7 +970,7 @@ func (s *Server) handleModuleAsset(w http.ResponseWriter, r *http.Request, modul
 		http.Error(w, "Failed to discover modules", http.StatusInternalServerError)
 		return
 	}
-	
+
 	var module *ModuleInfo
 	for i := range modules {
 		if modules[i].Name == moduleName {
@@ -978,27 +978,27 @@ func (s *Server) handleModuleAsset(w http.ResponseWriter, r *http.Request, modul
 			break
 		}
 	}
-	
+
 	if module == nil {
 		http.Error(w, "Module not found", http.StatusNotFound)
 		return
 	}
-	
+
 	// Build asset path
 	assetPath := filepath.Join(module.Path, "doc", "assets", assetName)
-	
+
 	// Security: Verify the asset is actually in the doc/assets directory
 	if !strings.HasPrefix(assetPath, module.Path) {
 		http.Error(w, "Invalid asset path", http.StatusBadRequest)
 		return
 	}
-	
+
 	// Check if file exists
 	if _, err := os.Stat(assetPath); os.IsNotExist(err) {
 		http.Error(w, "Asset not found", http.StatusNotFound)
 		return
 	}
-	
+
 	// Determine content type based on extension
 	ext := strings.ToLower(filepath.Ext(assetName))
 	contentType := "application/octet-stream"
@@ -1016,12 +1016,12 @@ func (s *Server) handleModuleAsset(w http.ResponseWriter, r *http.Request, modul
 	case ".pdf":
 		contentType = "application/pdf"
 	}
-	
+
 	// Set headers
 	s.setSecurityHeaders(w)
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "public, max-age=3600") // Cache for 1 hour
-	
+
 	// Serve file
 	http.ServeFile(w, r, assetPath)
 }
@@ -1029,11 +1029,11 @@ func (s *Server) handleModuleAsset(w http.ResponseWriter, r *http.Request, modul
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	s.setSecurityHeaders(w)
 	w.Header().Set("Content-Type", "application/json")
-	
+
 	s.sessionsMutex.RLock()
 	sessionCount := len(s.sessions)
 	s.sessionsMutex.RUnlock()
-	
+
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"status":    "healthy",
 		"timestamp": time.Now().Format(time.RFC3339),
@@ -1175,12 +1175,12 @@ func (s *Server) handleGetSession(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleSessionRoutes(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	sessionID := s.sanitizeSessionID(path[len("/api/v1/session/"):])
-	
+
 	if sessionID == "" {
 		http.Error(w, "Invalid session ID", http.StatusBadRequest)
 		return
 	}
-	
+
 	// Route based on path suffix and method
 	if strings.HasSuffix(path, "/review") && r.Method == http.MethodPut {
 		s.handleUpdateReview(w, r, sessionID)
@@ -1201,26 +1201,26 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 		log.Printf("Failed to generate nonce: %v", err)
 		nonce = "" // Fallback to unsafe-inline if nonce generation fails
 	}
-	
+
 	// Set security headers with nonce for HTML page
 	s.setSecurityHeadersWithNonce(w, nonce)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	
+
 	sessionID := s.sanitizeSessionID(r.URL.Path[len("/review/"):])
 	if sessionID == "" {
 		http.Error(w, "Invalid session ID", http.StatusBadRequest)
 		return
 	}
-	
+
 	s.sessionsMutex.RLock()
 	session, ok := s.sessions[sessionID]
 	s.sessionsMutex.RUnlock()
-	
+
 	if !ok {
 		http.Error(w, "Session not found", http.StatusNotFound)
 		return
 	}
-	
+
 	// Add nonce to session data for template
 	type SessionWithNonce struct {
 		*Session
@@ -1230,7 +1230,7 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 		Session: session,
 		Nonce:   nonce,
 	}
-	
+
 	if err := s.reviewTemplate.Execute(w, sessionData); err != nil {
 		log.Printf("Failed to execute review template: %v", err)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
@@ -1240,31 +1240,31 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 // handleUpdateReview saves review changes
 func (s *Server) handleUpdateReview(w http.ResponseWriter, r *http.Request, sessionID string) {
 	s.setSecurityHeaders(w)
-	
+
 	if r.Method != http.MethodPut {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	
+
 	s.sessionsMutex.RLock()
 	session, ok := s.sessions[sessionID]
 	s.sessionsMutex.RUnlock()
-	
+
 	if !ok {
 		http.Error(w, "Session not found", http.StatusNotFound)
 		return
 	}
-	
+
 	var changes struct {
-		Settings map[string]interface{} `json:"settings"`
+		Settings map[string]interface{}   `json:"settings"`
 		Programs []map[string]interface{} `json:"programs"`
 	}
-	
+
 	if err := json.NewDecoder(r.Body).Decode(&changes); err != nil {
 		http.Error(w, fmt.Sprintf("Invalid JSON: %v", err), http.StatusBadRequest)
 		return
 	}
-	
+
 	// Update report with changes
 	s.sessionsMutex.Lock()
 	if session.Report != nil {
@@ -1279,7 +1279,7 @@ func (s *Server) handleUpdateReview(w http.ResponseWriter, r *http.Request, sess
 		if changes.Programs != nil {
 			session.Report.Programs = changes.Programs
 		}
-		
+
 		// Save updated report to disk
 		reportPath := filepath.Join(s.dataDir, fmt.Sprintf("session-%s-report.json", sessionID))
 		if err := s.saveJSON(reportPath, session.Report); err != nil {
@@ -1287,10 +1287,10 @@ func (s *Server) handleUpdateReview(w http.ResponseWriter, r *http.Request, sess
 		}
 	}
 	s.sessionsMutex.Unlock()
-	
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"status": "saved",
+		"status":  "saved",
 		"message": "Review changes saved successfully",
 	})
 }
@@ -1298,31 +1298,31 @@ func (s *Server) handleUpdateReview(w http.ResponseWriter, r *http.Request, sess
 // handleGenerateConfig starts config generation after review
 func (s *Server) handleGenerateConfig(w http.ResponseWriter, r *http.Request, sessionID string) {
 	s.setSecurityHeaders(w)
-	
+
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	
+
 	s.sessionsMutex.RLock()
 	session, ok := s.sessions[sessionID]
 	s.sessionsMutex.RUnlock()
-	
+
 	if !ok {
 		http.Error(w, "Session not found", http.StatusNotFound)
 		return
 	}
-	
+
 	if session.Status != "review" {
 		http.Error(w, fmt.Sprintf("Session must be in 'review' status, current: %s", session.Status), http.StatusBadRequest)
 		return
 	}
-	
+
 	// Change status to queued and add to queue
 	s.sessionsMutex.Lock()
 	session.Status = "queued"
 	s.sessionsMutex.Unlock()
-	
+
 	// Add to queue (non-blocking)
 	select {
 	case s.queue <- sessionID:
@@ -1477,7 +1477,7 @@ func (s *Server) handleGetISO(w http.ResponseWriter, r *http.Request) {
 	// Remove "/download" suffix if present
 	sessionID := strings.TrimSuffix(path, "/download")
 	sessionID = s.sanitizeSessionID(sessionID)
-	
+
 	if sessionID == "" {
 		http.Error(w, "Invalid session ID", http.StatusBadRequest)
 		return
@@ -1499,7 +1499,7 @@ func (s *Server) handleGetISO(w http.ResponseWriter, r *http.Request) {
 
 	// Serve ISO file (with path validation)
 	isoPath := filepath.Join(s.dataDir, fmt.Sprintf("session-%s.iso", sessionID))
-	
+
 	// Validate path (prevent path traversal)
 	cleanPath := filepath.Clean(isoPath)
 	if !strings.HasPrefix(cleanPath, s.dataDir) {
@@ -1514,7 +1514,7 @@ func (s *Server) handleGetISO(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=nixos-nixified-%s.iso", sessionID))
-	
+
 	file, err := os.Open(cleanPath)
 	if err != nil {
 		http.Error(w, "Failed to open ISO", http.StatusInternalServerError)
@@ -1531,7 +1531,7 @@ func (s *Server) handleDownloadScript(w http.ResponseWriter, r *http.Request) {
 
 // getScript loads script from mounted directory or falls back to embedded script
 // Priority: 1. Mounted script (/app/snapshot/{platform}/nixify-scan.{ext})
-//           2. Embedded script (fallback)
+//  2. Embedded script (fallback)
 func (s *Server) getScript(platform string) string {
 	// Try mounted scripts first (for Docker deployment)
 	mountedPaths := map[string]string{
@@ -1539,7 +1539,7 @@ func (s *Server) getScript(platform string) string {
 		"macos":   "/app/snapshot/macos/nixify-scan.sh",
 		"linux":   "/app/snapshot/linux/nixify-scan.sh",
 	}
-	
+
 	if path, ok := mountedPaths[platform]; ok {
 		if content, err := os.ReadFile(path); err == nil {
 			log.Printf("Using mounted script for %s: %s", platform, path)
@@ -1548,7 +1548,7 @@ func (s *Server) getScript(platform string) string {
 		// If mounted script doesn't exist, fall through to embedded
 		log.Printf("Mounted script not found for %s at %s, using embedded script", platform, path)
 	}
-	
+
 	// Fallback to embedded scripts
 	switch platform {
 	case "windows":
@@ -1591,10 +1591,10 @@ func (s *Server) handleCSS(w http.ResponseWriter, r *http.Request) {
 	s.setSecurityHeaders(w)
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600") // Cache for 1 hour
-	
+
 	// Extract filename from path
 	filename := filepath.Base(r.URL.Path)
-	
+
 	// Map filename to embedded CSS
 	var css string
 	switch filename {
@@ -1618,7 +1618,7 @@ func (s *Server) handleCSS(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	
+
 	// Security: CSS is embedded via //go:embed, no user input, safe to output directly
 	fmt.Fprint(w, css)
 }
@@ -1861,12 +1861,12 @@ func (s *Server) generateBasicConfigs(sessionID, outputPath string) error {
 	if session.Report.Settings == nil {
 		return fmt.Errorf("missing settings in snapshot report")
 	}
-	
+
 	desktop, ok := session.Report.Settings["desktop"].(string)
 	if !ok || desktop == "" {
 		return fmt.Errorf("missing desktop in snapshot report settings")
 	}
-	
+
 	// Desktop aus Mapping-Database lesen (wird vom Nix-Generator gemacht, hier nur für Fallback)
 	// In generateBasicConfigs sollten wir eigentlich den Nix-Generator verwenden, nicht manuell!
 	// Für jetzt: Fehler wenn kein Desktop
@@ -1982,7 +1982,7 @@ func (s *Server) buildISO(sessionID string) {
 		s.sessionsMutex.Unlock()
 		return
 	}
-	
+
 	// Extract desktop environment from config (e.g. "environment = \"plasma\";")
 	desktopEnv := ""
 	if strings.Contains(string(desktopConfigContent), "environment = \"") {
@@ -1992,7 +1992,7 @@ func (s *Server) buildISO(sessionID string) {
 			desktopEnv = string(desktopConfigContent[start : start+end])
 		}
 	}
-	
+
 	if desktopEnv == "" {
 		log.Printf("Failed to extract desktop environment from core/base/desktop/config.nix")
 		s.sessionsMutex.Lock()
@@ -2003,14 +2003,14 @@ func (s *Server) buildISO(sessionID string) {
 	}
 
 	log.Printf("Building ISO for session %s (desktop: %s)", sessionID, desktopEnv)
-	
+
 	s.sessionsMutex.Lock()
 	session.Status = "building_iso"
 	s.sessionsMutex.Unlock()
 
 	// Build ISO using nix-build
 	isoPath := filepath.Join(s.dataDir, fmt.Sprintf("session-%s.iso", sessionID))
-	
+
 	// Build configs map for Nix (recursive v1 modular paths)
 	configFiles, err := collectModuleConfigFiles(configsDir)
 	if err != nil {
@@ -2063,7 +2063,7 @@ func (s *Server) buildISO(sessionID string) {
 		    repoPath = %q;
 		  }
 	`, filepath.Join(s.dataDir, ".."), configsMap, repoPath, sessionID, repoPath)
-	
+
 	// Build ISO (this is a placeholder - actual implementation would use nix-build)
 	cmd := exec.Command("nix-build", "--no-out-link", "-E", builderExpr)
 	output, err := cmd.CombinedOutput()
@@ -2093,7 +2093,7 @@ func (s *Server) buildISO(sessionID string) {
 	session.ISOURL = fmt.Sprintf("/api/v1/iso/%s/download", sessionID)
 	session.Status = "iso_ready"
 	s.sessionsMutex.Unlock()
-	
+
 	log.Printf("ISO ready for session %s", sessionID)
 }
 
@@ -2164,13 +2164,13 @@ func (s *Server) setSecurityHeadersWithNonce(w http.ResponseWriter, nonce string
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("X-XSS-Protection", "1; mode=block")
 	w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
-	
+
 	// For API endpoints (no nonce), use strict CSP
 	if nonce == "" {
 		w.Header().Set("Content-Security-Policy", "default-src 'self'")
 		return
 	}
-	
+
 	// For HTML pages, use nonce-based CSP (more secure than 'unsafe-inline')
 	// Nonce allows specific inline styles/scripts that include the nonce attribute
 	// 'unsafe-hashes' is needed for inline event handlers (onclick, etc.) and inline style attributes
@@ -2261,19 +2261,19 @@ func (s *Server) validateReport(report *Report) error {
 // discoverModules scans the filesystem for NixOS Control Center modules
 func (s *Server) discoverModules() ([]ModuleInfo, error) {
 	var modules []ModuleInfo
-	
+
 	// Scan core modules
 	corePath := filepath.Join(s.modulesBasePath, "core")
 	if err := s.scanModuleDirectory(corePath, "core", &modules); err != nil {
 		log.Printf("Warning: Failed to scan core modules: %v", err)
 	}
-	
+
 	// Scan optional modules
 	modulesPath := filepath.Join(s.modulesBasePath, "modules")
 	if err := s.scanModuleDirectory(modulesPath, "modules", &modules); err != nil {
 		log.Printf("Warning: Failed to scan optional modules: %v", err)
 	}
-	
+
 	return modules, nil
 }
 
@@ -2283,12 +2283,12 @@ func (s *Server) scanModuleDirectory(rootPath, domain string, modules *[]ModuleI
 		if err != nil {
 			return nil // Skip errors, continue scanning
 		}
-		
+
 		// Check if this directory is a module (has default.nix and options.nix)
 		if info.IsDir() {
 			defaultNix := filepath.Join(path, "default.nix")
 			optionsNix := filepath.Join(path, "options.nix")
-			
+
 			if _, err := os.Stat(defaultNix); err == nil {
 				if _, err := os.Stat(optionsNix); err == nil {
 					// Found a module!
@@ -2302,7 +2302,7 @@ func (s *Server) scanModuleDirectory(rootPath, domain string, modules *[]ModuleI
 				}
 			}
 		}
-		
+
 		return nil
 	})
 }
@@ -2310,7 +2310,7 @@ func (s *Server) scanModuleDirectory(rootPath, domain string, modules *[]ModuleI
 // parseModule extracts information from a module directory
 func (s *Server) parseModule(modulePath, domain, rootPath string) (ModuleInfo, error) {
 	moduleName := filepath.Base(modulePath)
-	
+
 	// Determine category (relative path from root)
 	relPath, err := filepath.Rel(rootPath, modulePath)
 	if err != nil {
@@ -2320,56 +2320,56 @@ func (s *Server) parseModule(modulePath, domain, rootPath string) (ModuleInfo, e
 	if relPath != moduleName {
 		category = domain + "." + strings.ReplaceAll(relPath, string(filepath.Separator), ".")
 	}
-	
+
 	// Extract description from README.md or options.nix
 	description := s.extractModuleDescription(modulePath)
-	
+
 	// Extract version from options.nix
 	version := s.extractModuleVersion(modulePath)
-	
+
 	// Check for optional directories
 	hasTUI := s.hasDirectory(modulePath, "tui")
 	hasScripts := s.hasDirectory(modulePath, "scripts")
 	hasHandlers := s.hasDirectory(modulePath, "handlers")
 	hasLib := s.hasDirectory(modulePath, "lib")
-	
+
 	// Extract commands from commands.nix (simple regex-based)
 	commands := s.extractCommands(modulePath)
-	
+
 	// Build GitHub URL
 	githubPath := strings.TrimPrefix(modulePath, s.modulesBasePath)
 	githubPath = strings.TrimPrefix(githubPath, "/")
 	githubURL := fmt.Sprintf("%s/tree/main/nixos/%s", s.githubRepoURL, githubPath)
-	
+
 	// Find assets (subdirectories)
 	assets := s.findAssets(modulePath)
-	
+
 	// Find documentation files from doc/ directory
 	docs := s.findModuleDocs(modulePath)
-	
+
 	// Find doc assets from doc/assets/ directory
 	docAssets := s.findDocAssets(modulePath)
-	
+
 	// Determine status by checking actual config file
 	status := s.checkModuleStatus(moduleName, category, domain)
-	
+
 	return ModuleInfo{
-		Name:        moduleName,
-		Category:    category,
-		Path:        modulePath,
-		Description: description,
-		Version:     version,
-		Status:      status,
-		HasTUI:      hasTUI,
-		HasScripts:  hasScripts,
-		HasHandlers: hasHandlers,
-		HasLib:      hasLib,
-		Commands:    commands,
-		ReadmePath:  filepath.Join(modulePath, "README.md"),
-		GitHubURL:   githubURL,
-		Assets:      assets,
-		Docs:        docs,
-		DocAssets:   docAssets,
+		Name:            moduleName,
+		Category:        category,
+		Path:            modulePath,
+		Description:     description,
+		Version:         version,
+		Status:          status,
+		HasTUI:          hasTUI,
+		HasScripts:      hasScripts,
+		HasHandlers:     hasHandlers,
+		HasLib:          hasLib,
+		Commands:        commands,
+		ReadmePath:      filepath.Join(modulePath, "README.md"),
+		GitHubURL:       githubURL,
+		Assets:          assets,
+		Docs:            docs,
+		DocAssets:       docAssets,
 		ShowStatusBadge: s.showStatusBadge,
 	}, nil
 }
@@ -2398,7 +2398,7 @@ func (s *Server) extractModuleDescription(modulePath string) string {
 			}
 		}
 	}
-	
+
 	// Try options.nix
 	optionsPath := filepath.Join(modulePath, "options.nix")
 	if content, err := os.ReadFile(optionsPath); err == nil {
@@ -2415,7 +2415,7 @@ func (s *Server) extractModuleDescription(modulePath string) string {
 			}
 		}
 	}
-	
+
 	return fmt.Sprintf("%s module", filepath.Base(modulePath))
 }
 
@@ -2452,10 +2452,10 @@ func (s *Server) extractCommands(modulePath string) []string {
 	if err != nil {
 		return []string{}
 	}
-	
+
 	var commands []string
 	contentStr := string(content)
-	
+
 	// Look for name = "..." patterns in registerCommandsFor
 	lines := strings.Split(contentStr, "\n")
 	for _, line := range lines {
@@ -2474,7 +2474,7 @@ func (s *Server) extractCommands(modulePath string) []string {
 			}
 		}
 	}
-	
+
 	return commands
 }
 
@@ -2482,20 +2482,20 @@ func (s *Server) extractCommands(modulePath string) []string {
 func (s *Server) findAssets(modulePath string) []string {
 	var assets []string
 	assetDirs := []string{"tui", "scripts", "handlers", "lib", "doc", "assets"}
-	
+
 	for _, dir := range assetDirs {
 		if s.hasDirectory(modulePath, dir) {
 			assets = append(assets, dir)
 		}
 	}
-	
+
 	return assets
 }
 
 // findModuleDocs finds documentation files from doc/ directory and root
 func (s *Server) findModuleDocs(modulePath string) []DocInfo {
 	var docs []DocInfo
-	
+
 	// Common documentation file patterns
 	docExtensions := []string{".md", ".txt", ".rst"}
 	docNames := map[string]string{
@@ -2506,28 +2506,28 @@ func (s *Server) findModuleDocs(modulePath string) []DocInfo {
 		"API.md":       "API Reference",
 		"USAGE.md":     "Usage Guide",
 	}
-	
+
 	// Helper function to process a directory
 	processDir := func(dir string, isRoot bool) {
 		// Check if directory exists
 		if _, err := os.Stat(dir); os.IsNotExist(err) {
 			return
 		}
-		
+
 		// Read directory contents
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			return
 		}
-		
+
 		for _, entry := range entries {
 			if entry.IsDir() {
 				continue // Skip subdirectories
 			}
-			
+
 			name := entry.Name()
 			ext := strings.ToLower(filepath.Ext(name))
-			
+
 			// Check if it's a documentation file
 			isDoc := false
 			for _, docExt := range docExtensions {
@@ -2536,13 +2536,13 @@ func (s *Server) findModuleDocs(modulePath string) []DocInfo {
 					break
 				}
 			}
-			
+
 			if isDoc {
 				// Skip README.md in root (handled separately)
 				if isRoot && name == "README.md" {
 					continue
 				}
-				
+
 				// Get display title
 				title := name
 				if t, ok := docNames[name]; ok {
@@ -2553,7 +2553,7 @@ func (s *Server) findModuleDocs(modulePath string) []DocInfo {
 					title = strings.ReplaceAll(title, "_", " ")
 					title = strings.ReplaceAll(title, "-", " ")
 				}
-				
+
 				docs = append(docs, DocInfo{
 					Name:  strings.TrimSuffix(name, ext),
 					Path:  filepath.Join(dir, name),
@@ -2562,14 +2562,14 @@ func (s *Server) findModuleDocs(modulePath string) []DocInfo {
 			}
 		}
 	}
-	
+
 	// First, check root for CHANGELOG.md (standard location)
 	processDir(modulePath, true)
-	
+
 	// Then, check doc/ directory for all other documentation
 	docDir := filepath.Join(modulePath, "doc")
 	processDir(docDir, false)
-	
+
 	return docs
 }
 
@@ -2577,29 +2577,29 @@ func (s *Server) findModuleDocs(modulePath string) []DocInfo {
 func (s *Server) findDocAssets(modulePath string) []string {
 	var assets []string
 	assetsDir := filepath.Join(modulePath, "doc", "assets")
-	
+
 	// Check if doc/assets directory exists
 	if _, err := os.Stat(assetsDir); os.IsNotExist(err) {
 		return assets
 	}
-	
+
 	// Read directory contents
 	entries, err := os.ReadDir(assetsDir)
 	if err != nil {
 		return assets
 	}
-	
+
 	// Common asset extensions
 	assetExtensions := []string{".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".pdf", ".ico"}
-	
+
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue // Skip subdirectories
 		}
-		
+
 		name := entry.Name()
 		ext := strings.ToLower(filepath.Ext(name))
-		
+
 		// Check if it's an asset file
 		for _, assetExt := range assetExtensions {
 			if ext == assetExt {
@@ -2608,7 +2608,7 @@ func (s *Server) findDocAssets(modulePath string) []string {
 			}
 		}
 	}
-	
+
 	return assets
 }
 
@@ -2618,12 +2618,12 @@ func (s *Server) sanitizeSessionID(sessionID string) string {
 	sessionID = strings.ReplaceAll(sessionID, "/", "")
 	sessionID = strings.ReplaceAll(sessionID, "\\", "")
 	sessionID = strings.ReplaceAll(sessionID, "..", "")
-	
+
 	// Validate UUID format (basic check)
 	if len(sessionID) != 36 {
 		return ""
 	}
-	
+
 	return sessionID
 }
 
@@ -2633,7 +2633,7 @@ func (s *Server) sanitizeSessionID(sessionID string) string {
 func (s *Server) checkModuleStatus(moduleName, category, domain string) string {
 	// Build config file path
 	configPath := s.findModuleConfigPath(moduleName, category, domain)
-	
+
 	// Check if config file exists
 	if _, err := os.Stat(configPath); os.IsNotExist(err) {
 		// No config file found - module is not configured yet
@@ -2644,10 +2644,10 @@ func (s *Server) checkModuleStatus(moduleName, category, domain string) string {
 		// Optional modules are planned if not configured
 		return "planned"
 	}
-	
+
 	// Check if enable field exists in config
 	hasEnable := s.hasEnableField(configPath)
-	
+
 	// Core modules: if no enable field, they're always active
 	// If enable field exists, check its value
 	if domain == "core" {
@@ -2664,7 +2664,7 @@ func (s *Server) checkModuleStatus(moduleName, category, domain string) string {
 		// Core module explicitly disabled (e.g., desktop on server)
 		return "disabled"
 	}
-	
+
 	// Optional modules: only active if enable = true
 	enabled := s.parseNixConfigEnable(configPath, category)
 	if enabled {
@@ -2679,23 +2679,23 @@ func (s *Server) findModuleConfigPath(moduleName, category, domain string) strin
 	// Category examples:
 	// - "core.base.audio" -> /etc/nixos/systemConfig/core/base/audio/config.nix
 	// - "modules.specialized.nixify" -> /etc/nixos/systemConfig/modules/specialized/nixify/config.nix
-	
+
 	// Category already contains domain and full path (e.g., "core.base.audio" or "modules.specialized.nixify")
 	// Split category into parts
 	parts := strings.Split(category, ".")
-	
+
 	// Build path: /etc/nixos/systemConfig/{parts...}/config.nix
 	// The category includes the module name as the last part, so we need to replace it
 	pathParts := []string{"/etc/nixos/systemConfig"}
-	
+
 	// Add all category parts except the last one (which should be the module name)
 	if len(parts) > 0 {
 		pathParts = append(pathParts, parts[:len(parts)-1]...)
 	}
-	
+
 	// Add module name and config.nix
 	pathParts = append(pathParts, moduleName, "config.nix")
-	
+
 	return filepath.Join(pathParts...)
 }
 
@@ -2707,11 +2707,11 @@ func (s *Server) parseNixConfigEnable(configPath, category string) bool {
 		log.Printf("Failed to read config file %s: %v", configPath, err)
 		return false
 	}
-	
+
 	// Simple regex-based parsing for enable field
 	// Look for: enable = true; or enable = false;
 	contentStr := string(content)
-	
+
 	// Try to find enable = true or enable = false
 	// This is a simple approach - for more complex configs, we might need nix-instantiate
 	lines := strings.Split(contentStr, "\n")
@@ -2727,7 +2727,7 @@ func (s *Server) parseNixConfigEnable(configPath, category string) bool {
 			}
 		}
 	}
-	
+
 	// If enable is not explicitly set, try using nix-instantiate for more accurate parsing
 	// This is more reliable for complex configs
 	return s.checkEnableWithNix(configPath, category)
@@ -2768,11 +2768,11 @@ func (s *Server) checkEnableWithNix(configPath, category string) bool {
 	// Extract enable path from category
 	// e.g., "modules.specialized.nixify" -> "modules.specialized.nixify.enable"
 	enablePath := category + ".enable"
-	
+
 	// Use nix-instantiate to evaluate the enable option
 	// nix-instantiate --eval --strict -E "(import /path/to/config.nix).modules.specialized.nixify.enable or false"
 	expr := fmt.Sprintf(`(import %s).%s or false`, configPath, enablePath)
-	
+
 	cmd := exec.Command("nix-instantiate", "--eval", "--strict", "-E", expr)
 	output, err := cmd.Output()
 	if err != nil {
@@ -2780,7 +2780,7 @@ func (s *Server) checkEnableWithNix(configPath, category string) bool {
 		log.Printf("Failed to evaluate enable status with nix-instantiate for %s: %v", category, err)
 		return false
 	}
-	
+
 	// Parse output (should be "true" or "false")
 	result := strings.TrimSpace(string(output))
 	return result == "true"
@@ -2803,21 +2803,21 @@ func (s *Server) cleanupSessions() {
 					reportPath := filepath.Join(s.dataDir, fmt.Sprintf("session-%s-report.json", id))
 					configsDir := filepath.Join(s.dataDir, fmt.Sprintf("session-%s-configs", id))
 					isoPath := filepath.Join(s.dataDir, fmt.Sprintf("session-%s.iso", id))
-					
+
 					os.Remove(reportPath)
 					os.RemoveAll(configsDir) // Remove entire configs directory
 					os.Remove(isoPath)
-					
+
 					delete(s.sessions, id)
 					removed++
 				}
 			}
 			s.sessionsMutex.Unlock()
-			
+
 			if removed > 0 {
 				log.Printf("Cleaned up %d expired sessions", removed)
 			}
-			
+
 			// Cleanup rate limiter (remove entries older than 1 hour)
 			s.rateMutex.Lock()
 			for ip, lastRequest := range s.rateLimiter {
@@ -2826,7 +2826,7 @@ func (s *Server) cleanupSessions() {
 				}
 			}
 			s.rateMutex.Unlock()
-			
+
 		case <-s.stopCleanup:
 			return
 		}

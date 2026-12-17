@@ -14,12 +14,12 @@ import (
 )
 
 type ModuleItem struct {
-	Name            string `json:"name"`
-	DescriptionText string `json:"description"`
-	Status          string `json:"status"`
-	Category        string `json:"category"`
-	Path            string `json:"path"`
-	Action          string `json:"action"`
+	Name            string      `json:"name"`
+	DescriptionText string      `json:"description"`
+	Status          string      `json:"status"`
+	Category        string      `json:"category"`
+	Path            string      `json:"path"`
+	Action          string      `json:"action"`
 	Args            []ActionArg `json:"args"`
 	Actions         []ActionDef `json:"actions"`
 }
@@ -74,12 +74,12 @@ type Model struct {
 	height int
 
 	// Action dialog / prompt state
-	uiState         UIState
-	actionIndex     int
-	selectedAction  ActionDef
-	promptInputs    []textinput.Model
-	promptArgs      []ActionArg
-	promptIndex     int
+	uiState        UIState
+	actionIndex    int
+	selectedAction ActionDef
+	promptInputs   []textinput.Model
+	promptArgs     []ActionArg
+	promptIndex    int
 
 	// Scrollable viewports for all panels
 	contentViewport viewport.Model

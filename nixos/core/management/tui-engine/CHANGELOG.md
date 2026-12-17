@@ -22,6 +22,9 @@ releases.
   implementation") is replaced by an Implementation Status section recording
   what the original plan delivered, what the per-module TUI isolation design
   superseded, and what remains open.
+- `main.go` gofmt-formatted (import order) — whitespace-only, no behavior
+  change. The new `tests/gates/validate-gofmt.sh` gate keeps every `.go`
+  under `nixos/` clean from now on.
 
 ## Historical milestones (git history, not tagged releases)
 

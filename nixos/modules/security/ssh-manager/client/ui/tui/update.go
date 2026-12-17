@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/charmbracelet/bubbles/key"
+	"github.com/charmbracelet/bubbles/list"
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/bubbles/list"
 )
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -228,7 +228,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// DO NOT update menuViewport - it's static, no scrolling to prevent movement
 	// m.menuViewport, menuCmd = m.menuViewport.Update(msg)  // DISABLED
 	menuCmd = nil
-	
+
 	m.contentViewport, contentCmd = m.contentViewport.Update(msg)
 	m.filterViewport, filterCmd = m.filterViewport.Update(msg)
 	m.infoViewport, infoCmd = m.infoViewport.Update(msg)
@@ -237,33 +237,33 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// Update selected module and trigger debounced preview loading
 	var previewCmd tea.Cmd
 	selectionChanged := false
-	
+
 	// ✅ FIX: Always update selectedModule to ensure preview shows current selection
 	// This ensures the preview is always in sync with the list selection
 	if m.list.SelectedItem() != nil {
 		selected := m.list.SelectedItem().(ModuleItem)
-		
+
 		// Always update selectedModule, even if name hasn't changed
 		// This ensures preview is always current
 		if m.selectedModule.Name != selected.Name {
 			selectionChanged = true
 		}
 		m.selectedModule = selected
-		
+
 		log.Printf("🔍 DEBUG: Selected module: %s, lastSelectedName: %s\n", selected.Name, m.lastSelectedName)
 		if selected.Name != m.lastSelectedName {
 			log.Printf("🔍 DEBUG: Selection changed, triggering debounced preview for: %s\n", selected.Name)
 			m.lastSelectedName = selected.Name
-			
+
 			// ✅ FIX: Set loading state immediately if cache miss
 			// This ensures "Loading..." is shown right away
 			if _, ok := m.previewCache[selected.Name]; !ok {
 				m.previewLoading = selected.Name
 			}
-			
+
 			previewCmd = m.debouncedPreviewCmd(selected.Name)
 		}
-		
+
 		// ✅ FIX: Update content viewport immediately when selection changes
 		// This ensures preview updates instantly, even before async load completes
 		if selectionChanged {
@@ -276,7 +276,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.selectedModule = ModuleItem{} // Clear selection
 		}
 	}
-	
+
 	// ✅ FIX: Only call full updatePanels() when selection actually changed
 	// This prevents unnecessary updates and reduces lag, but we still update content viewport above
 	if selectionChanged {
@@ -315,7 +315,6 @@ func (m Model) disableModuleCmd(moduleName string) tea.Cmd {
 		return ModuleDisabledMsg{Success: true, ModuleName: moduleName}
 	}
 }
-
 
 func refreshModulesCmd() tea.Cmd {
 	return func() tea.Msg {

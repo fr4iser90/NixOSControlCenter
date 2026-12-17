@@ -38,6 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Install-Job wertet die Advanced-Auswahl nicht aus. Der sichtbare
   "Not yet implemented"-Status bleibt ehrliches User-Feedback; reiner
   Kommentarwechsel ohne Verhaltensänderung.
+- `web-service/api/main.go` und `translations_test.go` durch `gofmt`
+  formatiert (Import-Reihenfolge, Struct-Feld-Ausrichtung, Leerzeilen) —
+  rein whitespace-neutral, keine Verhaltensänderung. Das neue Gate
+  `tests/gates/validate-gofmt.sh` hält den Zustand dauerhaft ein.
 
 ### Removed
 
