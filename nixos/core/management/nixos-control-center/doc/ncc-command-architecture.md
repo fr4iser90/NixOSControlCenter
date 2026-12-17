@@ -1,6 +1,6 @@
 # NCC Command Architecture - Design Document
 
-> **Normative CLI rules live in [doc/cli-schema.md](./doc/cli-schema.md).**  
+> **Normative CLI rules live in [doc/cli-schema.md](./cli-schema.md).**  
 > This file is historical design notes; on naming/domains/aliases, CLI-SCHEMA wins.
 
 ## Übersicht

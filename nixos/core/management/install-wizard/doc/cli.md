@@ -1,6 +1,6 @@
 # CLI — install-wizard
 
-> SSOT: [STANDARDS](../cli-formatter/doc/standards.md) · [COPY](../cli-formatter/doc/copy.md)
+> SSOT: [STANDARDS](../../cli-formatter/doc/standards.md) · [COPY](../../cli-formatter/doc/copy.md)
 
 **Status:** `compliant`
 

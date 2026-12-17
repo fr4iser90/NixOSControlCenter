@@ -207,7 +207,6 @@ in {
 
 ## 🔗 Verwandte Dokumente
 
-- [Analyse](./ANALYSE_PACKAGE_STORAGE.md) - Detaillierte Analyse des aktuellen Zustands
 - [Architektur](./architecture.md) - System-Architektur
 - [Usage](./usage.md) - Verwendungsbeispiele
 ```

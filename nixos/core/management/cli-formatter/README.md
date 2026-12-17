@@ -24,7 +24,7 @@ For detailed documentation, see:
 - [Standards](./doc/standards.md) - What to offer, how update/other CLIs must look, audit
 - [Copy rules](./doc/copy.md) - GUI vs CLI vs `--verbose` wording
 - [cli.md](./doc/cli.md) - This module’s CLI contract
-- Template for other modules: [cli.md.template](./doc/cli.md.template)
+- Template for other modules: [cli.md.template](./doc/CLI.md.template)
 
 Audit: `bash tests/cli-formatter/validate-cli.sh`  
 Manual vs auto: [tests/cli-formatter/MANUAL.md](../../../../tests/cli-formatter/MANUAL.md)

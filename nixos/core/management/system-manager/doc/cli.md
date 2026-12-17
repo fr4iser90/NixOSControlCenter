@@ -1,6 +1,6 @@
 # CLI — system-manager
 
-> SSOT: [STANDARDS](../cli-formatter/doc/standards.md) · [COPY](../cli-formatter/doc/copy.md)
+> SSOT: [STANDARDS](../../cli-formatter/doc/standards.md) · [COPY](../../cli-formatter/doc/copy.md)
 
 **Status:** `compliant`
 
@@ -19,7 +19,7 @@
 
 ## How update should look
 
-See [STANDARDS §4](../cli-formatter/doc/standards.md) — **default = `[ OK ]` checklist**, **`-v` = details + rebuild noise**.
+See [STANDARDS §4](../../cli-formatter/doc/standards.md) — **default = `[ OK ]` checklist**, **`-v` = details + rebuild noise**.
 
 ```bash
 ncc system update --local                    # short checklist
@@ -48,6 +48,6 @@ Activation System Report is **off by default** (env does not reach activation). 
 bash tests/cli-formatter/validate-cli.sh
 ```
 
-Details: [tests/cli-formatter/MANUAL.md](../../../../tests/cli-formatter/MANUAL.md) — what is automatic vs live-host smoke.
+Details: [tests/cli-formatter/MANUAL.md](../../../../../tests/cli-formatter/MANUAL.md) — what is automatic vs live-host smoke.
 - Preview: `/tmp/ncc-flake-update-preview.nix`
 - Backup path shown only with `-v`

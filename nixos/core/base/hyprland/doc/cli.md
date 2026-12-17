@@ -1,6 +1,6 @@
 # CLI — hyprland
 
-> SSOT: [STANDARDS](../../management/cli-formatter/doc/standards.md) · [COPY](../../management/cli-formatter/doc/copy.md)
+> SSOT: [STANDARDS](../../../management/cli-formatter/doc/standards.md) · [COPY](../../../management/cli-formatter/doc/copy.md)
 
 **Status:** `partial`
 

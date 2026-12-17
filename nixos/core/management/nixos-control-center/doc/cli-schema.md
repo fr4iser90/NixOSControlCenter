@@ -1,7 +1,7 @@
 # NCC CLI Schema (canonical)
 
 **Status:** normative — new commands and renames must follow this.  
-**Related:** [todo.md](./doc/todo.md) (checkbox backlog), [gui-architecture.md](../doc/gui-architecture.md) (Qt/PySide6), older notes in [ncc-command-architecture.md](../doc/ncc-command-architecture.md) (historical; this file wins on conflicts).
+**Related:** [todo.md](./todo.md) (checkbox backlog), [gui-architecture.md](../doc/gui-architecture.md) (Qt/PySide6), older notes in [ncc-command-architecture.md](../doc/ncc-command-architecture.md) (historical; this file wins on conflicts).
 
 User-facing form is always:
 
