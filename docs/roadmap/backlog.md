@@ -4,7 +4,7 @@
      Backlog ist eine Funktion des Repo-Zustands: behobene Items verschwinden.
      Festgehackte Items nach docs/roadmap/deferred.md (Item-ID in Backticks). -->
 
-Generated: 2026-12-17 19:09 UTC · Commit: `361fb1a1` · Module: 26 · Offene Items: 0 · Deferred: 17
+Generated: 2026-12-17 19:18 UTC · Commit: `439ae2cd` · Module: 26 · Offene Items: 6 · Deferred: 17
 
 ## Bekannte Ausnahmen (bewusst nicht gescort — Owner-Entscheidung nötig)
 
@@ -14,8 +14,38 @@ Generated: 2026-12-17 19:09 UTC · Commit: `361fb1a1` · Module: 26 · Offene It
 
 | # | Score | Modul | Kategorie | Befund | Nächster Schritt | ID |
 |---|-------|-------|-----------|--------|------------------|----|
+| 1 | 5 | `chronicle` | `dead-option` | chronicle: 14 deklarierte Option(en) ohne Namens-Referenz im Code (videoQuality, audioBitrate, enableOptimization, enableThumbnails…) | Je Item: generischen Konsum (attrNames/getAttr/Serialisierung) und Namespace-Drift ausschließen; dann Verdrahtung = Produkt-Entscheidung (Owner) — sonst Intent in doc/ kennzeichnen oder parken. OptionEN löschen ist Breaking (Hosts setzen sie; Law 7). | `chronicle/dead-option/videoquality-audiobitrate-enableoptimization-ena` |
+| 2 | 5 | `lock-manager` | `dead-option` | lock-manager: 8 deklarierte Option(en) ohne Namens-Referenz im Code (requireFIDO2, logFile, maxSnapshots, maxAge…) | Je Item: generischen Konsum (attrNames/getAttr/Serialisierung) und Namespace-Drift ausschließen; dann Verdrahtung = Produkt-Entscheidung (Owner) — sonst Intent in doc/ kennzeichnen oder parken. OptionEN löschen ist Breaking (Hosts setzen sie; Law 7). | `lock-manager/dead-option/requirefido2-logfile-maxsnapshots-maxage-compres` |
+| 3 | 5 | `module-manager` | `dead-option` | module-manager: 2 deklarierte Option(en) ohne Namens-Referenz im Code (enabledModulesMap, moduleConfigMap) | Je Item: generischen Konsum (attrNames/getAttr/Serialisierung) und Namespace-Drift ausschließen; dann Verdrahtung = Produkt-Entscheidung (Owner) — sonst Intent in doc/ kennzeichnen oder parken. OptionEN löschen ist Breaking (Hosts setzen sie; Law 7). | `module-manager/dead-option/enabledmodulesmap-moduleconfigmap` |
+| 4 | 5 | `system-manager` | `dead-option` | system-manager: 2 deklarierte Option(en) ohne Namens-Referenz im Code (enableVersionChecker, enableUpdates) | Je Item: generischen Konsum (attrNames/getAttr/Serialisierung) und Namespace-Drift ausschließen; dann Verdrahtung = Produkt-Entscheidung (Owner) — sonst Intent in doc/ kennzeichnen oder parken. OptionEN löschen ist Breaking (Hosts setzen sie; Law 7). | `system-manager/dead-option/enableversionchecker-enableupdates` |
+| 5 | 5 | `tui-engine` | `dead-option` | tui-engine: 1 deklarierte Option(en) ohne Namens-Referenz im Code (tuiBinary) | Je Item: generischen Konsum (attrNames/getAttr/Serialisierung) und Namespace-Drift ausschließen; dann Verdrahtung = Produkt-Entscheidung (Owner) — sonst Intent in doc/ kennzeichnen oder parken. OptionEN löschen ist Breaking (Hosts setzen sie; Law 7). | `tui-engine/dead-option/tuibinary` |
+| 6 | 5 | `vm` | `dead-option` | vm: 1 deklarierte Option(en) ohne Namens-Referenz im Code (storage.enable) | Je Item: generischen Konsum (attrNames/getAttr/Serialisierung) und Namespace-Drift ausschließen; dann Verdrahtung = Produkt-Entscheidung (Owner) — sonst Intent in doc/ kennzeichnen oder parken. OptionEN löschen ist Breaking (Hosts setzen sie; Law 7). | `vm/dead-option/storage-enable` |
 
 ## Alle Items nach Modul
+
+### chronicle
+- **[5]** dead-option: chronicle: 14 deklarierte Option(en) ohne Namens-Referenz im Code (videoQuality, audioBitrate, enableOptimization, enableThumbnails…) — `videoQuality; audioBitrate; enableOptimization; enableThumbnails; maxSessionAgeDays; enableResourceMonitoring; …`
+  - Aktion: Je Item: generischen Konsum (attrNames/getAttr/Serialisierung) und Namespace-Drift ausschließen; dann Verdrahtung = Produkt-Entscheidung (Owner) — sonst Intent in doc/ kennzeichnen oder parken. OptionEN löschen ist Breaking (Hosts setzen sie; Law 7).
+
+### lock-manager
+- **[5]** dead-option: lock-manager: 8 deklarierte Option(en) ohne Namens-Referenz im Code (requireFIDO2, logFile, maxSnapshots, maxAge…) — `requireFIDO2; logFile; maxSnapshots; maxAge; compressOld; requireEncryption; …`
+  - Aktion: Je Item: generischen Konsum (attrNames/getAttr/Serialisierung) und Namespace-Drift ausschließen; dann Verdrahtung = Produkt-Entscheidung (Owner) — sonst Intent in doc/ kennzeichnen oder parken. OptionEN löschen ist Breaking (Hosts setzen sie; Law 7).
+
+### module-manager
+- **[5]** dead-option: module-manager: 2 deklarierte Option(en) ohne Namens-Referenz im Code (enabledModulesMap, moduleConfigMap) — `enabledModulesMap; moduleConfigMap`
+  - Aktion: Je Item: generischen Konsum (attrNames/getAttr/Serialisierung) und Namespace-Drift ausschließen; dann Verdrahtung = Produkt-Entscheidung (Owner) — sonst Intent in doc/ kennzeichnen oder parken. OptionEN löschen ist Breaking (Hosts setzen sie; Law 7).
+
+### system-manager
+- **[5]** dead-option: system-manager: 2 deklarierte Option(en) ohne Namens-Referenz im Code (enableVersionChecker, enableUpdates) — `enableVersionChecker; enableUpdates`
+  - Aktion: Je Item: generischen Konsum (attrNames/getAttr/Serialisierung) und Namespace-Drift ausschließen; dann Verdrahtung = Produkt-Entscheidung (Owner) — sonst Intent in doc/ kennzeichnen oder parken. OptionEN löschen ist Breaking (Hosts setzen sie; Law 7).
+
+### tui-engine
+- **[5]** dead-option: tui-engine: 1 deklarierte Option(en) ohne Namens-Referenz im Code (tuiBinary) — `tuiBinary`
+  - Aktion: Je Item: generischen Konsum (attrNames/getAttr/Serialisierung) und Namespace-Drift ausschließen; dann Verdrahtung = Produkt-Entscheidung (Owner) — sonst Intent in doc/ kennzeichnen oder parken. OptionEN löschen ist Breaking (Hosts setzen sie; Law 7).
+
+### vm
+- **[5]** dead-option: vm: 1 deklarierte Option(en) ohne Namens-Referenz im Code (storage.enable) — `storage.enable`
+  - Aktion: Je Item: generischen Konsum (attrNames/getAttr/Serialisierung) und Namespace-Drift ausschließen; dann Verdrahtung = Produkt-Entscheidung (Owner) — sonst Intent in doc/ kennzeichnen oder parken. OptionEN löschen ist Breaking (Hosts setzen sie; Law 7).
 
 ## Deferred (nicht neu picken, solange sich nichts ändert)
 

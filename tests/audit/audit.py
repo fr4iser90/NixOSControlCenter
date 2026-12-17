@@ -568,6 +568,82 @@ def check_empty_source_files(repo: Path, mods, findings: list[Finding]) -> None:
         ))
 
 
+def check_dead_options(repo: Path, mods, findings: list[Finding]) -> None:
+    """Options declared in <module>/options.nix that no code file references
+    by name. Measured 2026-12-17: 28 candidates across 6 modules (chronicle 14
+    — options declared under systemConfig.modules.specialized.chronicle while
+    some lib code reads services.nixos-control-center.chronicle; lock-manager 8
+    — handlers use their own env vars, e.g. USE_FIDO2 vs requireFIDO2; vm 1 —
+    storage.enable, already parked as vm/core-storage-orphan). End-user impact:
+    the options surface promises behaviour that never runs. Declaration side:
+    `key = (lib.)?mk(Enable)?Option` lines (dotted keys are the norm); internal
+    `_`-prefixed and `options.`-prefixed metadata skipped. Consumer side: dotted
+    leaves need the dotted path (bare tails like `enable` are too generic),
+    single words a word-boundary match; blob = code files only (.nix/.py/.sh),
+    excluding options.nix/template-config.nix/CHANGELOG/doc/tests/migrations.
+    Workers must still rule out generic consumption (attrNames/getAttr/
+    serialization) per item before acting."""
+    mod_roots = {p: name for name, p, _ in mods}
+    decl_re = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_.\-]*)\s*=\s*(?:lib\.)?mk(?:Enable)?Option\b")
+    skip_dirs = {".git", ".qwen", ".pytest_cache", ".cocoindex_code", "node_modules",
+                 "doc", "docs", "tests", "migrations"}
+    code_texts: list[tuple[Path, str]] = []
+    for dirpath, dirnames, filenames in os.walk(repo):
+        dirnames[:] = [d for d in dirnames if d not in skip_dirs]
+        rel = Path(dirpath).relative_to(repo)
+        if not rel.parts or "roadmap" in rel.parts:
+            continue
+        for fn in filenames:
+            p = Path(dirpath) / fn
+            if p.suffix not in (".nix", ".py", ".sh"):
+                continue
+            if fn == "options.nix" or fn == "template-config.nix" or fn.startswith("CHANGELOG"):
+                continue
+            try:
+                if p.stat().st_size > MAX_FILE_BYTES:
+                    continue
+                code_texts.append((p, p.read_text(encoding="utf-8", errors="replace")))
+            except OSError:
+                continue
+    for mod, mod_path, _layer in mods:
+        opt = mod_path / "options.nix"
+        if not opt.is_file():
+            continue
+        leaves: list[str] = []
+        for line in read_text(opt).splitlines():
+            m = decl_re.match(line)
+            if not m:
+                continue
+            key = m.group(1)
+            if key.startswith("options."):
+                key = key[len("options."):]
+            if key.startswith("_"):
+                continue
+            leaves.append(key)
+        dead: list[str] = []
+        for leaf in leaves:
+            if "." in leaf:
+                pats = [re.compile(re.escape(leaf))]
+            else:
+                pats = [re.compile(rf"\b{re.escape(leaf)}\b")]
+            referenced = False
+            for _p, text in code_texts:
+                if any(pt.search(text) for pt in pats):
+                    referenced = True
+                    break
+            if not referenced:
+                dead.append(leaf)
+        if not dead:
+            continue
+        owner = next((mod_roots[r] for r in [mod_path, *mod_path.parents] if r in mod_roots), mod)
+        findings.append(Finding(
+            owner, "dead-option", 5,
+            f"{owner}: {len(dead)} deklarierte Option(en) ohne Namens-Referenz im Code ({', '.join(dead[:4])}{'…' if len(dead) > 4 else ''})",
+            "Je Item: generischen Konsum (attrNames/getAttr/Serialisierung) und Namespace-Drift ausschließen; dann Verdrahtung = Produkt-Entscheidung (Owner) — sonst Intent in doc/ kennzeichnen oder parken. OptionEN löschen ist Breaking (Hosts setzen sie; Law 7).",
+            detail="; ".join(dead[:6]) + ("; …" if len(dead) > 6 else ""),
+        ))
+
+
 def check_shared_tmp_test_paths(repo: Path, findings: list[Finding]) -> None:
     """Test files writing to a fixed /tmp/<name> path (instead of a unique
     temp dir) race under parallel execution. Measured 2026-12-17: 16 literals
@@ -693,6 +769,7 @@ def main() -> int:
     check_unwired_tests(repo, mods, findings)
     check_broken_doc_links(repo, mods, findings)
     check_empty_source_files(repo, mods, findings)
+    check_dead_options(repo, mods, findings)
     check_shared_tmp_test_paths(repo, findings)
     findings = aggregate(findings)
 
