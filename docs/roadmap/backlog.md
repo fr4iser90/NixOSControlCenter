@@ -4,7 +4,7 @@
      Backlog ist eine Funktion des Repo-Zustands: behobene Items verschwinden.
      Festgehackte Items nach docs/roadmap/deferred.md (Item-ID in Backticks). -->
 
-Generated: 2026-12-17 14:14 UTC · Commit: `08c75919` · Module: 26 · Offene Items: 12 · Deferred: 4
+Generated: 2026-12-17 14:39 UTC · Commit: `d6c68f8f` · Module: 26 · Offene Items: 8 · Deferred: 7
 
 ## Bekannte Ausnahmen (bewusst nicht gescort — Owner-Entscheidung nötig)
 
@@ -14,18 +14,14 @@ Generated: 2026-12-17 14:14 UTC · Commit: `08c75919` · Module: 26 · Offene It
 
 | # | Score | Modul | Kategorie | Befund | Nächster Schritt | ID |
 |---|-------|-------|-----------|--------|------------------|----|
-| 1 | 4 | `packages` | `tui-parity-missing` | packages: GUI-Fläche ohne TUI-Parität | TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns). | `packages/tui-parity-missing/packages-gui-fl-che-ohne-tui-parit-t` |
-| 2 | 3 | `cli-formatter` | `todo-markers` | cli-formatter: 3 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `cli-formatter/todo-markers/interactive-tui-main-nix-93-interactive-tui-main` |
-| 3 | 3 | `module-manager` | `todo-markers` | module-manager: 4 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `module-manager/todo-markers/ui-tui-update-go-154-ui-tui-update-go-159-ui-tui` |
-| 4 | 3 | `nixify` | `no-test-coverage` | nixify: kein Test unter tests/ nennt das Modul | Mindestens einen Smoke/Guard-Test unter tests/ ergänzen (tests/TESTING.md). | `nixify/no-test-coverage/nixify-kein-test-unter-tests-nennt-das-modul` |
-| 5 | 3 | `nixify` | `todo-markers` | nixify: 3 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `nixify/todo-markers/web-service-api-main-go-1394-web-service-api-mai` |
-| 6 | 3 | `ssh-manager` | `todo-markers` | ssh-manager: 4 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `ssh-manager/todo-markers/ui-tui-update-go-217-ui-tui-update-go-228-client` |
-| 7 | 3 | `system-manager` | `todo-markers` | system-manager: 8 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `system-manager/todo-markers/ui-tui-update-go-154-ui-tui-update-go-159-ui-tui` |
-| 8 | 2 | `chronicle` | `todo-markers` | chronicle: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `chronicle/todo-markers/lib-multi-monitor-nix-61` |
-| 9 | 2 | `desktop` | `todo-markers` | desktop: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `desktop/todo-markers/ui-tui-default-nix-19` |
-| 10 | 2 | `gui-engine` | `missing-doc-architecture` | gui-engine: doc/architecture.md fehlt | architecture.md (handlers/collectors/Datenfluss) anlegen. | `gui-engine/missing-doc-architecture/gui-engine-doc-architecture-md-fehlt` |
-| 11 | 2 | `network` | `todo-markers` | network: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `network/todo-markers/ui-tui-default-nix-19` |
-| 12 | 2 | `user` | `todo-markers` | user: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `user/todo-markers/ui-tui-default-nix-19` |
+| 1 | 3 | `cli-formatter` | `todo-markers` | cli-formatter: 3 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `cli-formatter/todo-markers/interactive-tui-main-nix-93-interactive-tui-main` |
+| 2 | 3 | `module-manager` | `todo-markers` | module-manager: 4 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `module-manager/todo-markers/ui-tui-update-go-154-ui-tui-update-go-159-ui-tui` |
+| 3 | 3 | `nixify` | `todo-markers` | nixify: 4 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `nixify/todo-markers/iso-builder-base-iso-patched-nix-22-iso-builder-` |
+| 4 | 2 | `chronicle` | `todo-markers` | chronicle: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `chronicle/todo-markers/lib-multi-monitor-nix-61` |
+| 5 | 2 | `desktop` | `todo-markers` | desktop: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `desktop/todo-markers/ui-tui-default-nix-19` |
+| 6 | 2 | `gui-engine` | `missing-doc-architecture` | gui-engine: doc/architecture.md fehlt | architecture.md (handlers/collectors/Datenfluss) anlegen. | `gui-engine/missing-doc-architecture/gui-engine-doc-architecture-md-fehlt` |
+| 7 | 2 | `network` | `todo-markers` | network: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `network/todo-markers/ui-tui-default-nix-19` |
+| 8 | 2 | `user` | `todo-markers` | user: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `user/todo-markers/ui-tui-default-nix-19` |
 
 ## Alle Items nach Modul
 
@@ -54,21 +50,7 @@ Generated: 2026-12-17 14:14 UTC · Commit: `08c75919` · Module: 26 · Offene It
   - Aktion: Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.
 
 ### nixify
-- **[3]** no-test-coverage: nixify: kein Test unter tests/ nennt das Modul
-  - Aktion: Mindestens einen Smoke/Guard-Test unter tests/ ergänzen (tests/TESTING.md).
-- **[3]** todo-markers: nixify: 3 TODO/FIXME/HACK-Marker offen — `web-service/api/main.go:1394; web-service/api/main.go:1868; iso-builder/base-iso-patched.nix:22`
-  - Aktion: Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.
-
-### packages
-- **[4]** tui-parity-missing: packages: GUI-Fläche ohne TUI-Parität
-  - Aktion: TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns).
-
-### ssh-manager
-- **[3]** todo-markers: ssh-manager: 4 TODO/FIXME/HACK-Marker offen — `ui/tui/update.go:217; ui/tui/update.go:228; client/ui/tui/update.go:300; client/ui/tui/update.go:311`
-  - Aktion: Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.
-
-### system-manager
-- **[3]** todo-markers: system-manager: 8 TODO/FIXME/HACK-Marker offen — `ui/tui/update.go:154; ui/tui/update.go:159; ui/tui/update.go:213; ui/tui/update.go:224; handlers/module-migration.nix:60`
+- **[3]** todo-markers: nixify: 4 TODO/FIXME/HACK-Marker offen — `iso-builder/base-iso-patched.nix:22; iso-builder/calamares-modules/nixos-control-center/ui.qml:572; iso-builder/calamares-modules/nixos-control-center/ui.qml:581; iso-builder/calamares-modules/nixos-control-center/ui.qml:590`
   - Aktion: Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.
 
 ### user
@@ -79,7 +61,10 @@ Generated: 2026-12-17 14:14 UTC · Commit: `08c75919` · Module: 26 · Offene It
 
 - `hardware/tui-parity-missing/hardware-gui-fl-che-ohne-tui-parit-t` — hardware: GUI-Fläche ohne TUI-Parität
 - `hyprland/tui-parity-missing/hyprland-gui-fl-che-ohne-tui-parit-t` — hyprland: GUI-Fläche ohne TUI-Parität
+- `packages/tui-parity-missing/packages-gui-fl-che-ohne-tui-parit-t` — packages: GUI-Fläche ohne TUI-Parität
 - `install-wizard/tui-parity-missing/install-wizard-gui-fl-che-ohne-tui-parit-t` — install-wizard: GUI-Fläche ohne TUI-Parität
+- `system-manager/todo-markers/ui-tui-update-go-217-ui-tui-update-go-228-handle` — system-manager: 6 TODO/FIXME/HACK-Marker offen
+- `ssh-manager/todo-markers/ui-tui-update-go-217-ui-tui-update-go-228-client` — ssh-manager: 4 TODO/FIXME/HACK-Marker offen
 - `ncc-assistant/tui-parity-missing/ncc-assistant-gui-fl-che-ohne-tui-parit-t` — ncc-assistant: GUI-Fläche ohne TUI-Parität
 
 ## Coverage-Snapshot (informativ, nicht gescort)

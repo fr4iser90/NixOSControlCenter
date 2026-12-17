@@ -24,7 +24,10 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-TEXT_SUFFIXES = {".nix", ".py", ".md", ".go", ".json", ".sh", ".toml", ".yaml", ".yml"}
+TEXT_SUFFIXES = {".nix", ".py", ".md", ".go", ".json", ".sh", ".toml", ".yaml", ".yml",
+                 # Wave-5 nixify follow-up: marker scan missed these text formats
+                 # (3 TODOs in iso-builder calamares ui.qml were invisible).
+                 ".qml", ".html", ".css", ".conf", ".ps1", ".sql", ".template"}
 MAX_FILE_BYTES = 2_000_000
 
 # Pure management engines: infra for the surfaces, not end-user modules.
