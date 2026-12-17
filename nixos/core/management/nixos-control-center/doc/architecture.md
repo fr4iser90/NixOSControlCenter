@@ -15,7 +15,9 @@ nixos-control-center/
 ├── options.nix                  # Configuration options
 ├── config.nix                   # Implementation logic
 ├── template-config.nix          # Default configuration template
-└── api.nix                      # API definition
+└── api.nix                      # Pure API stub — the real (internal) api facet
+                                 # { formatter, registry, format } is assembled
+                                 # in config.nix (see doc/api.md)
 ```
 
 ## Design Decisions

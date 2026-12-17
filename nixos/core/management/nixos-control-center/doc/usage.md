@@ -129,5 +129,5 @@ NCC works with command registration:
 ## See Also
 
 - [Architecture](./architecture.md) - System architecture
-- [API Reference](./api.md) - Complete API documentation
+- [API Reference](./api.md) - The module's actual (small) API surface
 - [README.md](../README.md) - Module overview
