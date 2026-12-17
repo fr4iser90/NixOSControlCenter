@@ -1,3 +1,32 @@
+> **Historische Planungs-Notiz (Entwicklungszeit, 27. Dezember 2025) — keine
+> aktuelle Doku, kein lebender Backlog.** Sechs-Phasen-Checkliste für ein
+> „Vollständiges TUI Template System" (engine-zentrales Template-Interface,
+> Registry, Layout-Manager, Theme-System); historisiert 2026-12-17 (Welle 18).
+> Erstellt in `b2d28b88` (2025-12-27, „Enhance TUI Engine with Responsive
+> Layout and Viewport Management"); die letzte Berührung `5920933a` (2026-08-27)
+> war ein reiner Umzug nach `doc/` — inhaltlich unverändert seit der Erstellung.
+>
+> **Warum die Aussagen überholt sind:**
+> - Die Phasen 1–3 (Header/Footer, Panel-Bibliothek, Template-Interface/-
+>   Registry, responsive Breakpoints) wurden in der Layout-Epoche teilweise
+>   umgesetzt (`53289660`, `553d8584`; ausgeliefert in `fddff333`,
+>   2026-02-28) — aber in modul-lokalen `ui/tui/view.go`-Dateien, nicht in
+>   der Engine.
+> - Das Ziel selbst (engine-zentrales Template-System) wurde vom Design-Pivot
+>   abgelöst (`fddff333`, `513151a1` 2026-02-28, `6e6d3998` 2026-03-01): die
+>   Engine ist reiner Builder/API-Provider; Module besitzen ihre `ui/tui/*.go`;
+>   im Engine-`lib/` existieren nur `domain-tui.nix` und `disabled-hint.nix`.
+> - Die Checkliste ist ein historisches Artefakt, kein Arbeitsstand. Was aus
+>   der Plan-Epoche geliefert oder abgelöst wurde, hält der
+>   Implementation-Status-Abschnitt in [implementation.md](./implementation.md)
+>   fest.
+>
+> **Aktuelle Dokus:** [explan.md](./explan.md) (Architektur im Überblick),
+> [api.md](./api.md), [usage.md](./usage.md),
+> [architecture.md](./architecture.md),
+> [implementation.md](./implementation.md) (historischer Plan + Status),
+> [CHANGELOG.md](../CHANGELOG.md) (vollständige Historie).
+
 🎯 ZIEL: Vollständiges TUI Template System
 Modulares, wiederverwendbares Template-System für verschiedene Layouts mit korrektem Height-Management, um Abschneiden zu verhindern.
 📋 PHASE 1: Grundstruktur & Core Components
