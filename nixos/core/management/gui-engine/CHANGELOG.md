@@ -7,5 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+- New `doc/architecture.md`: internal wiring and data flow written from verified
+  code reading — Nix wrapper composition (`domain-gui.nix` / `root-gui.nix`),
+  cli-registry registration channels (pages/envs/python payloads + catalog
+  JSON), the Python runtime layout, and the generation-watcher soft/hard
+  semantics; linked from the README and the doc index.
+
 ### Fixed
 - Standalone domain windows (`ncc <domain> --gui`, e.g. `ncc stacks --gui`) now remember size, position, and maximized state across launches via the `ncc_gui.window_geom` kit (per-domain `geometry/domain/<id>` key; debounced save on resize/move plus a save on close, so a GUI reload kill cannot lose the geometry). Previously they reopened at a hardcoded 960×640 on every start.
