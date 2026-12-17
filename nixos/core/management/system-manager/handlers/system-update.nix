@@ -716,6 +716,19 @@ let
       return 1
     }
     
+    # Runtime junk must never be deployed: Python bytecode (__pycache__/, *.pyc)
+    # is gitignored, but the working tree carries it and a plain copy would sync
+    # it into /etc/nixos — and from there into store copies. rsync excludes keep
+    # it out of the transfer; --delete-excluded also drops junk that earlier
+    # syncs already left on the target. The cp fallback cannot exclude — prune
+    # after copying instead.
+    prune_runtime_junk() {
+      local root="$1"
+      [ -d "$root" ] || return 0
+      find "$root" -type d -name '__pycache__' -prune -exec rm -rf {} + 2>/dev/null || true
+      find "$root" -type f -name '*.pyc' -delete 2>/dev/null || true
+    }
+
     # Mirror module code from source. --delete drops files removed in source;
     # without it, stale paths under /etc/nixos break Nix eval after renames/removals.
     # SYNC_CHANGED counts content only (new file / size / checksum) — not owner/perm/time-only.
@@ -730,13 +743,14 @@ let
       mkdir -p "$target_module"
 
       set +e
-      rsync_out=$(rsync -ai --delete "$source_module/" "$target_module/" 2>&1)
+      rsync_out=$(rsync -ai --delete --delete-excluded --exclude='__pycache__/' --exclude='*.pyc' "$source_module/" "$target_module/" 2>&1)
       rsync_rc=$?
       set -e
 
       if [ "$rsync_rc" -ne 0 ]; then
         # Fallback: recursively copy (no orphan cleanup on failure)
         cp -r "$source_module"/* "$target_module/" 2>/dev/null || true
+        prune_runtime_junk "$target_module"
         if [ "$VERBOSE" = "true" ]; then
           _rsync_fail_mod=$(basename "$source_module")
           ${ui.messages.warning "rsync failed for $_rsync_fail_mod — used cp fallback"}
@@ -988,6 +1002,7 @@ EOF
           ${ui.messages.info "Module $module_name: New module, copying completely"}
         fi
         cp -r "$source_module" "$target_module" 2>/dev/null || true
+        prune_runtime_junk "$target_module"
         _new_n=$(find "$target_module" -type f 2>/dev/null | wc -l | tr -d ' ')
         SYNC_CHANGED=$((SYNC_CHANGED + ''${_new_n:-0}))
       fi
@@ -1254,6 +1269,7 @@ EOF
                 ${ui.messages.loading "Copying $item... ($item/ does not exist)"}
               fi
               sudo cp -r "$SOURCE_DIR/$item" "$NIXOS_DIR/"
+              prune_runtime_junk "$NIXOS_DIR/$item"
               _new_n=$(find "$NIXOS_DIR/$item" -type f 2>/dev/null | wc -l | tr -d ' ')
               SYNC_CHANGED=$((SYNC_CHANGED + ''${_new_n:-0}))
             else
@@ -1326,6 +1342,7 @@ EOF
           else
             # Other directories: recursive copy of new files only
             sudo cp -rn "$SOURCE_DIR/$item/." "$NIXOS_DIR/$item/" 2>/dev/null || sudo cp -r "$SOURCE_DIR/$item" "$NIXOS_DIR/"
+            prune_runtime_junk "$NIXOS_DIR/$item"
           fi
         else
           # Files: copy if missing or always update flake.nix
