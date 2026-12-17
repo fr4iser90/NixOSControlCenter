@@ -15,6 +15,25 @@ the repository's git history, not from tagged releases.
 ### Added
 - `CHANGELOG.md` for version tracking.
 
+### Removed
+- 14 empty (0-byte) scaffold files that nothing imports or references (verified:
+  module discovery requires `default.nix` + `options.nix` per directory, so
+  `core/`, `base/config/`, `containers/`, and `iso-manager/` are never loaded as
+  modules; `default.nix` only imports `options.nix`, `commands.nix`, and optional
+  `testing/`; `lib/default.nix` — imported by `ui/tui/` as a directory — only
+  pulls in `distros`/`vm`/`types`): the whole `base/config/` tree
+  (`default.nix`, `network.nix`, `storage.nix`), the `containers/` tree
+  (`default.nix`, `engines/docker.nix`, `engines/podman.nix`,
+  `templates/default.nix`), the `iso-manager/` directory (functionality lives in
+  `lib/iso-manager.nix`, imported by `lib/vm.nix`), `core/networking.nix` +
+  `core/monitoring.nix`, and `lib/networking.nix` + `lib/storage.nix`. Empty
+  `.nix` files do not parse at all, so any import of one would be a latent eval
+  error. The dead `core/default.nix` still listed the removed `networking.nix`;
+  the import-path gate (`validate-nix-import-paths`) requires existing targets,
+  so that one dangling reference was dropped. `core/default.nix` +
+  `core/storage.nix` are not 0 bytes and stay otherwise untouched — the whole
+  `core/` subtree is unreferenced and a candidate for a follow-up deletion.
+
 ## Historical milestones (git history, not tagged releases)
 
 - **2025-12-08 – 2025-12-14** — The module tree first appears under
