@@ -1,6 +1,6 @@
 # CLI — vm
 
-> SSOT: [STANDARDS](../../../core/management/cli-formatter/doc/standards.md) · [COPY](../../../core/management/cli-formatter/doc/copy.md)
+> SSOT: [STANDARDS](../../../../core/management/cli-formatter/doc/standards.md) · [COPY](../../../../core/management/cli-formatter/doc/copy.md)
 
 **Status:** `compliant`
 

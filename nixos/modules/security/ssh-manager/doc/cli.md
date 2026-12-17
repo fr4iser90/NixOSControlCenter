@@ -1,6 +1,6 @@
 # CLI — ssh-manager
 
-> SSOT: [STANDARDS](../../../core/management/cli-formatter/doc/standards.md) · [COPY](../../../core/management/cli-formatter/doc/copy.md)
+> SSOT: [STANDARDS](../../../../core/management/cli-formatter/doc/standards.md) · [COPY](../../../../core/management/cli-formatter/doc/copy.md)
 
 **Status:** `compliant`
 
@@ -39,4 +39,4 @@ Workflow verbs load only when `workflow.enable = true` (with server `enable`).
 ## Notes
 
 Compliant covers main server-side `ncc ssh` verbs (status, lockdown, grant-access) and optional workflow.
-Client verbs / Go TUI: see [client/doc/cli.md](./client/doc/cli.md).
+Client verbs / Go TUI: see [client/doc/cli.md](../client/doc/cli.md).

@@ -74,4 +74,4 @@ nix flake show github:fr4iser90/NixOSControlCenter?dir=nixos
 - Configure with **`systemConfig`** leaves (NCC schema), not vanilla `services.*`.
 - Repo must be reachable (public GitHub, or auth for private clones).
 
-See also: [ncc-assistant usage](../nixos/modules/specialized/ncc-assistant/doc/usage.md).
+See also: [ncc-assistant usage](../../nixos/modules/specialized/ncc-assistant/doc/usage.md).
