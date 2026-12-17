@@ -4,7 +4,7 @@
      Backlog ist eine Funktion des Repo-Zustands: behobene Items verschwinden.
      Festgehackte Items nach docs/roadmap/deferred.md (Item-ID in Backticks). -->
 
-Generated: 2026-12-17 14:01 UTC · Commit: `1dd67036` · Module: 26 · Offene Items: 15 · Deferred: 3
+Generated: 2026-12-17 14:14 UTC · Commit: `08c75919` · Module: 26 · Offene Items: 12 · Deferred: 4
 
 ## Bekannte Ausnahmen (bewusst nicht gescort — Owner-Entscheidung nötig)
 
@@ -14,21 +14,18 @@ Generated: 2026-12-17 14:01 UTC · Commit: `1dd67036` · Module: 26 · Offene It
 
 | # | Score | Modul | Kategorie | Befund | Nächster Schritt | ID |
 |---|-------|-------|-----------|--------|------------------|----|
-| 1 | 7 | `lock-manager` | `missing-required-file` | lock-manager: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum lock-manager sie nie braucht. | `lock-manager/missing-required-file/lock-manager-fehlende-pflichtdatei-changelog-md` |
-| 2 | 7 | `vm` | `missing-required-file` | vm: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum vm sie nie braucht. | `vm/missing-required-file/vm-fehlende-pflichtdatei-changelog-md` |
-| 3 | 4 | `hardware` | `tui-parity-missing` | hardware: GUI-Fläche ohne TUI-Parität | TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns). | `hardware/tui-parity-missing/hardware-gui-fl-che-ohne-tui-parit-t` |
-| 4 | 4 | `packages` | `tui-parity-missing` | packages: GUI-Fläche ohne TUI-Parität | TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns). | `packages/tui-parity-missing/packages-gui-fl-che-ohne-tui-parit-t` |
-| 5 | 3 | `cli-formatter` | `todo-markers` | cli-formatter: 3 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `cli-formatter/todo-markers/interactive-tui-main-nix-93-interactive-tui-main` |
-| 6 | 3 | `module-manager` | `todo-markers` | module-manager: 4 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `module-manager/todo-markers/ui-tui-update-go-154-ui-tui-update-go-159-ui-tui` |
-| 7 | 3 | `nixify` | `no-test-coverage` | nixify: kein Test unter tests/ nennt das Modul | Mindestens einen Smoke/Guard-Test unter tests/ ergänzen (tests/TESTING.md). | `nixify/no-test-coverage/nixify-kein-test-unter-tests-nennt-das-modul` |
-| 8 | 3 | `nixify` | `todo-markers` | nixify: 3 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `nixify/todo-markers/web-service-api-main-go-1394-web-service-api-mai` |
-| 9 | 3 | `ssh-manager` | `todo-markers` | ssh-manager: 4 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `ssh-manager/todo-markers/ui-tui-update-go-217-ui-tui-update-go-228-client` |
-| 10 | 3 | `system-manager` | `todo-markers` | system-manager: 8 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `system-manager/todo-markers/ui-tui-update-go-154-ui-tui-update-go-159-ui-tui` |
-| 11 | 2 | `chronicle` | `todo-markers` | chronicle: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `chronicle/todo-markers/lib-multi-monitor-nix-61` |
-| 12 | 2 | `desktop` | `todo-markers` | desktop: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `desktop/todo-markers/ui-tui-default-nix-19` |
-| 13 | 2 | `gui-engine` | `missing-doc-architecture` | gui-engine: doc/architecture.md fehlt | architecture.md (handlers/collectors/Datenfluss) anlegen. | `gui-engine/missing-doc-architecture/gui-engine-doc-architecture-md-fehlt` |
-| 14 | 2 | `network` | `todo-markers` | network: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `network/todo-markers/ui-tui-default-nix-19` |
-| 15 | 2 | `user` | `todo-markers` | user: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `user/todo-markers/ui-tui-default-nix-19` |
+| 1 | 4 | `packages` | `tui-parity-missing` | packages: GUI-Fläche ohne TUI-Parität | TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns). | `packages/tui-parity-missing/packages-gui-fl-che-ohne-tui-parit-t` |
+| 2 | 3 | `cli-formatter` | `todo-markers` | cli-formatter: 3 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `cli-formatter/todo-markers/interactive-tui-main-nix-93-interactive-tui-main` |
+| 3 | 3 | `module-manager` | `todo-markers` | module-manager: 4 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `module-manager/todo-markers/ui-tui-update-go-154-ui-tui-update-go-159-ui-tui` |
+| 4 | 3 | `nixify` | `no-test-coverage` | nixify: kein Test unter tests/ nennt das Modul | Mindestens einen Smoke/Guard-Test unter tests/ ergänzen (tests/TESTING.md). | `nixify/no-test-coverage/nixify-kein-test-unter-tests-nennt-das-modul` |
+| 5 | 3 | `nixify` | `todo-markers` | nixify: 3 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `nixify/todo-markers/web-service-api-main-go-1394-web-service-api-mai` |
+| 6 | 3 | `ssh-manager` | `todo-markers` | ssh-manager: 4 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `ssh-manager/todo-markers/ui-tui-update-go-217-ui-tui-update-go-228-client` |
+| 7 | 3 | `system-manager` | `todo-markers` | system-manager: 8 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `system-manager/todo-markers/ui-tui-update-go-154-ui-tui-update-go-159-ui-tui` |
+| 8 | 2 | `chronicle` | `todo-markers` | chronicle: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `chronicle/todo-markers/lib-multi-monitor-nix-61` |
+| 9 | 2 | `desktop` | `todo-markers` | desktop: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `desktop/todo-markers/ui-tui-default-nix-19` |
+| 10 | 2 | `gui-engine` | `missing-doc-architecture` | gui-engine: doc/architecture.md fehlt | architecture.md (handlers/collectors/Datenfluss) anlegen. | `gui-engine/missing-doc-architecture/gui-engine-doc-architecture-md-fehlt` |
+| 11 | 2 | `network` | `todo-markers` | network: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `network/todo-markers/ui-tui-default-nix-19` |
+| 12 | 2 | `user` | `todo-markers` | user: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `user/todo-markers/ui-tui-default-nix-19` |
 
 ## Alle Items nach Modul
 
@@ -47,15 +44,6 @@ Generated: 2026-12-17 14:01 UTC · Commit: `1dd67036` · Module: 26 · Offene It
 ### gui-engine
 - **[2]** missing-doc-architecture: gui-engine: doc/architecture.md fehlt
   - Aktion: architecture.md (handlers/collectors/Datenfluss) anlegen.
-
-### hardware
-- **[4]** tui-parity-missing: hardware: GUI-Fläche ohne TUI-Parität
-  - Aktion: TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns).
-
-### lock-manager
-- **[7]** missing-required-file: lock-manager: fehlende Pflichtdatei `CHANGELOG.md`
-  - Aktion: Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum lock-manager sie nie braucht.
-  - Pfad: `modules/system/lock-manager/CHANGELOG.md` · ID: `lock-manager/missing-required-file/lock-manager-fehlende-pflichtdatei-changelog-md`
 
 ### module-manager
 - **[3]** todo-markers: module-manager: 4 TODO/FIXME/HACK-Marker offen — `ui/tui/update.go:154; ui/tui/update.go:159; ui/tui/update.go:213; ui/tui/update.go:224`
@@ -87,13 +75,9 @@ Generated: 2026-12-17 14:01 UTC · Commit: `1dd67036` · Module: 26 · Offene It
 - **[2]** todo-markers: user: 1 TODO/FIXME/HACK-Marker offen — `ui/tui/default.nix:19`
   - Aktion: Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.
 
-### vm
-- **[7]** missing-required-file: vm: fehlende Pflichtdatei `CHANGELOG.md`
-  - Aktion: Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum vm sie nie braucht.
-  - Pfad: `modules/infrastructure/vm/CHANGELOG.md` · ID: `vm/missing-required-file/vm-fehlende-pflichtdatei-changelog-md`
-
 ## Deferred (nicht neu picken, solange sich nichts ändert)
 
+- `hardware/tui-parity-missing/hardware-gui-fl-che-ohne-tui-parit-t` — hardware: GUI-Fläche ohne TUI-Parität
 - `hyprland/tui-parity-missing/hyprland-gui-fl-che-ohne-tui-parit-t` — hyprland: GUI-Fläche ohne TUI-Parität
 - `install-wizard/tui-parity-missing/install-wizard-gui-fl-che-ohne-tui-parit-t` — install-wizard: GUI-Fläche ohne TUI-Parität
 - `ncc-assistant/tui-parity-missing/ncc-assistant-gui-fl-che-ohne-tui-parit-t` — ncc-assistant: GUI-Fläche ohne TUI-Parität
