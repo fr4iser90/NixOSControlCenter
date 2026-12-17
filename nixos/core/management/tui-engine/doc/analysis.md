@@ -1,5 +1,33 @@
 # DEEP ANALYSIS: Global Border Layout Problem
 
+> **Historische Debug-/Analyse-Notiz (Entwicklungszeit, Dezember 2025) — keine
+> aktuelle Doku.** Deep-Analysis samt Fix-Plan zum globalen
+> Border-Clipping-Problem aus der Layout-Phase des TUI-Engine-Moduls;
+> historisiert 2026-12-17 (Welle 18). Erstellt in `d068b44d` (2025-12-31,
+> „Refactor GPU Configuration and TUI Engine Layout Management" — derselbe
+> Commit justierte noch `src/tui/view.go`); die letzte Berührung `5920933a`
+> (2026-08-27) war ein reiner Umzug nach `doc/` — inhaltlich unverändert seit
+> der Erstellung.
+>
+> **Warum die Präsens-Aussagen überholt sind:**
+> - Die „Current Code"-Auszüge zielen auf das gemeinsame `src/tui/view.go` der
+>   Engine — dieses Paket wurde mit dem Design-Pivot `fddff333` (2026-02-28)
+>   entfernt; die Engine shippt kein `src/tui/` mehr, jedes Modul bringt seine
+>   eigenen `ui/tui/*.go` mit (`createTuiBinary`, `config.nix`).
+> - Das Border-/Overflow-Problem wurde vom Responsive-Layout-System adressiert
+>   (`53289660`, `553d8584`, ausgeliefert in `fddff333`).
+> - Der Fix-Plan („Phase 1: Remove Template System") wurde nicht wie
+>   geschrieben umgesetzt: das Template-Konzept (`LayoutManager`,
+>   `TemplateRegistry`, `renderResponsiveLayout`) lebt heute in den
+>   modul-lokalen `ui/tui/view.go`-Dateien weiter (z. B. ssh-manager); die
+>   Engine selbst ist reiner Builder/API-Provider.
+>
+> **Aktuelle Dokus:** [explan.md](./explan.md) (Architektur im Überblick),
+> [api.md](./api.md), [usage.md](./usage.md),
+> [architecture.md](./architecture.md),
+> [implementation.md](./implementation.md) (historischer Plan + Status),
+> [CHANGELOG.md](../CHANGELOG.md) (vollständige Historie).
+
 ## 🎯 CORE PROBLEM IDENTIFICATION
 
 **The global border is clipped on the right side and missing top spacing!**

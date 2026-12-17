@@ -1,3 +1,27 @@
+> **Historische Design-Notiz (Entwicklungszeit, 27. Dezember 2025) — keine
+> aktuelle Doku.** Katalog von 12 Layout-Varianten (Mockups) plus lipgloss-
+> Bausteine — reines Layout-Exploration aus der Responsive-Layout-Phase des
+> TUI-Engine-Moduls; historisiert 2026-12-17 (Welle 18). Erstellt in
+> `b2d28b88` (2025-12-27, „Enhance TUI Engine with Responsive Layout and
+> Viewport Management"); die letzte Berührung `5920933a` (2026-08-27) war ein
+> reiner Umzug nach `doc/` — inhaltlich unverändert seit der Erstellung.
+>
+> **Warum die Aussagen überholt sind:**
+> - Der 12-Varianten-Katalog wurde nie als Engine-Feature umgesetzt. Seit dem
+>   Design-Pivot `fddff333` (2026-02-28) gibt es in der Engine keine
+>   gemeinsame Layout-/Template-Bibliothek mehr; jedes Modul implementiert
+>   sein Layout in den eigenen `ui/tui/*.go`. Die Engine reicht höchstens
+>   `NCC_TUI_LAYOUT` durch — z. B. nutzt ssh-manager `layout = "fzf"`
+>   (FZF-Stil seit `749be9e2`, 2026-02-28).
+> - Die lipgloss-Bausteine (`JoinHorizontal`/`JoinVertical`) bleiben gültige
+>   Go-Idiome, sind heute aber modul-lokal und keine Engine-Infrastruktur.
+>
+> **Aktuelle Dokus:** [explan.md](./explan.md) (Architektur im Überblick),
+> [api.md](./api.md), [usage.md](./usage.md),
+> [architecture.md](./architecture.md),
+> [implementation.md](./implementation.md) (historischer Plan + Status),
+> [CHANGELOG.md](../CHANGELOG.md) (vollständige Historie).
+
 ## **🎨 TUI Layout Templates - Visuelle Übersicht**
 
 ### **1. KLASSISCHE DESKTOP-APP (Links-Sidebar)**

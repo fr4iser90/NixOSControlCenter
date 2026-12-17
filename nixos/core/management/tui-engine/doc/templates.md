@@ -1,5 +1,32 @@
 # 🎨 TUI DESIGNS MIT ECHTEN DATEN
 
+> **Historische Design-Notiz (Entwicklungszeit, 27. Dezember 2025) — keine
+> aktuelle Doku.** ASCII-Mockups von Manager-TUIs plus Panel-Architektur-
+> Diskussion (3-/4-/5-Panel-Optionen) aus der ersten Implementierungsphase des
+> TUI-Engine-Moduls; historisiert 2026-12-17 (Welle 18). Erstellt in
+> `17dfa974` (2025-12-27, „Enhance TUI Engine with Module Manager Integration
+> and New Features"); die letzte Berührung `5920933a` (2026-08-27) war ein
+> reiner Umzug nach `doc/` — inhaltlich unverändert seit der Erstellung.
+>
+> **Warum die Aussagen überholt sind:**
+> - Die Mockups zeigen Manager-TUIs (u. a. Audio, Package, Desktop, Security),
+>   die so nie ausgeliefert wurden. Die heute real existierenden TUI-Module
+>   sind andere: cli-registry, cli-formatter, module-manager, system-manager,
+>   lock-manager, ssh-manager, stack-manager, vm — desktop/network/user
+>   verdrahten nur `domainTui` ohne eigene Go-Quellen.
+> - Die offene Architekturfrage (einheitliche vs. flexible Panel-Anzahl vs.
+>   Engine-Templates) ist durch den heutigen Runtime-Vertrag entschieden:
+>   `createTuiScript` übergeben list/filter/details/actions/stats als argv
+>   plus `NCC_TUI_*`-Env-Variablen (`config.nix`, `main.go`).
+> - „Echte Daten": die ASCII-Art-Blöcke sind starre Design-Skizzen, keine
+>   generierten Laufzeit-Daten.
+>
+> **Aktuelle Dokus:** [explan.md](./explan.md) (Architektur im Überblick),
+> [api.md](./api.md), [usage.md](./usage.md),
+> [architecture.md](./architecture.md),
+> [implementation.md](./implementation.md) (historischer Plan + Status),
+> [CHANGELOG.md](../CHANGELOG.md) (vollständige Historie).
+
 **REALISTISCHE DESIGNS - KEINE PLACEHOLDER!**
 
 ## **📊 SYSTEM MANAGER TUI (4 Panels)**

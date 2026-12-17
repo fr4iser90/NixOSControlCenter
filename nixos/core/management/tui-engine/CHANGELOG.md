@@ -93,6 +93,22 @@ releases.
   these two files and the existing historical contexts (CHANGELOG removal
   records, `doc/architecture.md` Decision 3 era mention).
 
+- `doc/problem.md`, `doc/analysis.md`, `doc/templates.md`, `doc/templates2.md`,
+  `doc/todo.md` (docs-only): die fünf Chat-artigen Debug-/Design-Notizen aus
+  der Entwicklungszeit erhalten je einen Historisierungs-Header (Vorbild:
+  `doc/implementation.md`) — was die Datei ist, Epoche mit verifizierten
+  Commit-Referenzen (erstellt `17dfa974`/`b2d28b88` 2025-12-27, `d068b44d`
+  2025-12-31, `53289660` 2026-02-01; letzte Berührung = reiner Umzug nach
+  `doc/` in `5920933a` 2026-08-27), welche Präsens-Aussagen überholt sind
+  (Overflow-Problem → Responsive-Layout-System `53289660`/`553d8584`,
+  ausgeliefert `fddff333`; Pivot zu per-Modul-Binaries `fddff333`/`513151a1`/
+  `6e6d3998`; `GetContentDimensions()` kommt repo-weit nur noch in
+  `problem.md` vor; das Template-System lebt nur noch modul-lokal in
+  `ui/tui/view.go`) sowie Zeiger auf die aktuellen Dokus (`explan.md`,
+  `api.md`, `usage.md`, `architecture.md`, `implementation.md`). Notiz-Bodies
+  und Dateilagen bleiben unverändert — Löschen/Verschieben bleibt
+  Owner-Entscheidung. Docs-only ⇒ kein Versions-Bump (Law 7 N/A).
+
 ## Historical milestones (git history, not tagged releases)
 
 - **2025-12-27** — Module starts as a plan document (`7a705d0b`); the first
