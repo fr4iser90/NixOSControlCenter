@@ -16,7 +16,6 @@ tui-engine/
 ├── options.nix                  # enable + internal builder options
 ├── config.nix                   # Builders: createTuiScript/createTuiBinary, apiValue
 ├── api.nix                      # isEnabled / disabledHint (via getModuleApi)
-├── builders.nix                 # buildTUIApp helper (currently unreferenced)
 ├── template-config.nix          # Default: enable = null (auto)
 ├── lib/
 │   ├── domain-tui.nix           # buildDomainTui / buildRootTui
