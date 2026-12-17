@@ -7,7 +7,7 @@ let
   listTemplate = import ./components/list.nix { inherit lib; };
   formTemplate = import ./components/form.nix { inherit lib; };
   statusTemplate = import ./components/status.nix { inherit lib; };
-  mainEntry = import ./main.nix { inherit lib; };
+  mainEntry = import ./main.nix { inherit pkgs; };
 
   # Generate go.mod and go.sum from Nix
   goMod = ''
