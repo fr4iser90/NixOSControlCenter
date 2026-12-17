@@ -38,6 +38,8 @@ run "ncc-nix" bash "$ROOT/tests/gates/validate-ncc-nix.sh"
 run "ncc-assistant-python" bash "$ROOT/tests/gates/validate-ncc-assistant-python.sh"
 # nixos-control-center module guards — plain unittest (stdlib only), no wrapper script.
 run "nixos-control-center" python3 -m unittest discover -s "$ROOT/tests/nixos-control-center" -p "test_*.py"
+# nixify module guards — plain unittest (stdlib only), no wrapper script.
+run "nixify" python3 -m unittest discover -s "$ROOT/tests/nixify" -p "test_*.py"
 run "stack-health" bash "$ROOT/tests/gates/validate-stack-health.sh"
 
 if [[ "${SKIP_GUI:-}" != "1" ]]; then

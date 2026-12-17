@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - WIP
 
+### Added
+
+- Modulschutz-Tests `tests/nixify/test_module_guard_v1.py` (neues Gate
+  `nixify` in `tests/run-gates.sh`): fixiert die v1-Config-Pfad-Verträge
+  zwischen `web-service/config-generator/generator.nix`, dem Go-Fallback
+  `generateBasicConfigs` und dem `buildISO`-Lesezugriff, damit die drei
+  Implementierungen nicht still auseinanderlaufen.
+
+### Changed
+
+- Web-Service-API: `GET /api/v1/config/{id}` JSON-Preview listet die
+  generierten Configs jetzt rekursiv (`files`) und leitet `modules` aus den
+  verschachtelten v1-Modul-Pfaden ab, statt einen leeren Platzhalter zu
+  liefern (`collectConfigPreview` in `web-service/api/main.go`).
+- Fallback-Config-Generierung (`generateBasicConfigs`): Das generierte
+  `core/base/packages/config.nix` enthält keinen TODO-Kommentar mehr.
+  Stattdessen erklärt die Datei, dass das Programm-zu-Paket-Mapping dem
+  Nix-Generator (Mapping-DB in `data/`) gehört, und listet die erkannten
+  Programme auf — gesäubert, damit kein Programmname aus dem Kommentarblock
+  ausbrechen kann — damit bei fehlendem Generator nichts ungesehen
+  verloren geht.
+
 ### Current Status (2026-02-26)
 
 #### ✅ Working

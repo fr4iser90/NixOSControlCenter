@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -1375,23 +1376,18 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 	// Check if client wants JSON (for API) or zip (for download)
 	accept := r.Header.Get("Accept")
 	if strings.Contains(accept, "application/json") {
-		// API response with preview
-		configFiles, _ := os.ReadDir(configsDir)
-		files := []string{}
-		for _, file := range configFiles {
-			if !file.IsDir() && file.Name() != "README.md" {
-				files = append(files, file.Name())
-			}
-		}
+		// API response with preview. Generated configs use nested v1 modular
+		// paths (core/base/<module>/config.nix), so the listing walks the tree.
+		files, modules := collectConfigPreview(configsDir)
 
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]interface{}{
-			"session_id": sessionID,
+			"session_id":  sessionID,
 			"configs_dir": configsDir,
-			"files":      files,
+			"files":       files,
 			"preview": map[string]interface{}{
 				"packages": s.extractPackages(session.Report),
-				"modules":  []string{}, // TODO: Extract from config
+				"modules":  modules,
 				"desktop":  s.extractDesktop(session.Report),
 			},
 		})
@@ -1739,6 +1735,40 @@ func collectModuleConfigFiles(configsDir string) (map[string]string, error) {
 	return configs, err
 }
 
+// collectConfigPreview walks configsDir and returns the slash-separated
+// relative paths of all generated files (README.md excluded) plus the unique
+// module directories that own the config.nix files (e.g. "core/base/desktop").
+// Generated configs use nested v1 modular paths, so this must walk the tree —
+// reading only the top level would list nothing but README.md. Best-effort,
+// like the previous os.ReadDir call in handleGetConfig.
+func collectConfigPreview(configsDir string) (files, modules []string) {
+	files = []string{}
+	modules = []string{}
+	seenModule := map[string]bool{}
+	_ = filepath.Walk(configsDir, func(path string, info os.FileInfo, walkErr error) error {
+		if walkErr != nil || info.IsDir() || info.Name() == "README.md" {
+			return nil
+		}
+		relPath, relErr := filepath.Rel(configsDir, path)
+		if relErr != nil {
+			return nil
+		}
+		rel := filepath.ToSlash(relPath)
+		files = append(files, rel)
+		if info.Name() == "config.nix" {
+			moduleDir := strings.TrimSuffix(rel, "/config.nix")
+			if moduleDir != rel && !seenModule[moduleDir] {
+				seenModule[moduleDir] = true
+				modules = append(modules, moduleDir)
+			}
+		}
+		return nil
+	})
+	sort.Strings(files)
+	sort.Strings(modules)
+	return files, modules
+}
+
 func (s *Server) generateConfig(sessionID, outputPath string) error {
 	// Generate configs/*.nix files using Nix generator
 	reportPath := filepath.Join(s.dataDir, fmt.Sprintf("session-%s-report.json", sessionID))
@@ -1862,13 +1892,33 @@ func (s *Server) generateBasicConfigs(sessionID, outputPath string) error {
 		return err
 	}
 
-	packagesConfig := `{
+	// Program to NixOS package mapping is owned by the Nix config generator
+	// (web-service/config-generator/generator.nix, fed by the mapping database
+	// in data/ - the mapping SSOT). This fallback runs only when the generator
+	// is unavailable, so it cannot map; it lists the detected programs instead
+	// so nothing is silently dropped from the migration config.
+	programNames := []string{}
+	for _, prog := range session.Report.Programs {
+		if name, ok := prog["name"].(string); ok && name != "" {
+			// Snapshot reports are untrusted input: keep every name on a single
+			// comment line so it cannot escape the comment block below.
+			programNames = append(programNames, strings.NewReplacer("\n", " ", "\r", " ", "\t", " ").Replace(name))
+		}
+	}
+	sort.Strings(programNames)
+	packageNote := "    # Note: fallback config - the Nix config generator\n" +
+		"    # (web-service/config-generator/generator.nix + the mapping database\n" +
+		"    # in data/) was unavailable, so the detected programs were not mapped\n" +
+		"    # to NixOS packages. Add matching entries to systemPackages manually:\n"
+	for _, name := range programNames {
+		packageNote += "    #   - " + name + "\n"
+	}
+	packagesConfig := fmt.Sprintf(`{
   packageModules = [ ];
   systemPackages = [
-    # TODO: Map programs from snapshot to NixOS packages
-  ];
+%s  ];
 }
-`
+`, packageNote)
 	if err := writeModuleConfigFile(configsDir, "core/base/packages/config.nix", packagesConfig); err != nil {
 		return err
 	}
