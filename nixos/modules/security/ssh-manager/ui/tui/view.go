@@ -2,8 +2,8 @@ package tui
 
 import (
 	"fmt"
-	"log"
 	"io"
+	"log"
 	"os"
 	"os/exec"
 	"strings"
@@ -47,11 +47,11 @@ func (m Model) renderHeader(dims *LayoutDimensions) string {
 		Foreground(lipgloss.Color("39")).
 		Align(lipgloss.Center).
 		Render("📦 Module Manager")
-	
+
 	// ✅ Garantiere exakte Größe mit ensureSize
 	result := ensureSize(content, dims.InnerWidth, dims.HeaderHeight)
-	
-	log.Printf("🐛 DEBUG renderHeader(): result size: %dx%d\n", 
+
+	log.Printf("🐛 DEBUG renderHeader(): result size: %dx%d\n",
 		lipgloss.Width(result), lipgloss.Height(result))
 	return result
 }
@@ -62,12 +62,12 @@ func (m Model) renderFooter(dims *LayoutDimensions) string {
 	if shortcuts == "" {
 		shortcuts = "↑/↓ Navigate • / Search • e Enable • d Disable • r Refresh • t Details • q Quit"
 	}
-	
+
 	content := lipgloss.NewStyle().
 		Foreground(lipgloss.Color("241")).
 		Align(lipgloss.Left).
 		Render(shortcuts)
-	
+
 	// ✅ Garantiere exakte Größe mit ensureSize
 	return ensureSize(content, dims.InnerWidth, dims.FooterHeight)
 }
@@ -139,14 +139,14 @@ func (m Model) renderViewportPanel(title string, vp viewport.Model, width, heigh
 	borderOverhead := 4  // 2 top + 2 bottom for NormalBorder
 	paddingOverhead := 4 // 2 top + 2 bottom for Padding(1,1)
 	totalVerticalOverhead := borderOverhead + paddingOverhead
-	
+
 	// Calculate actual content height
 	contentHeight := height - totalVerticalOverhead
 	if contentHeight < 1 {
 		contentHeight = 1 // Safety minimum
 	}
-	
-	log.Printf("🐛 DEBUG renderViewportPanel(): %s contentHeight=%d (after removing %d overhead)\n", 
+
+	log.Printf("🐛 DEBUG renderViewportPanel(): %s contentHeight=%d (after removing %d overhead)\n",
 		title, contentHeight, totalVerticalOverhead)
 
 	// Update viewport dimensions with corrected height
@@ -166,9 +166,9 @@ func (m Model) renderViewportPanel(title string, vp viewport.Model, width, heigh
 
 	content := title + "\n\n" + viewportContent
 	result := style.Render(content)
-	
+
 	actualHeight := lipgloss.Height(result)
-	log.Printf("🐛 DEBUG renderViewportPanel(): %s final height: target=%d, actual=%d\n", 
+	log.Printf("🐛 DEBUG renderViewportPanel(): %s final height: target=%d, actual=%d\n",
 		title, height, actualHeight)
 
 	return result
@@ -182,15 +182,15 @@ type LayoutDimensions struct {
 	// Terminal size (absolute reference)
 	TerminalWidth  int
 	TerminalHeight int
-	
+
 	// Inner dimensions (after border)
 	InnerWidth  int
 	InnerHeight int
-	
+
 	// Component dimensions (fixed)
 	HeaderHeight int
 	FooterHeight int
-	
+
 	// Body dimensions (calculated)
 	BodyWidth  int
 	BodyHeight int
@@ -199,19 +199,19 @@ type LayoutDimensions struct {
 func NewLayoutDimensions(termWidth, termHeight int, borderStyle lipgloss.Style) *LayoutDimensions {
 	// Get border insets (border-agnostic!)
 	borderX, borderY := GetBorderInset(borderStyle)
-	
+
 	// Calculate inner dimensions
 	innerWidth := termWidth - borderX
 	innerHeight := termHeight - borderY
-	
+
 	// Fixed component heights
 	headerHeight := 1
 	footerHeight := 1
-	
+
 	// Body gets remaining space
 	bodyWidth := innerWidth
 	bodyHeight := innerHeight - headerHeight - footerHeight
-	
+
 	return &LayoutDimensions{
 		TerminalWidth:  termWidth,
 		TerminalHeight: termHeight,
@@ -229,18 +229,18 @@ func GetBorderInset(style lipgloss.Style) (x, y int) {
 	// ✅ Lipgloss Border: GetHorizontalBorderSize() und GetVerticalBorderSize() verwenden!
 	horizontalBorder := style.GetHorizontalBorderSize()
 	verticalBorder := style.GetVerticalBorderSize()
-	
+
 	return horizontalBorder, verticalBorder
 }
 
 // ensureSize guarantees exact dimensions with clipping and padding
 func ensureSize(content string, width, height int) string {
 	style := lipgloss.NewStyle().
-		Width(width).      // Padding if too small
-		Height(height).    // Padding if too small
-		MaxWidth(width).   // Clipping if too large
-		MaxHeight(height)  // Clipping if too large
-	
+		Width(width).     // Padding if too small
+		Height(height).   // Padding if too small
+		MaxWidth(width).  // Clipping if too large
+		MaxHeight(height) // Clipping if too large
+
 	return style.Render(content)
 }
 
@@ -258,34 +258,34 @@ func NewLayoutManager(width, height int) *LayoutManager {
 }
 
 func (lm *LayoutManager) GetAvailableDimensions() (int, int) {
-    // ✅ NUR ECHTE OVERHEADS BERÜCKSICHTIGEN
-    
-    // Outer border: 2 links + 2 rechts für die RoundedBorder in renderResponsiveLayout
-    outerBorderWidth := 4
-    
-    // Header (1 Zeile) + Footer (1 Zeile) + Outer border oben (1) + unten (1)
-    outerBorderHeight := 4
-    
-    // Panel-Overhead: Jeder Panel hat Border(2 links+rechts) + Padding(2 links+rechts) = 4 Zeichen
-    // Bei 5 Panels horizontal = 5 * 4 = 20 Zeichen Overhead
-    panelOverhead := 5 * 4
-    
-    // Verfügbare Breite für Template-Body
-    bodyWidth := lm.width - outerBorderWidth - panelOverhead
-    
-    // Verfügbare Höhe für Template-Body
-    // Header(1) + Footer(1) + Outer border(2) + Panel borders oben/unten(2) = 6
-    bodyHeight := lm.height - outerBorderHeight - 2
-    
-    // Sicherheitschecks
-    if bodyWidth < 60 {
-        bodyWidth = 60  // Minimum Breite
-    }
-    if bodyHeight < 10 {
-        bodyHeight = 10  // Minimum Höhe
-    }
-    
-    return bodyWidth, bodyHeight
+	// ✅ NUR ECHTE OVERHEADS BERÜCKSICHTIGEN
+
+	// Outer border: 2 links + 2 rechts für die RoundedBorder in renderResponsiveLayout
+	outerBorderWidth := 4
+
+	// Header (1 Zeile) + Footer (1 Zeile) + Outer border oben (1) + unten (1)
+	outerBorderHeight := 4
+
+	// Panel-Overhead: Jeder Panel hat Border(2 links+rechts) + Padding(2 links+rechts) = 4 Zeichen
+	// Bei 5 Panels horizontal = 5 * 4 = 20 Zeichen Overhead
+	panelOverhead := 5 * 4
+
+	// Verfügbare Breite für Template-Body
+	bodyWidth := lm.width - outerBorderWidth - panelOverhead
+
+	// Verfügbare Höhe für Template-Body
+	// Header(1) + Footer(1) + Outer border(2) + Panel borders oben/unten(2) = 6
+	bodyHeight := lm.height - outerBorderHeight - 2
+
+	// Sicherheitschecks
+	if bodyWidth < 60 {
+		bodyWidth = 60 // Minimum Breite
+	}
+	if bodyHeight < 10 {
+		bodyHeight = 10 // Minimum Höhe
+	}
+
+	return bodyWidth, bodyHeight
 }
 
 func (lm *LayoutManager) DistributeWidths(totalWidth int, configs []PanelConfig) []int {
@@ -522,38 +522,38 @@ func (t *MediumLayoutTemplate) GetPanels() []PanelConfig {
 }
 
 func (t *MediumLayoutTemplate) Render(m Model, dims *LayoutDimensions) string {
-    log.Printf("🐛 DEBUG MediumTemplate.Render(): Start\n")
+	log.Printf("🐛 DEBUG MediumTemplate.Render(): Start\n")
 
-    // ✅ Render header and footer with EXACT dimensions
-    header := m.renderHeader(dims)
-    log.Printf("🐛 DEBUG MediumTemplate.Render(): Header length: %d\n", len(header))
+	// ✅ Render header and footer with EXACT dimensions
+	header := m.renderHeader(dims)
+	log.Printf("🐛 DEBUG MediumTemplate.Render(): Header length: %d\n", len(header))
 
-    footer := m.renderFooter(dims)
-    log.Printf("🐛 DEBUG MediumTemplate.Render(): Footer length: %d\n", len(footer))
+	footer := m.renderFooter(dims)
+	log.Printf("🐛 DEBUG MediumTemplate.Render(): Footer length: %d\n", len(footer))
 
-    // ✅ DIMENSION-BERECHNUNG WIEDER HINZUFÜGEN!
-    lm := NewLayoutManager(m.width, m.height)
-    bodyWidth, bodyHeight := lm.GetAvailableDimensions()
-    log.Printf("🐛 DEBUG MediumTemplate.Render(): bodyWidth=%d bodyHeight=%d\n", bodyWidth, bodyHeight)
+	// ✅ DIMENSION-BERECHNUNG WIEDER HINZUFÜGEN!
+	lm := NewLayoutManager(m.width, m.height)
+	bodyWidth, bodyHeight := lm.GetAvailableDimensions()
+	log.Printf("🐛 DEBUG MediumTemplate.Render(): bodyWidth=%d bodyHeight=%d\n", bodyWidth, bodyHeight)
 
-    widths := lm.DistributeWidths(bodyWidth, t.GetPanels())
-    log.Printf("🐛 DEBUG MediumTemplate.Render(): widths=%v\n", widths)
+	widths := lm.DistributeWidths(bodyWidth, t.GetPanels())
+	log.Printf("🐛 DEBUG MediumTemplate.Render(): widths=%v\n", widths)
 
-    // Dann renderViewportPanel verwenden statt View() direkt
-    log.Printf("🐛 DEBUG MediumTemplate.Render(): Erstelle Panels...\n")
-    menu := m.renderViewportPanel("📋 MENU", m.menuViewport, widths[0], bodyHeight)
-    content := m.renderViewportPanel("📦 CONTENT", m.contentViewport, widths[1], bodyHeight)
-    info := m.renderViewportPanel("ℹ️ INFO", m.infoViewport, widths[2], bodyHeight)
-    log.Printf("🐛 DEBUG MediumTemplate.Render(): Panels erstellt\n")
+	// Dann renderViewportPanel verwenden statt View() direkt
+	log.Printf("🐛 DEBUG MediumTemplate.Render(): Erstelle Panels...\n")
+	menu := m.renderViewportPanel("📋 MENU", m.menuViewport, widths[0], bodyHeight)
+	content := m.renderViewportPanel("📦 CONTENT", m.contentViewport, widths[1], bodyHeight)
+	info := m.renderViewportPanel("ℹ️ INFO", m.infoViewport, widths[2], bodyHeight)
+	log.Printf("🐛 DEBUG MediumTemplate.Render(): Panels erstellt\n")
 
-    log.Printf("🐛 DEBUG MediumTemplate.Render(): Join Horizontal...\n")
-    body := lipgloss.JoinHorizontal(lipgloss.Top, menu, content, info)
+	log.Printf("🐛 DEBUG MediumTemplate.Render(): Join Horizontal...\n")
+	body := lipgloss.JoinHorizontal(lipgloss.Top, menu, content, info)
 
-    log.Printf("🐛 DEBUG MediumTemplate.Render(): Join Vertical...\n")
-    result := lipgloss.JoinVertical(lipgloss.Left, header, body, footer)
+	log.Printf("🐛 DEBUG MediumTemplate.Render(): Join Vertical...\n")
+	result := lipgloss.JoinVertical(lipgloss.Left, header, body, footer)
 
-    log.Printf("🐛 DEBUG MediumTemplate.Render(): Final result: %d chars\n", len(result))
-    return result
+	log.Printf("🐛 DEBUG MediumTemplate.Render(): Final result: %d chars\n", len(result))
+	return result
 }
 
 // Compact Layout Template (60-99 chars) - Vertical stack
@@ -709,7 +709,7 @@ func (m Model) View() string {
 	// 🐛 DEBUG: Was passiert in View()?
 	log.Printf("🐛 DEBUG View(): width=%d height=%d\n", m.width, m.height)
 
-// Allow small terminals; emergency layout will handle sizing
+	// Allow small terminals; emergency layout will handle sizing
 
 	if len(m.list.Items()) == 0 {
 		log.Printf("🐛 DEBUG View(): Keine Items, zeige Spinner\n")
@@ -810,7 +810,7 @@ func (m Model) renderInfoContent() string {
 		content += "\nEnter: next/submit • Esc: cancel"
 		return content
 	}
-	
+
 	if m.selectedModule.Name == "" {
 		content += "Select a module to see\navailable actions.\n\n"
 		content += "Navigation:\n"
@@ -819,17 +819,17 @@ func (m Model) renderInfoContent() string {
 		content += "q    Quit\n"
 		return content
 	}
-	
+
 	// Show available actions for selected module
 	content += "Module Actions:\n\n"
-	
+
 	// Check if module is enabled/disabled
 	if m.selectedModule.Status == "enabled" {
 		content += "[d] Disable Module\n"
 	} else if m.selectedModule.Status == "disabled" {
 		content += "[e] Enable Module\n"
 	}
-	
+
 	content += "[r] Reload Config\n"
 	content += "[t] Show Details\n"
 	content += "[c] View Config\n"
@@ -838,7 +838,7 @@ func (m Model) renderInfoContent() string {
 	content += "Navigation:\n"
 	content += "[q] Quit\n"
 	content += "[?] Help\n"
-	
+
 	return content
 }
 
@@ -869,29 +869,29 @@ func (m Model) renderStatsContent() string {
 	content := "📊 STATISTICS\n\n"
 	content += fmt.Sprintf("Total: %d modules\n", total)
 	content += "━━━━━━━━━━━━━━━━\n"
-	
+
 	// Show percentages
 	if total > 0 {
 		enabledPct := (enabled * 100) / total
 		disabledPct := (disabled * 100) / total
-		
+
 		content += fmt.Sprintf("✓ Enabled: %d (%d%%)\n", enabled, enabledPct)
 		content += fmt.Sprintf("✗ Disabled: %d (%d%%)\n", disabled, disabledPct)
-		
+
 		if broken > 0 {
 			brokenPct := (broken * 100) / total
 			content += fmt.Sprintf("? Broken: %d (%d%%)\n", broken, brokenPct)
 		}
-		
+
 		if unknown > 0 {
 			content += fmt.Sprintf("? Unknown: %d\n", unknown)
 		}
 	}
-	
+
 	content += "\nCategories:\n"
 	content += "🔧 Core: (TBD)\n"
 	content += "📦 Custom: (TBD)\n"
-	
+
 	return content
 }
 
@@ -992,7 +992,7 @@ func (m Model) renderResponsiveLayout() string {
 	borderStyle := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(lipgloss.Color("39"))
-	
+
 	// ✅ 2. Calculate EXACT dimensions (border-agnostic!)
 	dims := NewLayoutDimensions(m.width, m.height, borderStyle)
 	log.Printf("🐛 DEBUG Dimensions: Terminal=%dx%d, Inner=%dx%d, Body=%dx%d\n",
@@ -1036,14 +1036,14 @@ func (m Model) renderResponsiveLayout() string {
 	log.Printf("🐛 DEBUG VALIDATION: Expected=%dx%d, Actual=%dx%d\n",
 		dims.InnerWidth, dims.InnerHeight,
 		actualWidth, actualHeight)
-	
+
 	if actualWidth != dims.InnerWidth || actualHeight != dims.InnerHeight {
 		log.Printf("❌ SIZE MISMATCH! Template rendered wrong size!\n")
 	}
 
 	// ✅ 8. Border wraps content (OHNE Width/Height - passt sich an!)
 	borderedLayout := borderStyle.Render(innerLayout)
-	
+
 	finalWidth := lipgloss.Width(borderedLayout)
 	finalHeight := lipgloss.Height(borderedLayout)
 	log.Printf("🐛 DEBUG FINAL: Expected=%dx%d, Actual=%dx%d\n",

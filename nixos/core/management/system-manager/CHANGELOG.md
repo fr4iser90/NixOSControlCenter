@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Channel handling on synced sources no longer rewrites `/etc/nixos/flake.nix`: the repo owns the pin, and a host-side bump was overwritten by the next sync. `ncc system update` now reports a newer upstream stable with repo-bump guidance (merge the release-check PR or commit the flake bump), `--with-channels` acknowledges that instead of sesting the host pin, and the dedicated `ncc system update-channels` action keeps full capability for standalone hosts.
+- `ui/tui/keymaps.go`, `ui/tui/model.go` and `ui/tui/view.go` gofmt-formatted (import order, struct alignment) — whitespace-only, no behavior change. The new `tests/gates/validate-gofmt.sh` gate keeps every `.go` under `nixos/` clean from now on.
 
 ### Removed
 - `lib/user-path-helper.nix`: dead eval-time helper resolving `system-manager.localSourceDir` to a nixos tree path. Orphaned when the `system-update` submodule was replaced by `handlers/system-update.nix`, which performs the same resolution at runtime (`_ncc_resolve_source_dir`: repo root vs `nixos/` subdir detection). `ncc system update --local` behavior is unchanged.

@@ -7,10 +7,10 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/bubbles/key"
+	"github.com/charmbracelet/bubbles/list"
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/bubbles/list"
 )
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -232,7 +232,6 @@ func (m Model) disableModuleCmd(moduleName string) tea.Cmd {
 		return ModuleDisabledMsg{Success: true, ModuleName: moduleName}
 	}
 }
-
 
 func refreshModulesCmd() tea.Cmd {
 	return func() tea.Msg {

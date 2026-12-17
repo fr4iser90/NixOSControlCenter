@@ -2,8 +2,8 @@ package tui
 
 import (
 	"fmt"
-	"log"
 	"io"
+	"log"
 	"os"
 	"os/exec"
 	"strings"
@@ -24,7 +24,7 @@ func init() {
 		log.SetOutput(io.Discard)
 		return
 	}
-	
+
 	// Try to create log file (O_TRUNC to clear old logs, O_CREATE to create if missing)
 	logFile, err := os.OpenFile("/tmp/tui-debug.log", os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0666)
 	if err != nil {
@@ -34,7 +34,7 @@ func init() {
 		log.Printf("⚠️ WARNING: Logging to stderr instead\n")
 		return
 	}
-	
+
 	log.SetOutput(logFile)
 	log.Printf("🐛 DEBUG: Log file initialized at /tmp/tui-debug.log\n")
 	log.Printf("🐛 DEBUG: NCC_TUI_DEBUG=%s\n", debugEnv)
@@ -59,11 +59,11 @@ func (m Model) renderHeader(dims *LayoutDimensions) string {
 		Foreground(lipgloss.Color("39")).
 		Align(lipgloss.Center).
 		Render("📦 Module Manager")
-	
+
 	// ✅ Garantiere exakte Größe mit ensureSize
 	result := ensureSize(content, dims.InnerWidth, dims.HeaderHeight)
-	
-	log.Printf("🐛 DEBUG renderHeader(): result size: %dx%d\n", 
+
+	log.Printf("🐛 DEBUG renderHeader(): result size: %dx%d\n",
 		lipgloss.Width(result), lipgloss.Height(result))
 	return result
 }
@@ -74,12 +74,12 @@ func (m Model) renderFooter(dims *LayoutDimensions) string {
 	if shortcuts == "" {
 		shortcuts = "↑/↓ Navigate • / Search • e Enable • d Disable • r Refresh • t Details • q Quit"
 	}
-	
+
 	content := lipgloss.NewStyle().
 		Foreground(lipgloss.Color("241")).
 		Align(lipgloss.Left).
 		Render(shortcuts)
-	
+
 	// ✅ Garantiere exakte Größe mit ensureSize
 	return ensureSize(content, dims.InnerWidth, dims.FooterHeight)
 }
@@ -163,7 +163,7 @@ func (m Model) renderViewportPanel(title string, vp viewport.Model, width, heigh
 	borderOverhead := 4  // 2 top + 2 bottom for NormalBorder
 	paddingOverhead := 4 // 2 top + 2 bottom for Padding(1,1)
 	totalVerticalOverhead := borderOverhead + paddingOverhead
-	
+
 	// Calculate actual content height
 	contentHeight := height - totalVerticalOverhead
 	if contentHeight < 1 {
@@ -180,10 +180,10 @@ func (m Model) renderViewportPanel(title string, vp viewport.Model, width, heigh
 		BorderForeground(lipgloss.Color("39")).
 		Padding(1, 1)
 		// REMOVED: .Width(width) - lässt Panel natürliche Breite verwenden
-	
+
 	// Combine title and viewport content
 	viewportContent := vp.View()
-	
+
 	content := title + "\n\n" + viewportContent
 	result := style.Render(content)
 
@@ -198,15 +198,15 @@ type LayoutDimensions struct {
 	// Terminal size (absolute reference)
 	TerminalWidth  int
 	TerminalHeight int
-	
+
 	// Inner dimensions (after border)
 	InnerWidth  int
 	InnerHeight int
-	
+
 	// Component dimensions (fixed)
 	HeaderHeight int
 	FooterHeight int
-	
+
 	// Body dimensions (calculated)
 	BodyWidth  int
 	BodyHeight int
@@ -215,19 +215,19 @@ type LayoutDimensions struct {
 func NewLayoutDimensions(termWidth, termHeight int, borderStyle lipgloss.Style) *LayoutDimensions {
 	// Get border insets (border-agnostic!)
 	borderX, borderY := GetBorderInset(borderStyle)
-	
+
 	// Calculate inner dimensions
 	innerWidth := termWidth - borderX
 	innerHeight := termHeight - borderY
-	
+
 	// Fixed component heights
 	headerHeight := 1
 	footerHeight := 1
-	
+
 	// Body gets remaining space
 	bodyWidth := innerWidth
 	bodyHeight := innerHeight - headerHeight - footerHeight
-	
+
 	return &LayoutDimensions{
 		TerminalWidth:  termWidth,
 		TerminalHeight: termHeight,
@@ -245,18 +245,18 @@ func GetBorderInset(style lipgloss.Style) (x, y int) {
 	// ✅ Lipgloss Border: GetHorizontalBorderSize() und GetVerticalBorderSize() verwenden!
 	horizontalBorder := style.GetHorizontalBorderSize()
 	verticalBorder := style.GetVerticalBorderSize()
-	
+
 	return horizontalBorder, verticalBorder
 }
 
 // ensureSize guarantees exact dimensions with clipping and padding
 func ensureSize(content string, width, height int) string {
 	style := lipgloss.NewStyle().
-		Width(width).      // Padding if too small
-		Height(height).    // Padding if too small
-		MaxWidth(width).   // Clipping if too large
-		MaxHeight(height)  // Clipping if too large
-	
+		Width(width).     // Padding if too small
+		Height(height).   // Padding if too small
+		MaxWidth(width).  // Clipping if too large
+		MaxHeight(height) // Clipping if too large
+
 	return style.Render(content)
 }
 
@@ -274,34 +274,34 @@ func NewLayoutManager(width, height int) *LayoutManager {
 }
 
 func (lm *LayoutManager) GetAvailableDimensions() (int, int) {
-    // ✅ NUR ECHTE OVERHEADS BERÜCKSICHTIGEN
-    
-    // Outer border: 2 links + 2 rechts für die RoundedBorder in renderResponsiveLayout
-    outerBorderWidth := 4
-    
-    // Header (1 Zeile) + Footer (1 Zeile) + Outer border oben (1) + unten (1)
-    outerBorderHeight := 4
-    
-    // Panel-Overhead: Jeder Panel hat Border(2 links+rechts) + Padding(2 links+rechts) = 4 Zeichen
-    // Bei 5 Panels horizontal = 5 * 4 = 20 Zeichen Overhead
-    panelOverhead := 5 * 4
-    
-    // Verfügbare Breite für Template-Body
-    bodyWidth := lm.width - outerBorderWidth - panelOverhead
-    
-    // Verfügbare Höhe für Template-Body
-    // Header(1) + Footer(1) + Outer border(2) + Panel borders oben/unten(2) = 6
-    bodyHeight := lm.height - outerBorderHeight - 2
-    
-    // Sicherheitschecks
-    if bodyWidth < 60 {
-        bodyWidth = 60  // Minimum Breite
-    }
-    if bodyHeight < 10 {
-        bodyHeight = 10  // Minimum Höhe
-    }
-    
-    return bodyWidth, bodyHeight
+	// ✅ NUR ECHTE OVERHEADS BERÜCKSICHTIGEN
+
+	// Outer border: 2 links + 2 rechts für die RoundedBorder in renderResponsiveLayout
+	outerBorderWidth := 4
+
+	// Header (1 Zeile) + Footer (1 Zeile) + Outer border oben (1) + unten (1)
+	outerBorderHeight := 4
+
+	// Panel-Overhead: Jeder Panel hat Border(2 links+rechts) + Padding(2 links+rechts) = 4 Zeichen
+	// Bei 5 Panels horizontal = 5 * 4 = 20 Zeichen Overhead
+	panelOverhead := 5 * 4
+
+	// Verfügbare Breite für Template-Body
+	bodyWidth := lm.width - outerBorderWidth - panelOverhead
+
+	// Verfügbare Höhe für Template-Body
+	// Header(1) + Footer(1) + Outer border(2) + Panel borders oben/unten(2) = 6
+	bodyHeight := lm.height - outerBorderHeight - 2
+
+	// Sicherheitschecks
+	if bodyWidth < 60 {
+		bodyWidth = 60 // Minimum Breite
+	}
+	if bodyHeight < 10 {
+		bodyHeight = 10 // Minimum Höhe
+	}
+
+	return bodyWidth, bodyHeight
 }
 
 func (lm *LayoutManager) DistributeWidths(totalWidth int, configs []PanelConfig) []int {
@@ -421,7 +421,7 @@ func (t *FzfLayoutTemplate) Render(m Model, dims *LayoutDimensions) string {
 	// This ensures the viewport (passed by value) has correct dimensions
 	m.setViewportDimensions(&m.menuViewport, widths[0], bodyHeight)
 	m.setViewportDimensions(&m.contentViewport, widths[1], bodyHeight)
-	
+
 	// ✅ CRITICAL FIX: ALWAYS set YOffset to 0 to prevent auto-scrolling
 	// NEVER use lastMenuYOffset - always keep at 0 to prevent movement
 	// IMPORTANT: Set YOffset RIGHT BEFORE calling renderViewportPanel
@@ -522,7 +522,7 @@ func (t *FullLayoutTemplate) Render(m Model, dims *LayoutDimensions) string {
 	m.setViewportDimensions(&m.filterViewport, widths[2], bodyHeight)
 	m.setViewportDimensions(&m.infoViewport, widths[3], bodyHeight)
 	m.setViewportDimensions(&m.statsViewport, widths[4], bodyHeight)
-	
+
 	// ✅ CRITICAL FIX: ALWAYS set YOffset to 0 to prevent auto-scrolling
 	// NEVER use lastMenuYOffset - always keep at 0 to prevent movement
 	// IMPORTANT: Set YOffset RIGHT BEFORE calling renderViewportPanel
@@ -566,37 +566,37 @@ func (t *MediumLayoutTemplate) GetPanels() []PanelConfig {
 }
 
 func (t *MediumLayoutTemplate) Render(m Model, dims *LayoutDimensions) string {
-    // ✅ Render header and footer with EXACT dimensions
-    header := m.renderHeader(dims)
-    footer := m.renderFooter(dims)
+	// ✅ Render header and footer with EXACT dimensions
+	header := m.renderHeader(dims)
+	footer := m.renderFooter(dims)
 
-    // ✅ DIMENSION-BERECHNUNG WIEDER HINZUFÜGEN!
-    lm := NewLayoutManager(m.width, m.height)
-    bodyWidth, bodyHeight := lm.GetAvailableDimensions()
-    widths := lm.DistributeWidths(bodyWidth, t.GetPanels())
+	// ✅ DIMENSION-BERECHNUNG WIEDER HINZUFÜGEN!
+	lm := NewLayoutManager(m.width, m.height)
+	bodyWidth, bodyHeight := lm.GetAvailableDimensions()
+	widths := lm.DistributeWidths(bodyWidth, t.GetPanels())
 
-    // ✅ FIX: Set viewport dimensions BEFORE calling renderViewportPanel
-    m.setViewportDimensions(&m.menuViewport, widths[0], bodyHeight)
-    m.setViewportDimensions(&m.contentViewport, widths[1], bodyHeight)
-    m.setViewportDimensions(&m.infoViewport, widths[2], bodyHeight)
-    
-    // ✅ CRITICAL FIX: ALWAYS set YOffset to 0 to prevent auto-scrolling
-    // NEVER use lastMenuYOffset - always keep at 0 to prevent movement
-    // IMPORTANT: Set YOffset RIGHT BEFORE calling renderViewportPanel
-    // This ensures the viewport (passed by value) has the correct YOffset
-    m.menuViewport.SetYOffset(0)
-    m.menuViewport.SetYOffset(0) // Double-call to ensure it sticks
-    m.menuViewport.SetYOffset(0) // Triple-call for extra safety
+	// ✅ FIX: Set viewport dimensions BEFORE calling renderViewportPanel
+	m.setViewportDimensions(&m.menuViewport, widths[0], bodyHeight)
+	m.setViewportDimensions(&m.contentViewport, widths[1], bodyHeight)
+	m.setViewportDimensions(&m.infoViewport, widths[2], bodyHeight)
 
-    // Dann renderViewportPanel verwenden statt View() direkt
-    menu := m.renderViewportPanel("📋 MENU", m.menuViewport, widths[0], bodyHeight)
-    content := m.renderViewportPanel("📦 CONTENT", m.contentViewport, widths[1], bodyHeight)
-    info := m.renderViewportPanel("ℹ️ INFO", m.infoViewport, widths[2], bodyHeight)
+	// ✅ CRITICAL FIX: ALWAYS set YOffset to 0 to prevent auto-scrolling
+	// NEVER use lastMenuYOffset - always keep at 0 to prevent movement
+	// IMPORTANT: Set YOffset RIGHT BEFORE calling renderViewportPanel
+	// This ensures the viewport (passed by value) has the correct YOffset
+	m.menuViewport.SetYOffset(0)
+	m.menuViewport.SetYOffset(0) // Double-call to ensure it sticks
+	m.menuViewport.SetYOffset(0) // Triple-call for extra safety
 
-    body := lipgloss.JoinHorizontal(lipgloss.Top, menu, content, info)
-    result := lipgloss.JoinVertical(lipgloss.Left, header, body, footer)
+	// Dann renderViewportPanel verwenden statt View() direkt
+	menu := m.renderViewportPanel("📋 MENU", m.menuViewport, widths[0], bodyHeight)
+	content := m.renderViewportPanel("📦 CONTENT", m.contentViewport, widths[1], bodyHeight)
+	info := m.renderViewportPanel("ℹ️ INFO", m.infoViewport, widths[2], bodyHeight)
 
-    return result
+	body := lipgloss.JoinHorizontal(lipgloss.Top, menu, content, info)
+	result := lipgloss.JoinVertical(lipgloss.Left, header, body, footer)
+
+	return result
 }
 
 // Compact Layout Template (60-99 chars) - Vertical stack
@@ -767,20 +767,20 @@ func (m *Model) updatePanels() {
 	// ✅ CRITICAL FIX: Keep menu viewport completely static - no auto-scrolling
 	// ALWAYS use 0 as YOffset - NEVER use lastMenuYOffset
 	// This prevents the menu from scrolling when content changes
-	
+
 	// Render menu content (all items, no centering)
 	menuContent := m.renderStaticModuleListContent()
 	m.menuViewport.SetContent(menuContent)
-	
+
 	// ✅ CRITICAL FIX: SetContent() ALWAYS resets YOffset to 0, so we MUST restore it immediately
 	// ALWAYS set to 0 - never use lastMenuYOffset to prevent movement
 	// We need to call SetYOffset MULTIPLE times because SetContent() might reset it
 	m.menuViewport.SetYOffset(0)
 	m.menuViewport.SetYOffset(0) // Double-call to ensure it sticks
 	m.menuViewport.SetYOffset(0) // Triple-call for extra safety
-	
+
 	// Don't update lastMenuYOffset here - only update it when user manually scrolls
-	
+
 	m.contentViewport.SetContent(m.renderContentPanelContent())
 	m.filterViewport.SetContent(m.renderFilterContent())
 	m.infoViewport.SetContent(m.renderInfoContent())
@@ -800,7 +800,7 @@ func (m Model) renderStaticModuleListContent() string {
 	if len(m.modules) == 0 {
 		return "No entries"
 	}
-	
+
 	// Find selected index for highlighting
 	selectedIndex := -1
 	if m.list.SelectedItem() != nil {
@@ -813,7 +813,7 @@ func (m Model) renderStaticModuleListContent() string {
 			}
 		}
 	}
-	
+
 	// Render all items - viewport handles scrolling
 	lines := make([]string, len(m.modules))
 	for i, mod := range m.modules {
@@ -871,7 +871,7 @@ func (m Model) renderInfoContent() string {
 		content += "\nEnter: next/submit • Esc: cancel"
 		return content
 	}
-	
+
 	if m.selectedModule.Name == "" {
 		content += "Select a module to see\navailable actions.\n\n"
 		content += "Navigation:\n"
@@ -880,17 +880,17 @@ func (m Model) renderInfoContent() string {
 		content += "q    Quit\n"
 		return content
 	}
-	
+
 	// Show available actions for selected module
 	content += "Module Actions:\n\n"
-	
+
 	// Check if module is enabled/disabled
 	if m.selectedModule.Status == "enabled" {
 		content += "[d] Disable Module\n"
 	} else if m.selectedModule.Status == "disabled" {
 		content += "[e] Enable Module\n"
 	}
-	
+
 	content += "[r] Reload Config\n"
 	content += "[t] Show Details\n"
 	content += "[c] View Config\n"
@@ -899,7 +899,7 @@ func (m Model) renderInfoContent() string {
 	content += "Navigation:\n"
 	content += "[q] Quit\n"
 	content += "[?] Help\n"
-	
+
 	return content
 }
 
@@ -930,29 +930,29 @@ func (m Model) renderStatsContent() string {
 	content := "📊 STATISTICS\n\n"
 	content += fmt.Sprintf("Total: %d modules\n", total)
 	content += "━━━━━━━━━━━━━━━━\n"
-	
+
 	// Show percentages
 	if total > 0 {
 		enabledPct := (enabled * 100) / total
 		disabledPct := (disabled * 100) / total
-		
+
 		content += fmt.Sprintf("✓ Enabled: %d (%d%%)\n", enabled, enabledPct)
 		content += fmt.Sprintf("✗ Disabled: %d (%d%%)\n", disabled, disabledPct)
-		
+
 		if broken > 0 {
 			brokenPct := (broken * 100) / total
 			content += fmt.Sprintf("? Broken: %d (%d%%)\n", broken, brokenPct)
 		}
-		
+
 		if unknown > 0 {
 			content += fmt.Sprintf("? Unknown: %d\n", unknown)
 		}
 	}
-	
+
 	content += "\nCategories:\n"
 	content += "🔧 Core: (TBD)\n"
 	content += "📦 Custom: (TBD)\n"
-	
+
 	return content
 }
 
@@ -1072,7 +1072,7 @@ func (m Model) renderResponsiveLayout() string {
 	borderStyle := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(lipgloss.Color("39"))
-	
+
 	// ✅ 2. Calculate EXACT dimensions (border-agnostic!)
 	dims := NewLayoutDimensions(m.width, m.height, borderStyle)
 

@@ -14,12 +14,12 @@ import (
 )
 
 type ModuleItem struct {
-	Name            string `json:"name"`
-	DescriptionText string `json:"description"`
-	Status          string `json:"status"`
-	Category        string `json:"category"`
-	Path            string `json:"path"`
-	Action          string `json:"action"`
+	Name            string      `json:"name"`
+	DescriptionText string      `json:"description"`
+	Status          string      `json:"status"`
+	Category        string      `json:"category"`
+	Path            string      `json:"path"`
+	Action          string      `json:"action"`
 	Args            []ActionArg `json:"args"`
 	Actions         []ActionDef `json:"actions"`
 }
@@ -74,12 +74,12 @@ type Model struct {
 	height int
 
 	// Action dialog / prompt state
-	uiState         UIState
-	actionIndex     int
-	selectedAction  ActionDef
-	promptInputs    []textinput.Model
-	promptArgs      []ActionArg
-	promptIndex     int
+	uiState        UIState
+	actionIndex    int
+	selectedAction ActionDef
+	promptInputs   []textinput.Model
+	promptArgs     []ActionArg
+	promptIndex    int
 
 	// Scrollable viewports for all panels
 	contentViewport viewport.Model
@@ -91,8 +91,8 @@ type Model struct {
 	// Preview caching and async loading
 	previewCache     map[string]string // Server name -> preview content
 	previewLoading   string            // Currently loading server name
-	lastSelectedName string             // Track selection changes for debouncing
-	lastMenuYOffset  int                // Track menu scroll position to prevent unnecessary updates
+	lastSelectedName string            // Track selection changes for debouncing
+	lastMenuYOffset  int               // Track menu scroll position to prevent unnecessary updates
 }
 
 type UIState int
@@ -140,32 +140,32 @@ func NewModel(modules []ModuleItem, getListCmd, getFilterCmd, getDetailsCmd, get
 	statsVp := viewport.New(15, 15)   // Will be resized dynamically
 
 	model := Model{
-		spinner:         s,
-		keys:            newKeyMap(),
-		list:            l,
-		help:            h,
-		docStyle:        docStyle,
-		modules:         modules,
-		getListCmd:      getListCmd,
-		getFilterCmd:    getFilterCmd,
-		getDetailsCmd:   getDetailsCmd,
-		getActionsCmd:   getActionsCmd,
-		getStatsCmd:     getStatsCmd,
-		filterStatus:    "all",
-		showDetails:     false,
-		width:           120, // Default width
-		height:          30,  // Default height
-		contentViewport: contentVp,
-		menuViewport:    menuVp,
-		filterViewport:  filterVp,
-		infoViewport:    infoVp,
-		statsViewport:     statsVp,
-		uiState:           StateNormal,
-		actionIndex:       0,
-		previewCache:      make(map[string]string),
-		previewLoading:    "",
-		lastSelectedName:  "",
-		lastMenuYOffset:   0,
+		spinner:          s,
+		keys:             newKeyMap(),
+		list:             l,
+		help:             h,
+		docStyle:         docStyle,
+		modules:          modules,
+		getListCmd:       getListCmd,
+		getFilterCmd:     getFilterCmd,
+		getDetailsCmd:    getDetailsCmd,
+		getActionsCmd:    getActionsCmd,
+		getStatsCmd:      getStatsCmd,
+		filterStatus:     "all",
+		showDetails:      false,
+		width:            120, // Default width
+		height:           30,  // Default height
+		contentViewport:  contentVp,
+		menuViewport:     menuVp,
+		filterViewport:   filterVp,
+		infoViewport:     infoVp,
+		statsViewport:    statsVp,
+		uiState:          StateNormal,
+		actionIndex:      0,
+		previewCache:     make(map[string]string),
+		previewLoading:   "",
+		lastSelectedName: "",
+		lastMenuYOffset:  0,
 	}
 
 	// Initialize viewport content

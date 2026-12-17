@@ -24,3 +24,7 @@ tracking, and no release history is reconstructed here.
 - TUI: the `ModuleEnabledMsg`/`ModuleDisabledMsg` handlers now refresh the
   module list after an enable/disable round-trip instead of silently ignoring
   the result (applied to both the `ui/tui/` and `client/ui/tui/` copies).
+- TUI sources gofmt-formatted (`ui/tui/` and `client/ui/tui/`: `keymaps.go`,
+  `model.go`, `update.go`, `view.go` — import order, struct alignment):
+  whitespace-only, no behavior change. The new `tests/gates/validate-gofmt.sh`
+  gate keeps every `.go` under `nixos/` clean from now on.

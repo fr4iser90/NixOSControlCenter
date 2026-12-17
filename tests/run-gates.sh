@@ -4,6 +4,7 @@
 #
 # Layout:
 #   gates/validate-ncc-nix.sh              — nixos/ integrity + GUI catalog invariants
+#   gates/validate-gofmt.sh                — all .go under nixos/ gofmt-clean
 #   gates/validate-ncc-assistant-python.sh — assistant Python suite (no PySide6 needed)
 #   gates/validate-install-wizard-python.sh — install-wizard Python suite (pytest required)
 #   gui/validate-gui-python.sh             — GUI Python (required; set SKIP_GUI=1 only in emergencies)
@@ -36,6 +37,8 @@ run() {
 
 run "commit-docs" bash "$ROOT/tests/hooks/test-ensure-commit-docs.sh"
 run "ncc-nix" bash "$ROOT/tests/gates/validate-ncc-nix.sh"
+# Go formatting under nixos/ — host gofmt or nix shell nixpkgs#go fallback.
+run "gofmt" bash "$ROOT/tests/gates/validate-gofmt.sh"
 run "ncc-assistant-python" bash "$ROOT/tests/gates/validate-ncc-assistant-python.sh"
 # install-wizard Python suite — mixed bare-pytest/unittest style, so a wrapper
 # script with required pytest (unittest discover alone would skip the bare functions).
