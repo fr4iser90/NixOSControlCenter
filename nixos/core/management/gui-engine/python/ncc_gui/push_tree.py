@@ -270,6 +270,10 @@ def _run_remote_sudo_argv(
 _RSYNC_PUSH_EXCLUDES = (
     ".git",
     "result",
+    # Runtime junk — gitignored bytecode that the Host working tree carries.
+    # Staging it would sync it into the Target's /etc/nixos tree.
+    "__pycache__",
+    "*.pyc",
     # Host-only / Target-preserved (see apply script — never overwrite on Target)
     "secrets",
     "systemConfig",

@@ -190,3 +190,4 @@ Pre-commit runs `scripts/ensure-commit-docs.py` before the gates. Module code co
 | Option exported but read by nobody | `test_schedule_notify_v1.py` |
 | Wrapper overwrites what a schedule unit declared | `test_wrapper_grant_env_v1.py` |
 | Gate pops desktop bubbles / hangs on `--wait` | `test_desktop_quiet_gate_v1.py` |
+| Runtime bytecode (`__pycache__`/`*.pyc`) re-deployed with the tree | `system-manager/test_update_tree_hygiene.py` + `gui/test_push_tree_runtime_junk.py` |

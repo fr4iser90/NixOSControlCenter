@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - TUI: the module list now refreshes after an enable/disable operation completes, instead of staying stale until a manual refresh.
+- `ncc system update` no longer deploys Python runtime junk: the module-code sync (rsync) excludes `__pycache__/` and `*.pyc` and purges bytecode earlier syncs left on the target, and every `cp` copy path (new modules, `custom/`, generic directories) prunes it after copying. Gitignored working-tree bytecode used to ride `--local` updates into `/etc/nixos` and from there into store copies.
 
 ## [1.0.0] - 2025-12-09
 
