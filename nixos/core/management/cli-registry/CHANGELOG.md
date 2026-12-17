@@ -5,6 +5,11 @@ All notable changes to the command-center module will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Root TUI wrapper `ui/tui/default.nix`: `modulePath` resolved one level too high (`../../..` pointed at `nixos/core/management/` instead of the module root); now `../..` (`cli-registry/`), matching the vm/lock-manager template. `modulePath` is consumed by tui-engine as `${modulePath}/ui/tui/*.go` (hasTuiFiles check + Go source copy), so the old depth would misresolve once native TUI Go files exist. No behaviour change today: cli-registry has no Go TUI sources, so `ncc tui` remains the tui-engine "no TUI implementation" stub either way.
+
 ## [1.0.0] - 2025-12-09
 
 ### Added
