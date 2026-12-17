@@ -97,3 +97,7 @@ htmlcov/
 *.db
 config.local.yaml
 
+# Autonomous build loop — runtime files (see docs/roadmap/autonomous-loop.md)
+docs/roadmap/STOP
+docs/roadmap/wave-state.json
+

@@ -4,7 +4,7 @@
      Backlog ist eine Funktion des Repo-Zustands: behobene Items verschwinden.
      Festgehackte Items nach docs/roadmap/deferred.md (Item-ID in Backticks). -->
 
-Generated: 2026-12-17 12:20 UTC · Commit: `297135da` · Module: 26 · Offene Items: 36 · Deferred: 0
+Generated: 2026-12-17 12:59 UTC · Commit: `30d81085` · Module: 26 · Offene Items: 30 · Deferred: 0
 
 ## Bekannte Ausnahmen (bewusst nicht gescort — Owner-Entscheidung nötig)
 
@@ -14,60 +14,44 @@ Generated: 2026-12-17 12:20 UTC · Commit: `297135da` · Module: 26 · Offene It
 
 | # | Score | Modul | Kategorie | Befund | Nächster Schritt | ID |
 |---|-------|-------|-----------|--------|------------------|----|
-| 1 | 8 | `cli-formatter` | `cli-documented-not-registered` | cli-formatter: doc/cli.md dokumentiert CLI, aber keine registerCommandsFor im Modul | CLI via cliRegistry.registerCommandsFor registrieren (getModuleApi 'cli-registry') — oder cli.md auf die bewusst-keine-CLI-Form umstellen (_(none)_ + Status). | `cli-formatter/cli-documented-not-registered/cli-formatter-doc-cli-md-dokumentiert-cli-aber-k` |
-| 2 | 8 | `nixos-control-center` | `cli-documented-not-registered` | nixos-control-center: doc/cli.md dokumentiert CLI, aber keine registerCommandsFor im Modul | CLI via cliRegistry.registerCommandsFor registrieren (getModuleApi 'cli-registry') — oder cli.md auf die bewusst-keine-CLI-Form umstellen (_(none)_ + Status). | `nixos-control-center/cli-documented-not-registered/nixos-control-center-doc-cli-md-dokumentiert-cli` |
-| 3 | 7 | `ai-workspace` | `missing-required-file` | ai-workspace: fehlende Pflichtdatei `commands.nix` (2 Stellen) | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum ai-workspace sie nie braucht. | `ai-workspace/missing-required-file` |
-| 4 | 7 | `cli-formatter` | `missing-required-file` | cli-formatter: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum cli-formatter sie nie braucht. | `cli-formatter/missing-required-file/cli-formatter-fehlende-pflichtdatei-changelog-md` |
-| 5 | 7 | `hyprland` | `missing-required-file` | hyprland: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum hyprland sie nie braucht. | `hyprland/missing-required-file/hyprland-fehlende-pflichtdatei-changelog-md` |
-| 6 | 7 | `install-wizard` | `missing-required-file` | install-wizard: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum install-wizard sie nie braucht. | `install-wizard/missing-required-file/install-wizard-fehlende-pflichtdatei-changelog-m` |
-| 7 | 7 | `lock-manager` | `missing-required-file` | lock-manager: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum lock-manager sie nie braucht. | `lock-manager/missing-required-file/lock-manager-fehlende-pflichtdatei-changelog-md` |
-| 8 | 7 | `ncc-assistant` | `missing-required-file` | ncc-assistant: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum ncc-assistant sie nie braucht. | `ncc-assistant/missing-required-file/ncc-assistant-fehlende-pflichtdatei-changelog-md` |
-| 9 | 7 | `nixos-control-center` | `missing-required-file` | nixos-control-center: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum nixos-control-center sie nie braucht. | `nixos-control-center/missing-required-file/nixos-control-center-fehlende-pflichtdatei-chang` |
-| 10 | 7 | `ssh-manager` | `missing-required-file` | ssh-manager: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum ssh-manager sie nie braucht. | `ssh-manager/missing-required-file/ssh-manager-fehlende-pflichtdatei-changelog-md` |
-| 11 | 7 | `tui-engine` | `missing-required-file` | tui-engine: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum tui-engine sie nie braucht. | `tui-engine/missing-required-file/tui-engine-fehlende-pflichtdatei-changelog-md` |
-| 12 | 7 | `vm` | `missing-required-file` | vm: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum vm sie nie braucht. | `vm/missing-required-file/vm-fehlende-pflichtdatei-changelog-md` |
-| 13 | 6 | `nixos-control-center` | `commands-without-registration` | nixos-control-center: commands.nix existiert, registriert aber weder CLI noch GUI | Prüfen: unbemerkter No-Op? Registrierung ergänzen oder commands.nix entfernen. | `nixos-control-center/commands-without-registration/nixos-control-center-commands-nix-existiert-regi` |
-| 14 | 4 | `hardware` | `tui-parity-missing` | hardware: GUI-Fläche ohne TUI-Parität | TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns). | `hardware/tui-parity-missing/hardware-gui-fl-che-ohne-tui-parit-t` |
-| 15 | 4 | `hyprland` | `tui-parity-missing` | hyprland: GUI-Fläche ohne TUI-Parität | TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns). | `hyprland/tui-parity-missing/hyprland-gui-fl-che-ohne-tui-parit-t` |
-| 16 | 4 | `install-wizard` | `tui-parity-missing` | install-wizard: GUI-Fläche ohne TUI-Parität | TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns). | `install-wizard/tui-parity-missing/install-wizard-gui-fl-che-ohne-tui-parit-t` |
-| 17 | 4 | `ncc-assistant` | `tui-parity-missing` | ncc-assistant: GUI-Fläche ohne TUI-Parität | TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns). | `ncc-assistant/tui-parity-missing/ncc-assistant-gui-fl-che-ohne-tui-parit-t` |
-| 18 | 4 | `nixos-control-center` | `gui-parity-missing` | nixos-control-center: TUI-Surface ohne GUI-Parität | GUI-Page nachziehen oder TUI als absichtlichen Sole-Zug dokumentieren. | `nixos-control-center/gui-parity-missing/nixos-control-center-tui-surface-ohne-gui-parit-` |
-| 19 | 3 | `cli-formatter` | `todo-markers` | cli-formatter: 3 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `cli-formatter/todo-markers/interactive-tui-main-nix-93-interactive-tui-main` |
-| 20 | 3 | `module-manager` | `todo-markers` | module-manager: 4 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `module-manager/todo-markers/ui-tui-update-go-154-ui-tui-update-go-159-ui-tui` |
-| 21 | 3 | `ncc-assistant` | `todo-markers` | ncc-assistant: 6 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `ncc-assistant/todo-markers/core-workflows-github-agent-stubs-py-47-core-wor` |
-| 22 | 3 | `nixify` | `no-test-coverage` | nixify: kein Test unter tests/ nennt das Modul | Mindestens einen Smoke/Guard-Test unter tests/ ergänzen (tests/TESTING.md). | `nixify/no-test-coverage/nixify-kein-test-unter-tests-nennt-das-modul` |
-| 23 | 3 | `nixify` | `todo-markers` | nixify: 3 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `nixify/todo-markers/web-service-api-main-go-1394-web-service-api-mai` |
-| 24 | 3 | `nixos-control-center` | `no-test-coverage` | nixos-control-center: kein Test unter tests/ nennt das Modul | Mindestens einen Smoke/Guard-Test unter tests/ ergänzen (tests/TESTING.md). | `nixos-control-center/no-test-coverage/nixos-control-center-kein-test-unter-tests-nennt` |
-| 25 | 3 | `nixos-control-center` | `todo-markers` | nixos-control-center: 2 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `nixos-control-center/todo-markers/readme-md-21-doc-todo-md-1` |
-| 26 | 3 | `ssh-manager` | `options-without-description` | ssh-manager: ~6 mkOption(s) ohne description (Heuristik) | Options-Beschreibungen prüfen — Enduserfreundlichkeit beginnt bei `ncc modules info`. | `ssh-manager/options-without-description/ssh-manager-6-mkoption-s-ohne-description-heuris` |
-| 27 | 3 | `ssh-manager` | `todo-markers` | ssh-manager: 8 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `ssh-manager/todo-markers/ui-tui-update-go-154-ui-tui-update-go-159-ui-tui` |
-| 28 | 3 | `system-manager` | `todo-markers` | system-manager: 8 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `system-manager/todo-markers/ui-tui-update-go-154-ui-tui-update-go-159-ui-tui` |
-| 29 | 2 | `chronicle` | `todo-markers` | chronicle: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `chronicle/todo-markers/lib-multi-monitor-nix-61` |
-| 30 | 2 | `desktop` | `todo-markers` | desktop: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `desktop/todo-markers/ui-tui-default-nix-19` |
-| 31 | 2 | `gui-engine` | `missing-doc-architecture` | gui-engine: doc/architecture.md fehlt | architecture.md (handlers/collectors/Datenfluss) anlegen. | `gui-engine/missing-doc-architecture/gui-engine-doc-architecture-md-fehlt` |
-| 32 | 2 | `install-wizard` | `missing-doc-architecture` | install-wizard: doc/architecture.md fehlt | architecture.md (handlers/collectors/Datenfluss) anlegen. | `install-wizard/missing-doc-architecture/install-wizard-doc-architecture-md-fehlt` |
-| 33 | 2 | `ncc-assistant` | `missing-doc-architecture` | ncc-assistant: doc/architecture.md fehlt | architecture.md (handlers/collectors/Datenfluss) anlegen. | `ncc-assistant/missing-doc-architecture/ncc-assistant-doc-architecture-md-fehlt` |
-| 34 | 2 | `network` | `todo-markers` | network: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `network/todo-markers/ui-tui-default-nix-19` |
-| 35 | 2 | `tui-engine` | `todo-markers` | tui-engine: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `tui-engine/todo-markers/doc-implementation-md-263` |
-| 36 | 2 | `user` | `todo-markers` | user: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `user/todo-markers/ui-tui-default-nix-19` |
+| 1 | 7 | `hyprland` | `missing-required-file` | hyprland: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum hyprland sie nie braucht. | `hyprland/missing-required-file/hyprland-fehlende-pflichtdatei-changelog-md` |
+| 2 | 7 | `install-wizard` | `missing-required-file` | install-wizard: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum install-wizard sie nie braucht. | `install-wizard/missing-required-file/install-wizard-fehlende-pflichtdatei-changelog-m` |
+| 3 | 7 | `lock-manager` | `missing-required-file` | lock-manager: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum lock-manager sie nie braucht. | `lock-manager/missing-required-file/lock-manager-fehlende-pflichtdatei-changelog-md` |
+| 4 | 7 | `ncc-assistant` | `missing-required-file` | ncc-assistant: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum ncc-assistant sie nie braucht. | `ncc-assistant/missing-required-file/ncc-assistant-fehlende-pflichtdatei-changelog-md` |
+| 5 | 7 | `ssh-manager` | `missing-required-file` | ssh-manager: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum ssh-manager sie nie braucht. | `ssh-manager/missing-required-file/ssh-manager-fehlende-pflichtdatei-changelog-md` |
+| 6 | 7 | `tui-engine` | `missing-required-file` | tui-engine: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum tui-engine sie nie braucht. | `tui-engine/missing-required-file/tui-engine-fehlende-pflichtdatei-changelog-md` |
+| 7 | 7 | `vm` | `missing-required-file` | vm: fehlende Pflichtdatei `CHANGELOG.md` | Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum vm sie nie braucht. | `vm/missing-required-file/vm-fehlende-pflichtdatei-changelog-md` |
+| 8 | 4 | `hardware` | `tui-parity-missing` | hardware: GUI-Fläche ohne TUI-Parität | TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns). | `hardware/tui-parity-missing/hardware-gui-fl-che-ohne-tui-parit-t` |
+| 9 | 4 | `hyprland` | `tui-parity-missing` | hyprland: GUI-Fläche ohne TUI-Parität | TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns). | `hyprland/tui-parity-missing/hyprland-gui-fl-che-ohne-tui-parit-t` |
+| 10 | 4 | `install-wizard` | `tui-parity-missing` | install-wizard: GUI-Fläche ohne TUI-Parität | TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns). | `install-wizard/tui-parity-missing/install-wizard-gui-fl-che-ohne-tui-parit-t` |
+| 11 | 4 | `ncc-assistant` | `tui-parity-missing` | ncc-assistant: GUI-Fläche ohne TUI-Parität | TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns). | `ncc-assistant/tui-parity-missing/ncc-assistant-gui-fl-che-ohne-tui-parit-t` |
+| 12 | 4 | `nixos-control-center` | `gui-parity-missing` | nixos-control-center: TUI-Surface ohne GUI-Parität | GUI-Page nachziehen oder TUI als absichtlichen Sole-Zug dokumentieren. | `nixos-control-center/gui-parity-missing/nixos-control-center-tui-surface-ohne-gui-parit-` |
+| 13 | 3 | `cli-formatter` | `todo-markers` | cli-formatter: 3 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `cli-formatter/todo-markers/interactive-tui-main-nix-93-interactive-tui-main` |
+| 14 | 3 | `module-manager` | `todo-markers` | module-manager: 4 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `module-manager/todo-markers/ui-tui-update-go-154-ui-tui-update-go-159-ui-tui` |
+| 15 | 3 | `ncc-assistant` | `todo-markers` | ncc-assistant: 6 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `ncc-assistant/todo-markers/core-workflows-github-agent-stubs-py-47-core-wor` |
+| 16 | 3 | `nixify` | `no-test-coverage` | nixify: kein Test unter tests/ nennt das Modul | Mindestens einen Smoke/Guard-Test unter tests/ ergänzen (tests/TESTING.md). | `nixify/no-test-coverage/nixify-kein-test-unter-tests-nennt-das-modul` |
+| 17 | 3 | `nixify` | `todo-markers` | nixify: 3 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `nixify/todo-markers/web-service-api-main-go-1394-web-service-api-mai` |
+| 18 | 3 | `nixos-control-center` | `no-test-coverage` | nixos-control-center: kein Test unter tests/ nennt das Modul | Mindestens einen Smoke/Guard-Test unter tests/ ergänzen (tests/TESTING.md). | `nixos-control-center/no-test-coverage/nixos-control-center-kein-test-unter-tests-nennt` |
+| 19 | 3 | `nixos-control-center` | `todo-markers` | nixos-control-center: 2 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `nixos-control-center/todo-markers/readme-md-21-doc-todo-md-1` |
+| 20 | 3 | `ssh-manager` | `options-without-description` | ssh-manager: ~6 mkOption(s) ohne description (Heuristik) | Options-Beschreibungen prüfen — Enduserfreundlichkeit beginnt bei `ncc modules info`. | `ssh-manager/options-without-description/ssh-manager-6-mkoption-s-ohne-description-heuris` |
+| 21 | 3 | `ssh-manager` | `todo-markers` | ssh-manager: 8 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `ssh-manager/todo-markers/ui-tui-update-go-154-ui-tui-update-go-159-ui-tui` |
+| 22 | 3 | `system-manager` | `todo-markers` | system-manager: 8 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `system-manager/todo-markers/ui-tui-update-go-154-ui-tui-update-go-159-ui-tui` |
+| 23 | 2 | `chronicle` | `todo-markers` | chronicle: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `chronicle/todo-markers/lib-multi-monitor-nix-61` |
+| 24 | 2 | `desktop` | `todo-markers` | desktop: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `desktop/todo-markers/ui-tui-default-nix-19` |
+| 25 | 2 | `gui-engine` | `missing-doc-architecture` | gui-engine: doc/architecture.md fehlt | architecture.md (handlers/collectors/Datenfluss) anlegen. | `gui-engine/missing-doc-architecture/gui-engine-doc-architecture-md-fehlt` |
+| 26 | 2 | `install-wizard` | `missing-doc-architecture` | install-wizard: doc/architecture.md fehlt | architecture.md (handlers/collectors/Datenfluss) anlegen. | `install-wizard/missing-doc-architecture/install-wizard-doc-architecture-md-fehlt` |
+| 27 | 2 | `ncc-assistant` | `missing-doc-architecture` | ncc-assistant: doc/architecture.md fehlt | architecture.md (handlers/collectors/Datenfluss) anlegen. | `ncc-assistant/missing-doc-architecture/ncc-assistant-doc-architecture-md-fehlt` |
+| 28 | 2 | `network` | `todo-markers` | network: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `network/todo-markers/ui-tui-default-nix-19` |
+| 29 | 2 | `tui-engine` | `todo-markers` | tui-engine: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `tui-engine/todo-markers/doc-implementation-md-263` |
+| 30 | 2 | `user` | `todo-markers` | user: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `user/todo-markers/ui-tui-default-nix-19` |
 
 ## Alle Items nach Modul
-
-### ai-workspace
-- **[7]** missing-required-file: ai-workspace: fehlende Pflichtdatei `commands.nix` (2 Stellen) — `modules/specialized/ai-workspace/commands.nix; modules/specialized/ai-workspace/CHANGELOG.md`
-  - Aktion: Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum ai-workspace sie nie braucht.
-  - Pfad: `modules/specialized/ai-workspace/commands.nix` · ID: `ai-workspace/missing-required-file`
 
 ### chronicle
 - **[2]** todo-markers: chronicle: 1 TODO/FIXME/HACK-Marker offen — `lib/multi-monitor.nix:61`
   - Aktion: Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.
 
 ### cli-formatter
-- **[8]** cli-documented-not-registered: cli-formatter: doc/cli.md dokumentiert CLI, aber keine registerCommandsFor im Modul
-  - Aktion: CLI via cliRegistry.registerCommandsFor registrieren (getModuleApi 'cli-registry') — oder cli.md auf die bewusst-keine-CLI-Form umstellen (_(none)_ + Status).
-- **[7]** missing-required-file: cli-formatter: fehlende Pflichtdatei `CHANGELOG.md`
-  - Aktion: Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum cli-formatter sie nie braucht.
-  - Pfad: `core/management/cli-formatter/CHANGELOG.md` · ID: `cli-formatter/missing-required-file/cli-formatter-fehlende-pflichtdatei-changelog-md`
 - **[3]** todo-markers: cli-formatter: 3 TODO/FIXME/HACK-Marker offen — `interactive/tui/main.nix:93; interactive/tui/main.nix:98; interactive/tui/main.nix:103`
   - Aktion: Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.
 
@@ -130,13 +114,6 @@ Generated: 2026-12-17 12:20 UTC · Commit: `297135da` · Module: 26 · Offene It
   - Aktion: Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.
 
 ### nixos-control-center
-- **[8]** cli-documented-not-registered: nixos-control-center: doc/cli.md dokumentiert CLI, aber keine registerCommandsFor im Modul
-  - Aktion: CLI via cliRegistry.registerCommandsFor registrieren (getModuleApi 'cli-registry') — oder cli.md auf die bewusst-keine-CLI-Form umstellen (_(none)_ + Status).
-- **[7]** missing-required-file: nixos-control-center: fehlende Pflichtdatei `CHANGELOG.md`
-  - Aktion: Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum nixos-control-center sie nie braucht.
-  - Pfad: `core/management/nixos-control-center/CHANGELOG.md` · ID: `nixos-control-center/missing-required-file/nixos-control-center-fehlende-pflichtdatei-chang`
-- **[6]** commands-without-registration: nixos-control-center: commands.nix existiert, registriert aber weder CLI noch GUI
-  - Aktion: Prüfen: unbemerkter No-Op? Registrierung ergänzen oder commands.nix entfernen.
 - **[4]** gui-parity-missing: nixos-control-center: TUI-Surface ohne GUI-Parität
   - Aktion: GUI-Page nachziehen oder TUI als absichtlichen Sole-Zug dokumentieren.
 - **[3]** no-test-coverage: nixos-control-center: kein Test unter tests/ nennt das Modul
