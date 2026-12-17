@@ -1,5 +1,10 @@
 # TUI Engine Implementation Plan - BUBBLE TEA BASED
 
+> **Historical document.** This is the module's original implementation plan
+> (2025-12-27, `7a705d0b`). The engine has since shipped and its architecture
+> evolved past this plan — the Implementation Status section below records
+> what was delivered, what was superseded, and what is still open.
+
 ## Overview
 
 The TUI Engine is a Bubble Tea-based TUI builder for all NixOS Control Center modules. Based on OptiNix's successful implementation, we use Go with Bubble Tea for complex multi-panel TUIs instead of simple Gum-based interfaces.
@@ -260,31 +265,45 @@ Based on OptiNix's keymaps (j/k navigation, t for toggle, g/G for top/end):
 3. **Compatibility Tests**: Different terminal sizes
 4. **Performance Tests**: Large option lists
 
-## TODO: Complete Bubble Tea Implementation
+## Implementation Status (superseded plan)
 
-### Phase 1: Infrastructure Setup
-- [ ] Copy `gomod2nix.toml` from OptiNix and adapt dependencies
-- [ ] Create Go project structure (`src/tui/model.go`, etc.)
-- [ ] Set up `builders.nix` with `buildGoApplication`
-- [ ] Configure `flake.nix` with gomod2nix input
+The checklist that used to head this section tracked the original plan of
+2025-12-27 (`7a705d0b`). The engine shipped and then outgrew the plan, so the
+checkboxes are replaced by this status record. Commit references are from
+`git log -- nixos/core/management/tui-engine`.
 
-### Phase 2: Core TUI Components
-- [ ] Implement `model.go` with 5-panel layout structure
-- [ ] Create `update.go` with navigation and action handling
-- [ ] Build `view.go` with lipgloss styling for panels
-- [ ] Add `keymaps.go` based on OptiNix patterns
+### Delivered
 
-### Phase 3: Module Manager Integration
-- [ ] Integrate runtime discovery JSON parsing
-- [ ] Implement module enable/disable via shell commands
-- [ ] Add 5-panel layout: Menu|Content|Filter|Info|Stats
-- [ ] Connect with cli-registry for command registration
+- **Phase 1 (infrastructure)** — `gomod2nix.toml`, `builders.nix`, `flake.nix`,
+  and the Go entry point landed in the first implementation (`17dfa974`,
+  2025-12-27), together with a `src/tui/` package (`model.go`, `update.go`,
+  `view.go`, `keymaps.go`).
+- **Phase 2 (core components)** — the five-panel layout, navigation, and
+  keymaps shipped, then grew into the responsive layout system with multiple
+  templates and precise dimension handling (`d068b44d`, `53289660`, `553d8584`,
+  `fddff333`) and the FZF-style layout with preview (`749be9e2`). Options and
+  keymaps were extended in `d3d3cf56`.
+- **Phase 3 (integration)** — runtime-discovery JSON parsing and module
+  actions shipped with the module-manager integration (`17dfa974`,
+  `03ea55b4`); domain modules expose their TUIs as `ncc` commands through the
+  cli-registry.
 
-### Phase 4: Testing & Polish
-- [ ] Test multi-panel navigation
-- [ ] Add help system and keymap display
-- [ ] Performance optimization for large module lists
-- [ ] Error handling for discovery failures
+### Superseded by the current design (2026-02-28 – 2026-03-01)
+
+The plan assumed the engine would own a shared `src/tui/` package. That model
+was replaced: `fddff333` removed the engine's own `src/tui/`, and `513151a1`
+plus `6e6d3998` established the current shape — the engine is a pure
+builder/API provider (`createTuiBinary`, `createTuiScript`, `domainTui` in
+`config.nix`) that merges each domain module's own `ui/tui/*.go` sources into
+a per-module binary at build time. Every consuming module must keep its own
+TUI Go files; there is no shared fallback.
+
+### Still open
+
+Plan Phase 4 was never fully closed out: performance tuning for very large
+lists, a richer help/keymap display, and hardened error handling for
+discovery failures remain open. They are candidates for future work (roadmap
+backlog), not committed scope.
 
 ## Kopierbare Assets von OptiNix
 
