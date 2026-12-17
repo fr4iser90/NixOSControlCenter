@@ -20,7 +20,6 @@ cli-registry/
 ├── lib/                         # Utility functions
 │   ├── types.nix               # Command type definitions
 │   └── ...
-├── cli/                         # CLI integration
 └── scripts/                     # Registry scripts
 ```
 
