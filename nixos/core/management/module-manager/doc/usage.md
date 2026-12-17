@@ -75,6 +75,17 @@ The module automatically creates default configurations:
 - From `template-config.nix` if available
 - Or minimal `{ enable = false; }` if not
 
+### Declared but not wired options
+
+`enabledModulesMap` and `moduleConfigMap` (options.nix) are **declared but
+not wired**: no code reads them, so setting them changes nothing. The live
+module registry is built by discovery at eval time instead
+(`automaticModuleConfigs` in config.nix, exported as `moduleConfig` via
+`_module.args`), and `ncc modules enable|disable` writes the target
+module's systemConfig file directly. Their removal or wiring as a manual
+override registry is an open owner decision; until then treat both options
+as inert.
+
 ## Integration with Other Modules
 
 ### Integration with System Manager

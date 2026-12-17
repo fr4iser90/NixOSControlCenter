@@ -89,6 +89,15 @@ in
 enable = true;
 ```
 
+### `tuiBinary` (internal — declared, not wired)
+
+`tuiBinary` is an internal option that is **declared but never set or read**.
+TUI binaries are built directly by `createTuiBinary` / `createTuiScript`
+(config.nix) and executed as `${moduleBinary}/bin/tui-engine` — the binary
+name comes from the Go module name, not from this option. It is a leftover
+of an earlier design in which the engine shipped one central binary; removal
+is an open owner decision (removing a declared option is a breaking change).
+
 ## Advanced Topics
 
 ### TUI Scripts
