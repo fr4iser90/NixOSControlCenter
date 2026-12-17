@@ -447,6 +447,46 @@ def check_dead_lib_files(repo: Path, nixos: Path, mods, findings: list[Finding])
         ))
 
 
+def check_unwired_tests(repo: Path, mods, findings: list[Finding]) -> None:
+    """test_*.py files under tests/ that no gate runner executes never run —
+    regression protection rots silently (measured 2026-12-17: 11 files, one
+    already stale against a changed nix signature). Coverage = directory-level
+    runners (pytest <dir> / unittest discover -s <dir>) in run-gates.sh or any
+    gate script it invokes, or an explicit filename mention inside those."""
+    tests_dir = repo / "tests"
+    test_files = sorted(tests_dir.rglob("test_*.py"))
+    gates_sh_path = tests_dir / "run-gates.sh"
+    if not test_files or not gates_sh_path.exists():
+        return
+    gates_sh = read_text(gates_sh_path)
+    scripts = [gates_sh_path]
+    for m in re.findall(r'bash "\$ROOT/([^"]+\.sh)"', gates_sh):
+        p = repo / m
+        if p.exists():
+            scripts.append(p)
+    blob = "\n".join(read_text(s) for s in scripts)
+    dir_runs = set(re.findall(r'pytest\s+"?\$\{?ROOT\}?/(tests/[^"\s]+)"?', blob))
+    dir_runs |= set(re.findall(r'-s\s+"\$ROOT/(tests/[^"]+)"', blob))
+
+    def module_of(rel: Path) -> str:
+        top = rel.parts[1] if rel.parts[0] == "tests" else rel.parts[0]
+        return "gui-engine" if top == "gui" else top
+
+    for p in test_files:
+        if p.name in blob:
+            continue
+        rel = p.relative_to(repo)
+        if any(str(rel).startswith(d.rstrip("/") + "/") for d in dir_runs):
+            continue
+        mod = module_of(rel)
+        findings.append(Finding(
+            mod, "unwired-test", 6,
+            f"{mod}: {p.relative_to(repo)} läuft in keinem Gate",
+            "In einen bestehenden Gate-Runner verdrahten (run-gates.sh discover/pytest-Dir oder validate-*.sh run-Liste) oder als bewusst manueller Test in tests/TESTING.md kennzeichnen.",
+            detail=str(p.relative_to(repo)),
+        ))
+
+
 def coverage_snapshot(nixos: Path) -> dict:
     snap: dict = {}
     env_dir = nixos / "core/base/desktop/components/environments"
@@ -531,6 +571,7 @@ def main() -> int:
     check_tests_coverage(mods, repo / "tests", findings)
     check_runtime_junk(nixos, mods, findings)
     check_dead_lib_files(repo, nixos, mods, findings)
+    check_unwired_tests(repo, mods, findings)
     findings = aggregate(findings)
 
     deferred = parse_deferred(repo)
