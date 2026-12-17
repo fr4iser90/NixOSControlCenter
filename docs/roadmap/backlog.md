@@ -4,7 +4,7 @@
      Backlog ist eine Funktion des Repo-Zustands: behobene Items verschwinden.
      Festgehackte Items nach docs/roadmap/deferred.md (Item-ID in Backticks). -->
 
-Generated: 2026-12-17 16:21 UTC · Commit: `d66e4379` · Module: 26 · Offene Items: 0 · Deferred: 15
+Generated: 2026-12-17 16:25 UTC · Commit: `987ad2c6` · Module: 26 · Offene Items: 23 · Deferred: 15
 
 ## Bekannte Ausnahmen (bewusst nicht gescort — Owner-Entscheidung nötig)
 
@@ -14,8 +14,123 @@ Generated: 2026-12-17 16:21 UTC · Commit: `d66e4379` · Module: 26 · Offene It
 
 | # | Score | Modul | Kategorie | Befund | Nächster Schritt | ID |
 |---|-------|-------|-----------|--------|------------------|----|
+| 1 | 4 | `audio` | `broken-doc-link` | audio: 2 Markdown-Link(s) zeigen ins Leere | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `audio/broken-doc-link/nixos-core-base-audio-doc-cli-md-3-management-cl` |
+| 2 | 4 | `boot` | `broken-doc-link` | boot: 1 Markdown-Link(s) zeigen ins Leere (2 Stellen) | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `boot/broken-doc-link` |
+| 3 | 4 | `bootentry-manager` | `broken-doc-link` | bootentry-manager: 2 Markdown-Link(s) zeigen ins Leere | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `bootentry-manager/broken-doc-link/nixos-modules-infrastructure-bootentry-manager-d` |
+| 4 | 4 | `chronicle` | `broken-doc-link` | chronicle: 2 Markdown-Link(s) zeigen ins Leere | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `chronicle/broken-doc-link/nixos-modules-specialized-chronicle-doc-cli-md-3` |
+| 5 | 4 | `cli-formatter` | `broken-doc-link` | cli-formatter: 1 Markdown-Link(s) zeigen ins Leere (2 Stellen) | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `cli-formatter/broken-doc-link` |
+| 6 | 4 | `desktop` | `broken-doc-link` | desktop: 2 Markdown-Link(s) zeigen ins Leere | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `desktop/broken-doc-link/nixos-core-base-desktop-doc-cli-md-3-management-` |
+| 7 | 4 | `docs` | `broken-doc-link` | docs: 1 Markdown-Link(s) zeigen ins Leere | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `docs/broken-doc-link/docs-developing-flake-exports-md-77-nixos-module` |
+| 8 | 4 | `hardware` | `broken-doc-link` | hardware: 2 Markdown-Link(s) zeigen ins Leere | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `hardware/broken-doc-link/nixos-core-base-hardware-doc-cli-md-3-management` |
+| 9 | 4 | `hyprland` | `broken-doc-link` | hyprland: 2 Markdown-Link(s) zeigen ins Leere | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `hyprland/broken-doc-link/nixos-core-base-hyprland-doc-cli-md-3-management` |
+| 10 | 4 | `install-wizard` | `broken-doc-link` | install-wizard: 2 Markdown-Link(s) zeigen ins Leere | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `install-wizard/broken-doc-link/nixos-core-management-install-wizard-doc-cli-md-` |
+| 11 | 4 | `localization` | `broken-doc-link` | localization: 2 Markdown-Link(s) zeigen ins Leere | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `localization/broken-doc-link/nixos-core-base-localization-doc-cli-md-3-manage` |
+| 12 | 4 | `lock-manager` | `broken-doc-link` | lock-manager: 2 Markdown-Link(s) zeigen ins Leere | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `lock-manager/broken-doc-link/nixos-modules-system-lock-manager-doc-cli-md-3-c` |
+| 13 | 4 | `module-manager` | `broken-doc-link` | module-manager: 2 Markdown-Link(s) zeigen ins Leere | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `module-manager/broken-doc-link/nixos-core-management-module-manager-doc-cli-md-` |
+| 14 | 4 | `ncc-assistant` | `broken-doc-link` | ncc-assistant: 2 Markdown-Link(s) zeigen ins Leere | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `ncc-assistant/broken-doc-link/nixos-modules-specialized-ncc-assistant-doc-cli-` |
+| 15 | 4 | `network` | `broken-doc-link` | network: 2 Markdown-Link(s) zeigen ins Leere | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `network/broken-doc-link/nixos-core-base-network-doc-cli-md-3-management-` |
+| 16 | 4 | `nixify` | `broken-doc-link` | nixify: 2 Markdown-Link(s) zeigen ins Leere | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `nixify/broken-doc-link/nixos-modules-specialized-nixify-doc-cli-md-3-co` |
+| 17 | 4 | `nixos-control-center` | `broken-doc-link` | nixos-control-center: 1 Markdown-Link(s) zeigen ins Leere (3 Stellen) | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `nixos-control-center/broken-doc-link` |
+| 18 | 4 | `packages` | `broken-doc-link` | packages: 2 Markdown-Link(s) zeigen ins Leere (2 Stellen) | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `packages/broken-doc-link` |
+| 19 | 4 | `ssh-manager` | `broken-doc-link` | ssh-manager: 2 Markdown-Link(s) zeigen ins Leere (2 Stellen) | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `ssh-manager/broken-doc-link` |
+| 20 | 4 | `stack-manager` | `broken-doc-link` | stack-manager: 2 Markdown-Link(s) zeigen ins Leere | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `stack-manager/broken-doc-link/nixos-modules-infrastructure-stack-manager-doc-c` |
+| 21 | 4 | `system-manager` | `broken-doc-link` | system-manager: 2 Markdown-Link(s) zeigen ins Leere (2 Stellen) | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `system-manager/broken-doc-link` |
+| 22 | 4 | `user` | `broken-doc-link` | user: 2 Markdown-Link(s) zeigen ins Leere | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `user/broken-doc-link/nixos-core-base-user-doc-cli-md-3-management-cli` |
+| 23 | 4 | `vm` | `broken-doc-link` | vm: 2 Markdown-Link(s) zeigen ins Leere | Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen. | `vm/broken-doc-link/nixos-modules-infrastructure-vm-doc-cli-md-3-cor` |
 
 ## Alle Items nach Modul
+
+### audio
+- **[4]** broken-doc-link: audio: 2 Markdown-Link(s) zeigen ins Leere — `nixos/core/base/audio/doc/cli.md:3 -> ../../management/cli-formatter/doc/standards.md; nixos/core/base/audio/doc/cli.md:3 -> ../../management/cli-formatter/doc/copy.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### boot
+- **[4]** broken-doc-link: boot: 1 Markdown-Link(s) zeigen ins Leere (2 Stellen) — `nixos/core/base/boot/doc/architecture.md:95 -> ./security.md; nixos/core/base/boot/doc/cli.md:3 -> ../../management/cli-formatter/doc/standards.md; nixos/core/base/boot/doc/cli.md:3 -> ../../management/cli-formatter/doc/copy.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### bootentry-manager
+- **[4]** broken-doc-link: bootentry-manager: 2 Markdown-Link(s) zeigen ins Leere — `nixos/modules/infrastructure/bootentry-manager/doc/cli.md:3 -> ../../../core/management/cli-formatter/doc/standards.md; nixos/modules/infrastructure/bootentry-manager/doc/cli.md:3 -> ../../../core/management/cli-formatter/doc/copy.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### chronicle
+- **[4]** broken-doc-link: chronicle: 2 Markdown-Link(s) zeigen ins Leere — `nixos/modules/specialized/chronicle/doc/cli.md:3 -> ../../../core/management/cli-formatter/doc/standards.md; nixos/modules/specialized/chronicle/doc/cli.md:3 -> ../../../core/management/cli-formatter/doc/copy.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### cli-formatter
+- **[4]** broken-doc-link: cli-formatter: 1 Markdown-Link(s) zeigen ins Leere (2 Stellen) — `nixos/core/management/cli-formatter/README.md:27 -> ./doc/cli.md.template; nixos/core/management/cli-formatter/doc/standards.md:205 -> ./cli.md.template; nixos/core/management/cli-formatter/doc/standards.md:228 -> ../../../../tests/cli-formatter/MANUAL.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### desktop
+- **[4]** broken-doc-link: desktop: 2 Markdown-Link(s) zeigen ins Leere — `nixos/core/base/desktop/doc/cli.md:3 -> ../../management/cli-formatter/doc/standards.md; nixos/core/base/desktop/doc/cli.md:3 -> ../../management/cli-formatter/doc/copy.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### docs
+- **[4]** broken-doc-link: docs: 1 Markdown-Link(s) zeigen ins Leere — `docs/developing/flake-exports.md:77 -> ../nixos/modules/specialized/ncc-assistant/doc/usage.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### hardware
+- **[4]** broken-doc-link: hardware: 2 Markdown-Link(s) zeigen ins Leere — `nixos/core/base/hardware/doc/cli.md:3 -> ../../management/cli-formatter/doc/standards.md; nixos/core/base/hardware/doc/cli.md:3 -> ../../management/cli-formatter/doc/copy.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### hyprland
+- **[4]** broken-doc-link: hyprland: 2 Markdown-Link(s) zeigen ins Leere — `nixos/core/base/hyprland/doc/cli.md:3 -> ../../management/cli-formatter/doc/standards.md; nixos/core/base/hyprland/doc/cli.md:3 -> ../../management/cli-formatter/doc/copy.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### install-wizard
+- **[4]** broken-doc-link: install-wizard: 2 Markdown-Link(s) zeigen ins Leere — `nixos/core/management/install-wizard/doc/cli.md:3 -> ../cli-formatter/doc/standards.md; nixos/core/management/install-wizard/doc/cli.md:3 -> ../cli-formatter/doc/copy.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### localization
+- **[4]** broken-doc-link: localization: 2 Markdown-Link(s) zeigen ins Leere — `nixos/core/base/localization/doc/cli.md:3 -> ../../management/cli-formatter/doc/standards.md; nixos/core/base/localization/doc/cli.md:3 -> ../../management/cli-formatter/doc/copy.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### lock-manager
+- **[4]** broken-doc-link: lock-manager: 2 Markdown-Link(s) zeigen ins Leere — `nixos/modules/system/lock-manager/doc/cli.md:3 -> ../../../core/management/cli-formatter/doc/standards.md; nixos/modules/system/lock-manager/doc/cli.md:3 -> ../../../core/management/cli-formatter/doc/copy.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### module-manager
+- **[4]** broken-doc-link: module-manager: 2 Markdown-Link(s) zeigen ins Leere — `nixos/core/management/module-manager/doc/cli.md:3 -> ../cli-formatter/doc/standards.md; nixos/core/management/module-manager/doc/cli.md:3 -> ../cli-formatter/doc/copy.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### ncc-assistant
+- **[4]** broken-doc-link: ncc-assistant: 2 Markdown-Link(s) zeigen ins Leere — `nixos/modules/specialized/ncc-assistant/doc/cli.md:3 -> ../../../core/management/cli-formatter/doc/standards.md; nixos/modules/specialized/ncc-assistant/doc/cli.md:3 -> ../../../core/management/cli-formatter/doc/copy.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### network
+- **[4]** broken-doc-link: network: 2 Markdown-Link(s) zeigen ins Leere — `nixos/core/base/network/doc/cli.md:3 -> ../../management/cli-formatter/doc/standards.md; nixos/core/base/network/doc/cli.md:3 -> ../../management/cli-formatter/doc/copy.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### nixify
+- **[4]** broken-doc-link: nixify: 2 Markdown-Link(s) zeigen ins Leere — `nixos/modules/specialized/nixify/doc/cli.md:3 -> ../../../core/management/cli-formatter/doc/standards.md; nixos/modules/specialized/nixify/doc/cli.md:3 -> ../../../core/management/cli-formatter/doc/copy.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### nixos-control-center
+- **[4]** broken-doc-link: nixos-control-center: 1 Markdown-Link(s) zeigen ins Leere (3 Stellen) — `nixos/core/management/nixos-control-center/doc/cli-schema.md:4 -> ./doc/todo.md; nixos/core/management/nixos-control-center/doc/cli.md:3 -> ../cli-formatter/doc/standards.md; nixos/core/management/nixos-control-center/doc/cli.md:3 -> ../cli-formatter/doc/copy.md; nixos/core/management/nixos-control-center/doc/ncc-command-architecture.md:3 -> ./doc/cli-schema.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### packages
+- **[4]** broken-doc-link: packages: 2 Markdown-Link(s) zeigen ins Leere (2 Stellen) — `nixos/core/base/packages/doc/cli.md:3 -> ../../management/cli-formatter/doc/standards.md; nixos/core/base/packages/doc/cli.md:3 -> ../../management/cli-formatter/doc/copy.md; nixos/core/base/packages/doc/roadmap.md:210 -> ./ANALYSE_PACKAGE_STORAGE.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### ssh-manager
+- **[4]** broken-doc-link: ssh-manager: 2 Markdown-Link(s) zeigen ins Leere (2 Stellen) — `nixos/modules/security/ssh-manager/client/doc/cli.md:3 -> ../../../../core/management/cli-formatter/doc/standards.md; nixos/modules/security/ssh-manager/client/doc/cli.md:3 -> ../../../../core/management/cli-formatter/doc/copy.md; nixos/modules/security/ssh-manager/doc/cli.md:3 -> ../../../core/management/cli-formatter/doc/standards.md; nixos/modules/security/ssh-manager/doc/cli.md:3 -> ../../../core/management/cli-formatter/doc/copy.md; nixos/modules/security/ssh-manager/doc/cli.md:42 -> ./client/doc/cli.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### stack-manager
+- **[4]** broken-doc-link: stack-manager: 2 Markdown-Link(s) zeigen ins Leere — `nixos/modules/infrastructure/stack-manager/doc/cli.md:3 -> ../../../core/management/cli-formatter/doc/standards.md; nixos/modules/infrastructure/stack-manager/doc/cli.md:3 -> ../../../core/management/cli-formatter/doc/copy.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### system-manager
+- **[4]** broken-doc-link: system-manager: 2 Markdown-Link(s) zeigen ins Leere (2 Stellen) — `nixos/core/management/system-manager/components/config-migration/doc/cli.md:3 -> ../../../cli-formatter/doc/standards.md; nixos/core/management/system-manager/components/config-migration/doc/cli.md:3 -> ../../../cli-formatter/doc/copy.md; nixos/core/management/system-manager/doc/cli.md:3 -> ../cli-formatter/doc/standards.md; nixos/core/management/system-manager/doc/cli.md:3 -> ../cli-formatter/doc/copy.md; nixos/core/management/system-manager/doc/cli.md:22 -> ../cli-formatter/doc/standards.md; nixos/core/management/system-manager/doc/cli.md:51 -> ../../../../tests/cli-formatter/MANUAL.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### user
+- **[4]** broken-doc-link: user: 2 Markdown-Link(s) zeigen ins Leere — `nixos/core/base/user/doc/cli.md:3 -> ../../management/cli-formatter/doc/standards.md; nixos/core/base/user/doc/cli.md:3 -> ../../management/cli-formatter/doc/copy.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
+
+### vm
+- **[4]** broken-doc-link: vm: 2 Markdown-Link(s) zeigen ins Leere — `nixos/modules/infrastructure/vm/doc/cli.md:3 -> ../../../core/management/cli-formatter/doc/standards.md; nixos/modules/infrastructure/vm/doc/cli.md:3 -> ../../../core/management/cli-formatter/doc/copy.md`
+  - Aktion: Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.
 
 ## Deferred (nicht neu picken, solange sich nichts ändert)
 

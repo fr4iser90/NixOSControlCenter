@@ -487,6 +487,61 @@ def check_unwired_tests(repo: Path, mods, findings: list[Finding]) -> None:
         ))
 
 
+def check_broken_doc_links(repo: Path, mods, findings: list[Finding]) -> None:
+    """Markdown link targets that do not resolve. Measured 2026-12-17: 57 hits —
+    mostly SSOT links one level too short (targets exist), plus case mismatches
+    and stale references. docs/todo/ is excluded: plan artefacts legitimately
+    reference not-yet-existing modules. Code fences and non-path targets
+    (prose symbols like `listConfig`) are skipped."""
+    md_files = sorted(
+        set(list(repo.glob("nixos/**/README.md"))
+            + list(repo.glob("nixos/**/doc/*.md"))
+            + list(repo.glob("docs/**/*.md"))
+            + list(repo.glob("*.md")))
+    )
+    link_re = re.compile(r'\[[^\]]*\]\(([^)\s]+)\)')
+    path_like = re.compile(r'\.(md|nix|py|sh|go|json|template|qml|yaml|yml|toml)$')
+    mod_roots = {p: name for name, p, _ in mods}
+
+    def module_of(md: Path) -> str:
+        for parent in [md, *md.parents]:
+            if parent in mod_roots:
+                return mod_roots[parent]
+        return "docs"
+
+    for md in md_files:
+        rel_md = md.relative_to(repo)
+        if str(rel_md).startswith("docs/todo/"):
+            continue
+        in_fence = False
+        broken: list[str] = []
+        for i, line in enumerate(read_text(md).splitlines(), 1):
+            if line.startswith("```"):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            for m in link_re.finditer(line):
+                target = m.group(1).split("#")[0]
+                if not target or target.startswith(("http://", "https://", "mailto:")):
+                    continue
+                if "$" in target or "{" in target:
+                    continue
+                if "/" not in target and not path_like.search(target):
+                    continue
+                if (md.parent / target).exists() or (repo / target).exists():
+                    continue
+                broken.append(f"{rel_md}:{i} -> {target}")
+        if broken:
+            mod = module_of(md)
+            findings.append(Finding(
+                mod, "broken-doc-link", 4,
+                f"{mod}: {len(broken)} Markdown-Link(s) zeigen ins Leere",
+                "Referenz reparieren (Tiefe/Großschreibung/Ziel — Ziele existieren oft nur mit anderer Tiefe), entfernen, oder ehrlich als „geplant“ kennzeichnen.",
+                detail="; ".join(broken[:4]) + (f"; +{len(broken) - 4} weitere" if len(broken) > 4 else ""),
+            ))
+
+
 def coverage_snapshot(nixos: Path) -> dict:
     snap: dict = {}
     env_dir = nixos / "core/base/desktop/components/environments"
@@ -572,6 +627,7 @@ def main() -> int:
     check_runtime_junk(nixos, mods, findings)
     check_dead_lib_files(repo, nixos, mods, findings)
     check_unwired_tests(repo, mods, findings)
+    check_broken_doc_links(repo, mods, findings)
     findings = aggregate(findings)
 
     deferred = parse_deferred(repo)
