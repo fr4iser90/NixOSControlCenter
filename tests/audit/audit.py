@@ -236,7 +236,12 @@ def check_module(mod: str, path: Path, layer: str, findings: list[Finding]) -> N
     # (presets/blueprints write their options; see validate-systemconfig-writes).
 
     # --- TUI parity -----------------------------------------------------------
-    has_tui = any("ui/tui/" in str(p) for p in texts) or (path / "ui" / "tui").is_dir()
+    # A TUI surface needs at least one real file under ui/tui/ — an empty dir
+    # (e.g. stale leftover in a working tree, invisible to git) is not a surface
+    # and must not produce parity findings.
+    has_tui = any("ui/tui/" in str(p) for p in texts) or any(
+        p.is_file() for p in (path / "ui" / "tui").rglob("*")
+    )
     has_gui = gui_registered or has_page_py
     if mod not in ENGINE_MODULES:
         if has_gui and not has_tui:
