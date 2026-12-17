@@ -5,6 +5,7 @@
 # Layout:
 #   gates/validate-ncc-nix.sh              — nixos/ integrity + GUI catalog invariants
 #   gates/validate-ncc-assistant-python.sh — assistant Python suite (no PySide6 needed)
+#   gates/validate-install-wizard-python.sh — install-wizard Python suite (pytest required)
 #   gui/validate-gui-python.sh             — GUI Python (required; set SKIP_GUI=1 only in emergencies)
 #
 # Strategy: tests/TESTING.md
@@ -36,6 +37,9 @@ run() {
 run "commit-docs" bash "$ROOT/tests/hooks/test-ensure-commit-docs.sh"
 run "ncc-nix" bash "$ROOT/tests/gates/validate-ncc-nix.sh"
 run "ncc-assistant-python" bash "$ROOT/tests/gates/validate-ncc-assistant-python.sh"
+# install-wizard Python suite — mixed bare-pytest/unittest style, so a wrapper
+# script with required pytest (unittest discover alone would skip the bare functions).
+run "install-wizard-python" bash "$ROOT/tests/gates/validate-install-wizard-python.sh"
 # nixos-control-center module guards — plain unittest (stdlib only), no wrapper script.
 run "nixos-control-center" python3 -m unittest discover -s "$ROOT/tests/nixos-control-center" -p "test_*.py"
 # nixify module guards — plain unittest (stdlib only), no wrapper script.
@@ -44,6 +48,9 @@ run "nixify" python3 -m unittest discover -s "$ROOT/tests/nixify" -p "test_*.py"
 # PYTHONDONTWRITEBYTECODE: the suite import-loads watch.py out of the nixos/ tree —
 # bytecode written here would be runtime junk riding the next `system-update --local` copy.
 run "system-manager" env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s "$ROOT/tests/system-manager" -p "test_*.py"
+# packages module guard — plain unittest (stdlib only), no wrapper script.
+# PYTHONDONTWRITEBYTECODE: the suite import-loads intent_store.py out of the nixos/ tree.
+run "packages" env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s "$ROOT/tests/packages" -p "test_*.py"
 run "stack-health" bash "$ROOT/tests/gates/validate-stack-health.sh"
 
 if [[ "${SKIP_GUI:-}" != "1" ]]; then

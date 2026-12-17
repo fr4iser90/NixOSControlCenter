@@ -37,6 +37,7 @@ bash tests/run-gates.sh
 # or:
 bash tests/gates/validate-ncc-nix.sh              # Nix integrity + catalog invariants
 bash tests/gates/validate-ncc-assistant-python.sh # assistant Python suite (needs pytest)
+bash tests/gates/validate-install-wizard-python.sh # install-wizard Python suite (needs pytest)
 bash tests/gui/validate-gui-python.sh             # GUI Python (required in run-gates)
 ```
 
@@ -96,6 +97,27 @@ look repository-shaped — *is this path inside a repo*, *what does the floor re
 environment did the child get* — are served by a plain directory plus a stub executable on `PATH`,
 which is what `test_gh_credential_v1.py` does for both `gh` and `git`.
 
+### install-wizard Python suite
+
+Mixed bare pytest functions (`test_remote_*`) + unittest classes over
+[`nixos/core/management/install-wizard`](nixos/core/management/install-wizard)
+— wizard logic (options SSOT), device discovery, preflight, remote
+deploy/preflight/gate checks. Gated by
+`gates/validate-install-wizard-python.sh`; **pytest is required** for the same
+reason as the assistant suite — with unittest alone the bare functions would
+never run and the gate would report green.
+
+`test_wizard_logic.py` consumes the packaged install script tree: on first use
+it `nix-build`s `scripts/default.nix` (with the real discovery helpers from
+`module-manager/lib/module-config.nix`, the same contract as `commands.nix`)
+unless `SCRIPT_ROOT` (or `NCC_EXPORT_OPTIONS`) already points at a tree with
+`ui/gui/export-options.sh`. Interpreter override: `NCC_INSTALL_WIZARD_PYTHON`.
+The suite runs with `PYTHONDONTWRITEBYTECODE=1` — it import-loads modules out
+of the `nixos/` tree, and stray bytecode would ship with the next deploy copy.
+
+The heavy `.nix`/`.sh` suites in `tests/install-wizard/` (installer-full,
+docker-mode, remote dry-runs, …) stay **soft/optional** — see below.
+
 ### PySide6 / Qt tests
 
 NCC does **not** install PySide6 on system `python3`. The GUI uses a dedicated
@@ -112,6 +134,7 @@ Skip nix-build: `NCC_GUI_SKIP_NIX_PYTHON=1` (Qt tests skip; AST/smokes still run
 | `gates/validate-ncc-nix.sh` | bash-in-nix, layer, migrations, wizard packaging, options SSOT, imports, prebuild + **imported config.nix** eval, **GUI catalog**, **module shape**, **AI packs**, **CLI/GUI surfaces** |
 | `gui/validate-gui-python.sh` | page smoke, argv, fs_status, session_ux, hot-path; optional soak |
 | `gates/validate-ncc-assistant-python.sh` | grant ladder, wrapper env (narrow-only, defaults not verdicts), notify wiring, companion probes |
+| `gates/validate-install-wizard-python.sh` | wizard logic vs packaged options SSOT, device discovery, preflight, remote deploy/gate checks (pytest required) |
 | `gates/validate-assistant-layout.sh` | assistant tree: no `python/`/`ncc_assistant/`/`assistant/`, exact module package set, `$out` + site-root staging Soll-Menge, stdlib shadow + `sys.path` ban, `data/` catalog-only and complete, catalog loaders still load **from this tree's `data/`**, one entrypoint + `--help` smoke |
 | `cli-formatter/validate-cli.sh` | Soft / optional — formatter/ANSI extras (`doc/cli.md` already hard-gated) |
 
@@ -158,7 +181,7 @@ Pre-commit runs `scripts/ensure-commit-docs.py` before the gates. Module code co
 | Suite | When |
 |-------|------|
 | `NCC_GUI_SOAK=1` | Long GUI soak |
-| `tests/install-wizard/*` heavy | Before remote install changes |
+| `tests/install-wizard/*` heavy (`.nix`/`.sh` suites; the Python suite is hard-gated) | Before remote install changes |
 | `tests/hardware/jetson/*` | Jetson flake extras |
 | `tests/ai-workspace-training/` | GPU bench — **not** a deploy gate |
 
@@ -191,3 +214,5 @@ Pre-commit runs `scripts/ensure-commit-docs.py` before the gates. Module code co
 | Wrapper overwrites what a schedule unit declared | `test_wrapper_grant_env_v1.py` |
 | Gate pops desktop bubbles / hangs on `--wait` | `test_desktop_quiet_gate_v1.py` |
 | Runtime bytecode (`__pycache__`/`*.pyc`) re-deployed with the tree | `system-manager/test_update_tree_hygiene.py` + `gui/test_push_tree_runtime_junk.py` |
+| Wizard logic drifts from packaged options SSOT (script tree) | `gates/validate-install-wizard-python.sh` |
+| Store-package intent matching breaks (packages module) | `tests/packages` discover line in `run-gates.sh` |
