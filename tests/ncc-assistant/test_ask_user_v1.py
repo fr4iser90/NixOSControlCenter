@@ -10,6 +10,7 @@ into the blocked worker; no interactive surface means a clear error, never a han
 from __future__ import annotations
 
 import sys
+import tempfile
 import threading
 import unittest
 from pathlib import Path
@@ -28,9 +29,13 @@ from core.runtime.runtime import (  # noqa: E402
 )
 from core.runtime.session import ChatSession  # noqa: E402
 
+# Per-run unique (audit shared-tmp-test-path): parallel gate runs share /tmp,
+# so a fixed root lets concurrent runs read each other's state.
+_TEST_ROOT = Path(tempfile.mkdtemp(prefix="ncc-assistant-ask-test-"))
+
 
 def _settings(**over) -> Settings:
-    root = Path("/tmp/ncc-assistant-ask-test")
+    root = _TEST_ROOT
     base = dict(
         root=root,
         knowledge_root=root / "knowledge",

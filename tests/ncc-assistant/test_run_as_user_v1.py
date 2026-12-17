@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -184,7 +185,9 @@ def _eval(
         "users": users,
         "expr": expr,
     }
-    path = Path("/tmp/ncc-run-as-user-eval.nix")
+    # Unique per call (audit shared-tmp-test-path): parallel gate runs share /tmp,
+    # so a fixed eval file lets concurrent runs evaluate each other's config.
+    path = Path(tempfile.mkdtemp(prefix="ncc-run-as-user-eval-")) / "eval.nix"
     path.write_text(nix, encoding="utf-8")
     proc = subprocess.run(
         ["nix-instantiate", "--eval", "--strict", "--json", str(path)],

@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -371,8 +372,9 @@ def _nix_budget_env(host_budget: str, schedule_budget: str) -> dict:
         f"{schedule_budget} k) (attrNames budgetKeys);\n"
         "in { env = env; overreach = loud; }\n"
     )
-    path = Path("/tmp/ncc-budget-block-eval.nix")
-    path.parent.mkdir(parents=True, exist_ok=True)
+    # Unique per call (audit shared-tmp-test-path): parallel gate runs share /tmp,
+    # so a fixed eval file lets concurrent runs evaluate each other's config.
+    path = Path(tempfile.mkdtemp(prefix="ncc-budget-block-eval-")) / "eval.nix"
     path.write_text(nix, encoding="utf-8")
     out = subprocess.run(
         ["nix-instantiate", "--eval", "--strict", "--json", str(path)],

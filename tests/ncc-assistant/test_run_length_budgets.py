@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -23,8 +24,13 @@ from core.runtime.agent import AgentRunner, AgentSettings, run_agent  # noqa: E4
 from core.runtime.session import ChatSession  # noqa: E402
 
 
+# Per-run unique (audit shared-tmp-test-path): parallel gate runs share /tmp,
+# so a fixed root lets concurrent runs read each other's state.
+_TEST_ROOT = Path(tempfile.mkdtemp(prefix="ncc-assistant-run-length-"))
+
+
 def _settings(**over) -> Settings:
-    root = Path("/tmp/ncc-assistant-test")
+    root = _TEST_ROOT
     base = dict(
         root=root,
         knowledge_root=root / "knowledge",

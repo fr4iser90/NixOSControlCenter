@@ -29,9 +29,13 @@ from core.runtime import history  # noqa: E402
 from core.runtime import llm as llm_mod  # noqa: E402
 from core.runtime.session import ChatSession  # noqa: E402
 
+# Per-run unique (audit shared-tmp-test-path): parallel gate runs share /tmp,
+# so a fixed root lets concurrent runs read each other's state.
+_TEST_ROOT = Path(tempfile.mkdtemp(prefix="ncc-assistant-chat-switch-"))
+
 
 def _settings(*, api: str = "openai-compatible", endpoint: str = "http://127.0.0.1:9/v1") -> Settings:
-    root = Path("/tmp/ncc-assistant-test")
+    root = _TEST_ROOT
     return Settings(
         root=root,
         knowledge_root=root / "knowledge",

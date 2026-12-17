@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from contextlib import contextmanager
 from pathlib import Path
@@ -30,6 +31,10 @@ from core.runtime.llm import LLMError  # noqa: E402
 from core.policy.permissions import ENV_ACTOR  # noqa: E402
 
 CONFIG_KEYS = ("NOTIFY_ENABLE", "NOTIFY_TIMEOUT_SEC", "NOTIFY_ON_TIMEOUT")
+
+# Per-run unique (audit shared-tmp-test-path): parallel gate runs share /tmp,
+# so a fixed XDG_CONFIG_HOME lets concurrent runs read each other's state.
+_TEST_ROOT = Path(tempfile.mkdtemp(prefix="ncc-assistant-notify-test-"))
 
 
 @contextmanager
@@ -170,7 +175,7 @@ class RunPathTests(unittest.TestCase):
     """The interception lives in AgentRunner.run(), so every finalize path is covered once."""
 
     def _drive(self, *, actor="schedule", start="1", end=None, fake=_finished_iter, cancel=False):
-        root = Path("/tmp/ncc-assistant-notify-test")
+        root = _TEST_ROOT
         env = {ENV_ACTOR: actor, "NOTIFY_ON_SCHEDULE_START": start, "XDG_CONFIG_HOME": str(root)}
         if end is not None:
             env["NOTIFY_ON_JOB_END"] = end

@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -78,8 +79,9 @@ in {
 
 def _eval(cfg: str, expr: str, case: str):
     nix = TEMPLATE % {"cfg": cfg, "module": str(SCHEDULES_NIX), "mm": str(MODULE_MANAGER), "expr": expr}
-    path = Path("/tmp/ncc-schedule-grant-eval.nix")
-    path.parent.mkdir(parents=True, exist_ok=True)
+    # Unique per call (audit shared-tmp-test-path): parallel gate runs share /tmp,
+    # so a fixed eval file lets concurrent runs evaluate each other's config.
+    path = Path(tempfile.mkdtemp(prefix="ncc-schedule-grant-eval-")) / "eval.nix"
     path.write_text(nix, encoding="utf-8")
     proc = subprocess.run(
         ["nix-instantiate", "--eval", "--strict", "--json", str(path)],
