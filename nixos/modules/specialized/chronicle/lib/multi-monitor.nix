@@ -52,13 +52,26 @@ EOF
         echo "]" >> "$monitors_json"
         
       elif [ "$backend" = "wayland" ]; then
-        # Wayland: Use wlr-randr or swaymsg
+        # Wayland: monitor-geometry detection is a deliberate stub.
+        #
+        # The wlr-randr branch below intentionally writes an empty monitor
+        # list: parsing wlr-randr's plain-text output is not implemented,
+        # and the swaymsg fallback below stores raw compositor JSON, which
+        # uses a different schema than the monitors.json produced by the
+        # X11 branch. The consumers of monitors.json in this library
+        # (get_window_monitor, capture_monitor_screenshot) only implement
+        # X11 today, and this library is not wired into the generated
+        # chronicle script yet (scripts/main.nix pulls utils/privacy/state/
+        # validators only), so a parser here would not change any behavior.
+        #
+        # Completing Wayland support is feature work: parse wlr-randr or
+        # hyprctl monitors output into the X11 monitors.json schema (name,
+        # width, height, offset_x, offset_y, geometry, primary), add a
+        # Wayland window lookup to get_window_monitor, and wire this
+        # snippet into scripts/main.nix.
         if command -v wlr-randr &> /dev/null; then
-          log "Detecting monitors via wlr-randr"
-          # Parse wlr-randr output
-          # This is a simplified version - full implementation would parse all output
+          log_warn "Wayland monitor detection not implemented; wlr-randr output is not parsed"
           echo "[]" > "$monitors_json"
-          # TODO: Parse wlr-randr output properly
         elif command -v swaymsg &> /dev/null; then
           log "Detecting monitors via swaymsg"
           ${pkgs.sway}/bin/swaymsg -t get_outputs > "$monitors_json"
