@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Channel handling on synced sources no longer rewrites `/etc/nixos/flake.nix`: the repo owns the pin, and a host-side bump was overwritten by the next sync. `ncc system update` now reports a newer upstream stable with repo-bump guidance (merge the release-check PR or commit the flake bump), `--with-channels` acknowledges that instead of sesting the host pin, and the dedicated `ncc system update-channels` action keeps full capability for standalone hosts.
 
+### Fixed
+- TUI: the module list now refreshes after an enable/disable operation completes, instead of staying stale until a manual refresh.
+
 ## [1.0.0] - 2025-12-09
 
 ### Added
