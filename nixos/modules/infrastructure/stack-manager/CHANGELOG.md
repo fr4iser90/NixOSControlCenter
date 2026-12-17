@@ -17,6 +17,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ncc homelab list-containers` / `list-ports` / `list-domains` for inventory
 - Homelab Domain GUI: overview form + containers, ports, domains, stacks lists
 
+## [2.0.0] - 2026-08-20
+
+Module renamed from `homelab-manager` to `stack-manager` (cross-module rename
+migration `plan-homelab-rename-v1`, commit `49e2b85f`); scope broadened from
+homelab-only management to homelab + compute catalog profiles. `_version`
+moved `1.0.0` → `2.0.0`. This heading was missing until this changelog
+repair: the rename commit carried the changelog over unchanged.
+
+### Changed
+- Options: added `catalog` (external stack catalog repo: `repoUrl` / `ref` /
+  `installRoot`) and `profiles` (catalog profiles managed on the host);
+  `stacks` is kept as legacy/advanced explicit entries; the `swarm` option
+  description now notes that compute profiles never use Swarm.
+- CLI: new `ncc stacks` command family — `status [--json]`, `fetch`, `init`
+  (init-homelab / init-compute via `--profile`), `ops`, `swarm`,
+  `list-stacks` / `list-containers` / `list-ports` / `list-domains`, `--gui`,
+  `manager` (TUI); `ncc homelab` remains as an alias.
+- Handlers: `homelab-create` / `homelab-fetch` replaced by `stacks-create` /
+  `stacks-fetch`; the `homelab-delete`, `homelab-status` and `homelab-update`
+  handlers were removed; `lib/homelab-utils` became `lib/stacks-utils`;
+  `commands.nix` and `config.nix` were rewritten around the catalog/profile
+  model.
+
 ## [1.0.0] - 2025-12-09
 
 ### Added
