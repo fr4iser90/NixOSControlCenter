@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+- `doc/cli.md`: added a "Surface ownership (TUI parity)" section recording
+  the deliberate no-TUI design — the entry rejects `--tui` (exit 2), the GUI
+  is a frontend for the same CLI (every tab maps 1:1 to `packages
+  search/resolve/try/categories`, `add/remove/list [--system]`, `module
+  …`), and the TUI engine has no fallbacks (a wrapper without Go files is
+  dead code). Audit TUI-parity findings for this module are design
+  baseline, not gaps.
+
 ## [1.0.0] - 2025-12-09
 
 ### Added
