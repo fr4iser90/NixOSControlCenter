@@ -4,7 +4,7 @@
      Backlog ist eine Funktion des Repo-Zustands: behobene Items verschwinden.
      Festgehackte Items nach docs/roadmap/deferred.md (Item-ID in Backticks). -->
 
-Generated: 2026-12-17 15:32 UTC · Commit: `338e4ac5` · Module: 26 · Offene Items: 10 · Deferred: 9
+Generated: 2026-12-17 16:00 UTC · Commit: `979fcd63` · Module: 26 · Offene Items: 0 · Deferred: 15
 
 ## Bekannte Ausnahmen (bewusst nicht gescort — Owner-Entscheidung nötig)
 
@@ -14,66 +14,26 @@ Generated: 2026-12-17 15:32 UTC · Commit: `338e4ac5` · Module: 26 · Offene It
 
 | # | Score | Modul | Kategorie | Befund | Nächster Schritt | ID |
 |---|-------|-------|-----------|--------|------------------|----|
-| 1 | 7 | `cli-registry` | `tui-stub-wrapper` | cli-registry: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub) | Entweder ui/tui/*.go liefern (funktionale TUI), oder Wrapper + Import entfernen und das No-TUI-Design in doc/cli.md dokumentieren (Muster der deferred-TUI-Policy-Items). | `cli-registry/tui-stub-wrapper/ui-tui-default-nix` |
-| 2 | 7 | `desktop` | `tui-stub-wrapper` | desktop: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub) | Entweder ui/tui/*.go liefern (funktionale TUI), oder Wrapper + Import entfernen und das No-TUI-Design in doc/cli.md dokumentieren (Muster der deferred-TUI-Policy-Items). | `desktop/tui-stub-wrapper/ui-tui-default-nix` |
-| 3 | 7 | `lock-manager` | `tui-stub-wrapper` | lock-manager: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub) | Entweder ui/tui/*.go liefern (funktionale TUI), oder Wrapper + Import entfernen und das No-TUI-Design in doc/cli.md dokumentieren (Muster der deferred-TUI-Policy-Items). | `lock-manager/tui-stub-wrapper/ui-tui-default-nix` |
-| 4 | 7 | `network` | `tui-stub-wrapper` | network: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub) | Entweder ui/tui/*.go liefern (funktionale TUI), oder Wrapper + Import entfernen und das No-TUI-Design in doc/cli.md dokumentieren (Muster der deferred-TUI-Policy-Items). | `network/tui-stub-wrapper/ui-tui-default-nix` |
-| 5 | 7 | `user` | `tui-stub-wrapper` | user: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub) | Entweder ui/tui/*.go liefern (funktionale TUI), oder Wrapper + Import entfernen und das No-TUI-Design in doc/cli.md dokumentieren (Muster der deferred-TUI-Policy-Items). | `user/tui-stub-wrapper/ui-tui-default-nix` |
-| 6 | 7 | `vm` | `tui-stub-wrapper` | vm: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub) | Entweder ui/tui/*.go liefern (funktionale TUI), oder Wrapper + Import entfernen und das No-TUI-Design in doc/cli.md dokumentieren (Muster der deferred-TUI-Policy-Items). | `vm/tui-stub-wrapper/ui-tui-default-nix` |
-| 7 | 6 | `network` | `dead-lib-file` | network: lib/wifi-secrets.nix wird von keiner Datei im Repo referenziert | Verdrahten oder löschen (Löschen = Migration/CHANGELOG-Pflicht); als Roadmap-Ziel stehengelassen? dann in doc/ kennzeichnen. | `network/dead-lib-file/core-base-network-lib-wifi-secrets-nix` |
-| 8 | 6 | `system-manager` | `dead-lib-file` | system-manager: lib/user-path-helper.nix wird von keiner Datei im Repo referenziert | Verdrahten oder löschen (Löschen = Migration/CHANGELOG-Pflicht); als Roadmap-Ziel stehengelassen? dann in doc/ kennzeichnen. | `system-manager/dead-lib-file/core-management-system-manager-lib-user-path-hel` |
-| 9 | 5 | `ncc-assistant` | `runtime-junk` | ncc-assistant: 41 *.pyc-Datei(en) unter nixos/ (Runtime-Müll) | Löschen und prüfen, ob der Deploy-Pfad (ncc system-update) __pycache__/*.pyc ausschließt — gitignore schützt die working-tree-Kopie nicht. | `ncc-assistant/runtime-junk/modules-specialized-ncc-assistant-widgets-pycach` |
-| 10 | 5 | `system-manager` | `runtime-junk` | system-manager: 2 *.pyc-Datei(en) unter nixos/ (Runtime-Müll) | Löschen und prüfen, ob der Deploy-Pfad (ncc system-update) __pycache__/*.pyc ausschließt — gitignore schützt die working-tree-Kopie nicht. | `system-manager/runtime-junk/core-management-system-manager-ui-gui-pycache-pa` |
 
 ## Alle Items nach Modul
 
-### cli-registry
-- **[7]** tui-stub-wrapper: cli-registry: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub) — `ui/tui/default.nix`
-  - Aktion: Entweder ui/tui/*.go liefern (funktionale TUI), oder Wrapper + Import entfernen und das No-TUI-Design in doc/cli.md dokumentieren (Muster der deferred-TUI-Policy-Items).
-
-### desktop
-- **[7]** tui-stub-wrapper: desktop: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub) — `ui/tui/default.nix`
-  - Aktion: Entweder ui/tui/*.go liefern (funktionale TUI), oder Wrapper + Import entfernen und das No-TUI-Design in doc/cli.md dokumentieren (Muster der deferred-TUI-Policy-Items).
-
-### lock-manager
-- **[7]** tui-stub-wrapper: lock-manager: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub) — `ui/tui/default.nix`
-  - Aktion: Entweder ui/tui/*.go liefern (funktionale TUI), oder Wrapper + Import entfernen und das No-TUI-Design in doc/cli.md dokumentieren (Muster der deferred-TUI-Policy-Items).
-
-### ncc-assistant
-- **[5]** runtime-junk: ncc-assistant: 41 *.pyc-Datei(en) unter nixos/ (Runtime-Müll) — `modules/specialized/ncc-assistant/widgets/__pycache__/github_agent_panel.cpython-313.pyc; modules/specialized/ncc-assistant/companion/__pycache__/__init__.cpython-313.pyc; modules/specialized/ncc-assistant/companion/__pycache__/window.cpython-313.pyc`
-  - Aktion: Löschen und prüfen, ob der Deploy-Pfad (ncc system-update) __pycache__/*.pyc ausschließt — gitignore schützt die working-tree-Kopie nicht.
-
-### network
-- **[7]** tui-stub-wrapper: network: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub) — `ui/tui/default.nix`
-  - Aktion: Entweder ui/tui/*.go liefern (funktionale TUI), oder Wrapper + Import entfernen und das No-TUI-Design in doc/cli.md dokumentieren (Muster der deferred-TUI-Policy-Items).
-- **[6]** dead-lib-file: network: lib/wifi-secrets.nix wird von keiner Datei im Repo referenziert — `core/base/network/lib/wifi-secrets.nix`
-  - Aktion: Verdrahten oder löschen (Löschen = Migration/CHANGELOG-Pflicht); als Roadmap-Ziel stehengelassen? dann in doc/ kennzeichnen.
-
-### system-manager
-- **[6]** dead-lib-file: system-manager: lib/user-path-helper.nix wird von keiner Datei im Repo referenziert — `core/management/system-manager/lib/user-path-helper.nix`
-  - Aktion: Verdrahten oder löschen (Löschen = Migration/CHANGELOG-Pflicht); als Roadmap-Ziel stehengelassen? dann in doc/ kennzeichnen.
-- **[5]** runtime-junk: system-manager: 2 *.pyc-Datei(en) unter nixos/ (Runtime-Müll) — `core/management/system-manager/ui/gui/__pycache__/page.cpython-313.pyc; core/management/system-manager/components/update-watcher/__pycache__/watch.cpython-313.pyc`
-  - Aktion: Löschen und prüfen, ob der Deploy-Pfad (ncc system-update) __pycache__/*.pyc ausschließt — gitignore schützt die working-tree-Kopie nicht.
-
-### user
-- **[7]** tui-stub-wrapper: user: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub) — `ui/tui/default.nix`
-  - Aktion: Entweder ui/tui/*.go liefern (funktionale TUI), oder Wrapper + Import entfernen und das No-TUI-Design in doc/cli.md dokumentieren (Muster der deferred-TUI-Policy-Items).
-
-### vm
-- **[7]** tui-stub-wrapper: vm: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub) — `ui/tui/default.nix`
-  - Aktion: Entweder ui/tui/*.go liefern (funktionale TUI), oder Wrapper + Import entfernen und das No-TUI-Design in doc/cli.md dokumentieren (Muster der deferred-TUI-Policy-Items).
-
 ## Deferred (nicht neu picken, solange sich nichts ändert)
 
+- `desktop/tui-stub-wrapper/ui-tui-default-nix` — desktop: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub)
 - `hardware/tui-parity-missing/hardware-gui-fl-che-ohne-tui-parit-t` — hardware: GUI-Fläche ohne TUI-Parität
 - `hyprland/tui-parity-missing/hyprland-gui-fl-che-ohne-tui-parit-t` — hyprland: GUI-Fläche ohne TUI-Parität
+- `network/tui-stub-wrapper/ui-tui-default-nix` — network: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub)
 - `packages/tui-parity-missing/packages-gui-fl-che-ohne-tui-parit-t` — packages: GUI-Fläche ohne TUI-Parität
+- `user/tui-stub-wrapper/ui-tui-default-nix` — user: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub)
+- `cli-registry/tui-stub-wrapper/ui-tui-default-nix` — cli-registry: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub)
 - `install-wizard/tui-parity-missing/install-wizard-gui-fl-che-ohne-tui-parit-t` — install-wizard: GUI-Fläche ohne TUI-Parität
 - `module-manager/todo-markers/ui-tui-update-go-217-ui-tui-update-go-228` — module-manager: 2 TODO/FIXME/HACK-Marker offen
 - `system-manager/todo-markers/ui-tui-update-go-217-ui-tui-update-go-228-handle` — system-manager: 6 TODO/FIXME/HACK-Marker offen
+- `vm/tui-stub-wrapper/ui-tui-default-nix` — vm: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub)
 - `ssh-manager/todo-markers/ui-tui-update-go-217-ui-tui-update-go-228-client` — ssh-manager: 4 TODO/FIXME/HACK-Marker offen
 - `ncc-assistant/tui-parity-missing/ncc-assistant-gui-fl-che-ohne-tui-parit-t` — ncc-assistant: GUI-Fläche ohne TUI-Parität
 - `nixify/todo-markers/iso-builder-base-iso-patched-nix-22` — nixify: 1 TODO/FIXME/HACK-Marker offen
+- `lock-manager/tui-stub-wrapper/ui-tui-default-nix` — lock-manager: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub)
 
 ## Coverage-Snapshot (informativ, nicht gescort)
 
