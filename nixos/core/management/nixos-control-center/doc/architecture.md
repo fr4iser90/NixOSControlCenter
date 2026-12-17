@@ -15,7 +15,6 @@ nixos-control-center/
 ├── options.nix                  # Configuration options
 ├── config.nix                   # Implementation logic
 ├── template-config.nix          # Default configuration template
-├── commands.nix                 # CLI commands
 ├── api.nix                     # API definition
 ├── api/                         # API components
 ├── components/                  # NCC components
