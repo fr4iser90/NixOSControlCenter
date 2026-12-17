@@ -260,6 +260,30 @@ def check_module(mod: str, path: Path, layer: str, findings: list[Finding]) -> N
                 "GUI-Page nachziehen oder TUI als absichtlichen Sole-Zug dokumentieren.",
             ))
 
+    # --- TUI stub wrappers (audit-extension) --------------------------------------
+    # tui-engine's buildDomainTui/buildRootTui (lib/domain-tui.nix) require real
+    # Go sources (model.go/view.go/update.go) and fall back to an `exit 1` stub
+    # otherwise. If a module's own .nix files import ui/tui/default.nix while the
+    # module ships no Go sources, enabling the TUI hands users a broken surface —
+    # distinct from the documented no-TUI designs (those have no ui/tui at all).
+    tui_default = path / "ui" / "tui" / "default.nix"
+    if tui_default.exists():
+        go_present = any((path / "ui" / "tui" / g).exists()
+                         for g in ("model.go", "view.go", "update.go"))
+        if not go_present:
+            imported = any(
+                re.search(r"ui/tui/default\.nix", text)
+                for p, text in texts.items()
+                if p.suffix == ".nix" and p != tui_default
+            )
+            if imported:
+                findings.append(Finding(
+                    mod, "tui-stub-wrapper", 7,
+                    f"{mod}: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub)",
+                    "Entweder ui/tui/*.go liefern (funktionale TUI), oder Wrapper + Import entfernen und das No-TUI-Design in doc/cli.md dokumentieren (Muster der deferred-TUI-Policy-Items).",
+                    detail=str(tui_default.relative_to(path)),
+                ))
+
     # --- AI pack ----------------------------------------------------------------
     if not (path / "ai" / "manifest.nix").exists():
         findings.append(Finding(
@@ -350,6 +374,79 @@ def check_tests_coverage(mods, tests_dir: Path, findings: list[Finding]) -> None
             ))
 
 
+def check_runtime_junk(nixos: Path, mods, findings: list[Finding]) -> None:
+    """*.pyc under nixos/ are gitignored (0 tracked) but ship with
+    `ncc system-update --local` because the deploy copies the working tree —
+    .gitignore does not protect the nix path copy. Real cleanup item."""
+    mod_roots = {p: name for name, p, _ in mods}
+
+    def owner_of(p: Path) -> str:
+        for parent in [p, *p.parents]:
+            if parent in mod_roots:
+                return mod_roots[parent]
+        rel = p.relative_to(nixos)
+        return rel.parts[0] if rel.parts else "nixos"
+
+    junk: dict[str, list[str]] = {}
+    for dirpath, _dirnames, filenames in os.walk(nixos):
+        for fn in filenames:
+            if fn.endswith(".pyc"):
+                p = Path(dirpath) / fn
+                junk.setdefault(owner_of(p), []).append(str(p.relative_to(nixos)))
+    for owner, paths in sorted(junk.items()):
+        findings.append(Finding(
+            owner, "runtime-junk", 5,
+            f"{owner}: {len(paths)} *.pyc-Datei(en) unter nixos/ (Runtime-Müll)",
+            "Löschen und prüfen, ob der Deploy-Pfad (ncc system-update) __pycache__/*.pyc ausschließt — gitignore schützt die working-tree-Kopie nicht.",
+            detail="; ".join(paths[:3]),
+        ))
+
+
+def check_dead_lib_files(repo: Path, nixos: Path, mods, findings: list[Finding]) -> None:
+    """lib/*.nix that no other file anywhere in the repo references (any file
+    type, conservative: any mention counts) is dead code shipping in the deploy
+    tree. File-level only — attribute-level dead code inside an imported lib
+    (e.g. chronicle multiMonitorSupport) is out of scope and tracked as owner
+    decisions in deferred.md."""
+    mod_roots = {p: name for name, p, _ in mods}
+    lib_files = sorted(nixos.rglob("lib/*.nix"))
+    if not lib_files:
+        return
+    # One repo-wide pass; skip VCS/tooling dirs AND docs/roadmap — the loop's
+    # own bookkeeping (backlog/rounds/deferred) mentions item names and would
+    # otherwise blind the conservative "any mention counts" reference check.
+    others: list[tuple[Path, str]] = []
+    skip_dirs = {".git", ".qwen", ".pytest_cache", ".cocoindex_code", "node_modules"}
+    for dirpath, dirnames, filenames in os.walk(repo):
+        dirnames[:] = [d for d in dirnames if d not in skip_dirs]
+        if "roadmap" in Path(dirpath).relative_to(repo).parts:
+            continue
+        for fn in filenames:
+            p = Path(dirpath) / fn
+            try:
+                if p.stat().st_size > MAX_FILE_BYTES:
+                    continue
+                others.append((p, p.read_text(encoding="utf-8", errors="replace")))
+            except OSError:
+                continue
+    for lib in lib_files:
+        stem = lib.stem
+        referenced = any(
+            p != lib and stem in text for p, text in others
+        )
+        if referenced:
+            continue
+        owner = next((mod_roots[r] for r in [lib, *lib.parents] if r in mod_roots), None)
+        if owner is None:
+            continue
+        findings.append(Finding(
+            owner, "dead-lib-file", 6,
+            f"{owner}: lib/{lib.name} wird von keiner Datei im Repo referenziert",
+            "Verdrahten oder löschen (Löschen = Migration/CHANGELOG-Pflicht); als Roadmap-Ziel stehengelassen? dann in doc/ kennzeichnen.",
+            detail=str(lib.relative_to(nixos)),
+        ))
+
+
 def coverage_snapshot(nixos: Path) -> dict:
     snap: dict = {}
     env_dir = nixos / "core/base/desktop/components/environments"
@@ -432,6 +529,8 @@ def main() -> int:
     for mod, path, layer in mods:
         check_module(mod, path, layer, findings)
     check_tests_coverage(mods, repo / "tests", findings)
+    check_runtime_junk(nixos, mods, findings)
+    check_dead_lib_files(repo, nixos, mods, findings)
     findings = aggregate(findings)
 
     deferred = parse_deferred(repo)
