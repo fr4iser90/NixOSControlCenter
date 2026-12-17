@@ -619,7 +619,12 @@ def parse_deferred(repo: Path) -> set[str]:
         return set()
     ids = set()
     for line in read_text(f).splitlines():
-        for m in re.finditer(r"`([^`]+/[^`]+/[^`]+)`", line):
+        # Documented format: "- `<item-id>` — reason". Only the line-leading
+        # id counts; backticks in the reason text (paths, code) are not ids.
+        # The old finditer required two slashes and silently dropped shorter
+        # ids like `system-manager/empty-source-file`.
+        m = re.match(r"^\s*-\s*`([^`]+/[^`]+)`", line)
+        if m:
             ids.add(m.group(1))
     return ids
 
