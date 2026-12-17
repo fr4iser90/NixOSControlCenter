@@ -15,10 +15,7 @@ nixos-control-center/
 ├── options.nix                  # Configuration options
 ├── config.nix                   # Implementation logic
 ├── template-config.nix          # Default configuration template
-├── api.nix                     # API definition
-├── api/                         # API components
-├── components/                  # NCC components
-└── gui-architecture.md          # GUI architecture documentation
+└── api.nix                      # API definition
 ```
 
 ## Design Decisions
