@@ -19,6 +19,7 @@ The AI Workspace module provides comprehensive AI development and deployment cap
 For detailed documentation, see:
 - [Architecture](./doc/architecture.md) - System architecture and design decisions
 - [Usage Guide](./doc/usage.md) - Detailed usage examples and best practices
+- [CLI contract](./doc/cli.md) - Deliberate no-CLI design (NixOS options only)
 
 ## Related Components
 
