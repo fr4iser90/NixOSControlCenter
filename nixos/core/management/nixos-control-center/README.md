@@ -12,7 +12,10 @@ The NixOS Control Center (NCC) module is a **core module** that is always active
 - **Main CLI**: Provides the `ncc` command
 - **Command Orchestration**: Orchestrates commands from all modules
 - **Dangerous Operations**: Warning system for dangerous commands
-- **API Access**: API for other modules to interact with NCC
+- **API Facet**: internal `api` option re-exporting the `cli-formatter` /
+  `cli-registry` peer APIs (`formatter` / `registry` / `format`) — see
+  [API Reference](./doc/api.md); peers normally call `getModuleApi` on the
+  owning module directly
 - **Integration**: Integrates all modules into unified interface
 
 ## Documentation
@@ -23,7 +26,7 @@ For detailed documentation, see:
 - [GUI Architecture](./doc/gui-architecture.md) - Desktop UI direction (Qt/PySide6)
 - [Architecture](./doc/architecture.md) - System architecture and design decisions
 - [Usage Guide](./doc/usage.md) - Detailed usage examples and best practices
-- [API Reference](./doc/api.md) - Complete API documentation
+- [API Reference](./doc/api.md) - The module's actual (small) API surface
 - [CLI contract](./doc/cli.md) - Command output / formatter standards
 
 ## Related Components
