@@ -67,11 +67,13 @@ ncc system-checks
 
 **Type**: `bool`
 **Default**: `true`
-**Description**: Enable version checking (always available in Core)
-**Example**:
-```nix
-enableVersionChecker = true;
-```
+**Status**: declared, **not wired** — no code reads this option, so setting
+it (including `false`) changes nothing. Version checking is always available
+in Core: `ncc system check-versions` and `ncc system update-modules` are
+registered unconditionally (commands.nix imports
+`module-manager/handlers/module-version-check.nix` directly), and
+`ncc system check-release` comes from channel-manager. Wiring the option as
+a real switch, or removing it, is an open owner decision.
 
 ### `enableDeprecationWarnings`
 
@@ -87,11 +89,11 @@ enableDeprecationWarnings = true;
 
 **Type**: `bool`
 **Default**: `false`
-**Description**: Enable automatic updates (optional)
-**Example**:
-```nix
-enableUpdates = true;
-```
+**Status**: legacy, **not wired** — no code reads this option; update tools
+are always available instead: `ncc system update` (handlers/system-update.nix),
+`update-channels` / `check-release` (channel-manager), and the
+`components.updateWatcher.*` switches (see below). Removal is an open owner
+decision; until then treat this option as inert.
 
 ### `autoBuild`
 
