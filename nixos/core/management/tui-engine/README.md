@@ -1,19 +1,19 @@
 # TUI Engine
 
-A core NixOS Control Center module that provides a Terminal User Interface (TUI) engine for creating rich, interactive terminal interfaces. This module provides a Go-based TUI framework that modules can use to create advanced terminal interfaces.
+A core NixOS Control Center module that provides a Terminal User Interface (TUI) engine for creating rich, interactive terminal interfaces. This module is a Go-based **builder/API provider**: it builds per-module Bubble Tea binaries from the engine's runtime plus each module's own TUI Go sources.
 
 ## Overview
 
-The TUI Engine module is a **core module** that provides a comprehensive TUI framework for NixOS Control Center modules. It's built with Go and provides components for creating interactive terminal interfaces with menus, forms, tables, and more.
+The TUI Engine module is a **core module** that provides the build plumbing and runtime for NCC's terminal interfaces. It ships no menu/form/table component library — every domain module owns its `ui/tui/` Go files and builds its own isolated TUI binary via `createTuiScript`/`createTuiBinary`/`domainTui` (see [doc/api.md](./doc/api.md)).
 
 ## Features
 
-- **Optional Core Module**: Can be enabled/disabled
-- **Go-Based**: Built with Go for performance
-- **Rich Components**: Menus, forms, tables, progress bars
-- **Interactive**: Full keyboard navigation and input
-- **Module Integration**: Easy integration with other modules
-- **API Access**: Comprehensive API for TUI creation
+- **Optional Core Module**: Can be enabled/disabled (`enable`, auto off with desktop)
+- **Go-Based**: Built with Go (Bubble Tea) for performance
+- **Per-Module Isolation**: Each module builds its own TUI binary from its own `ui/tui/*.go`
+- **Panel Contract**: list/filter/details/actions/stats panels driven by script commands
+- **Module Integration**: Easy integration with other modules via discovery (`getModuleApi`)
+- **API Access**: `createTuiScript`, `createTuiBinary`, `domainTui`, `isEnabled`/`disabledHint`
 
 ## Documentation
 
