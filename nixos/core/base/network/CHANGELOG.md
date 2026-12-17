@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- `lib/wifi-secrets.nix`: dead eval-time helper that built `wifi.networks` entries from `/etc/nixos/secrets/wifi/*.psk` (orphaned since the WiFi handler switched to boot-time runtime restoration via `lib/restore-wifi-script.nix` + `lib/wifi-autoconnect-script.nix`). Nothing referenced it; saving PSKs with `ncc wifi connect` and restoring them headless is unchanged.
+
 ### Fixed
 - TUI wrapper `ui/tui/default.nix`: `moduleName`/`modulePath` resolved one level too high (`../../..` pointed at `nixos/core/base`, yielding module name "base" and an empty config/command list); now `../..` (module root), matching the vm/lock-manager template. The stats pane reports WiFi management state, declarative profile count and firewall state instead of a placeholder line (eval-time config; live runtime status still needs a native Go TUI).
 
