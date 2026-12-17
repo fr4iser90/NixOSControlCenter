@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+- `lib/multi-monitor.nix`: replaced the open Wayland detection marker with an
+  explicit limitation note. The wlr-randr branch is a deliberate stub — its
+  plain-text output is not parsed, the swaymsg fallback stores raw compositor
+  JSON (different schema than the X11 branch), and the monitors.json consumers
+  are X11-only — so the misleading "Detecting monitors via wlr-randr" log line
+  now emits a `log_warn` stating detection is not implemented. No runtime
+  behavior change for X11; the library is not wired into the generated script
+  yet.
+
+---
+
 ## [2.0.0] - 2026-01-02
 
 **PHASE 5 COMPLETE!** 🎉 Major release with enterprise-grade integration and automation.
