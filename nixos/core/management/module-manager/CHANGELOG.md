@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- TUI enable/disable no longer leaves a stale list: the `ModuleEnabledMsg`/`ModuleDisabledMsg` handlers in `ui/tui/update.go` ignored the command result, so the module list was never refreshed after a toggle. They now guard on `msg.Error` and re-run `refreshModulesCmd()`, matching the ssh-manager/system-manager refresh pattern. `ui/tui/update.go` additionally gofmt-formatted (import order, stray blank line).
+
 ### Removed
 - Dropped the stray duplicate `ui/tui/tui copy.nix`: an old copy of the TUI build script (Dec 2025) superseded by `module-manager-tui.nix` and `tui.nix`. Nothing referenced it, and as dead weight in the module tree it shipped into every deployed copy.
 
