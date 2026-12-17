@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- TUI wrapper `ui/tui/default.nix`: `moduleName`/`modulePath` resolved one level too high (`../../..` pointed at `nixos/core/base`, yielding module name "base" and an empty config/command list); now `../..` (module root), matching the vm/lock-manager template. The stats pane lists the configured user accounts instead of a placeholder line (eval-time config; live runtime status still needs a native Go TUI).
+
 ## [1.0.0] - 2025-12-09
 
 ### Added
