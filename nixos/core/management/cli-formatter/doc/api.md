@@ -21,9 +21,12 @@ Real consumer pattern: `nixos/core/base/desktop/scripts/desktop-set.nix:4,17`;
 100 `.nix` files use `getModuleApi "cli-formatter"` (grep, 2026-12).
 
 Every example in this reference was verified against the real code with a
-per-function `nix-instantiate --eval --strict` run (2026-12-17). Functions
-listed under **Known broken** exist as attributes but currently fail
-evaluation — the gates only check syntax, so these were found by real eval.
+per-function `nix-instantiate --eval --strict` run (2026-12-17, re-verified
+after the eval-bug fixes the same day). The 13 latent eval bugs measured
+2026-12-17 are fixed except the `tui.list/form/status` cluster, which is
+**parked** (fix requires a design decision — see **Known broken / parked**
+below). The gates only check syntax, so eval bugs of this class are found by
+real eval, not by the gates.
 
 ## Accessing the API
 
@@ -47,17 +50,17 @@ reference documents exactly that surface.
 | Attr | Source file | Contents |
 |------|-------------|----------|
 | `colors` | `colors.nix` | Attrset of ANSI escape **strings** (not functions): `red` `green` `yellow` `blue` `magenta` `cyan`, `light*` variants, `bold` `dim` `underline`, `reset` |
-| `text` | `core/text.nix` | Line generators: `header` `subHeader` `section` `subsection` `paragraph` `highlight` `info` `codeBlock` `keyValue` `separator` `normal` `newline` `error` (+ nested `tables.keyValue`) |
+| `text` | `core/text.nix` | Line generators: `header` `subHeader` `section` `subsection` `paragraph` `indented` `highlight` `info` `codeBlock` `keyValue` `separator` `normal` `newline` `error` (+ nested `tables.keyValue`) |
 | `layout` | `core/layout.nix` | `indent` `newline` `frame` `group` `section.main` `section.sub` `spacing.*` `separator` `container.simple` `container.titled` |
-| `lists` | `components/lists.nix` | `listItems` `bulletList` `unordered` work; `numberList` `checkList` **broken** |
-| `tables` | `components/tables.nix` | `keyValue` `compact` work; `simple` `fancy` **broken** |
-| `progress` | `components/progress.nix` | `spinner` works; `progress` `progressBar.simple` `progressBar.detailed` **broken** |
-| `boxes` | `components/boxes.nix` | `box` `mainContainer` `categoryBox` `infoBox` `searchField` `actionBar` work; `moduleDetailBox` **broken** |
+| `lists` | `components/lists.nix` | `listItems` `bulletList` `unordered` `numberList` `checkList` |
+| `tables` | `components/tables.nix` | `keyValue` `compact` `simple` `fancy` |
+| `progress` | `components/progress.nix` | `spinner` `progress` `progressBar.simple` `progressBar.detailed` |
+| `boxes` | `components/boxes.nix` | `box` `mainContainer` `categoryBox` `infoBox` `searchField` `actionBar` `moduleDetailBox` |
 | `prompts` | `interactive/prompts.nix` | `yesNo` `select` `input` `text` `prompt` `confirm` |
 | `spinners` | `interactive/spinners.nix` | `basic` `dots` `braille` `line` `withText` |
-| `fzf` | `interactive/fzf.nix` | `withPreview` `searchInterface` work; `multiSelect` `singleSelect` **broken** |
-| `menus` | `interactive/menus.nix` | `mainMenuTemplate` `withInfoBox` `statusOverviewTemplate` `navigationBar` work; `baseTemplate` `fzfInterfaceTemplate` **broken** |
-| `tui` | `interactive/tui/api.nix` | `helpers.createModuleList` `helpers.createConfirmDialog` work; `list.*` `form.*` `status.*` **broken** |
+| `fzf` | `interactive/fzf.nix` | `withPreview` `searchInterface` `multiSelect` `singleSelect` |
+| `menus` | `interactive/menus.nix` | `mainMenuTemplate` `withInfoBox` `statusOverviewTemplate` `navigationBar` `baseTemplate` `fzfInterfaceTemplate` |
+| `tui` | `interactive/tui/api.nix` | `helpers.createModuleList` `helpers.createConfirmDialog` work; `list.*` `form.*` `status.*` **parked — broken** (unbound `pkgs`, see Known broken) |
 | `messages` | `status/messages.nix` | `success` `error` `warning` `info` `loading` `detailLevel` |
 | `badges` | `status/badges.nix` | `badge` `success` `error` `warning` `info` `debug` |
 
@@ -127,7 +130,7 @@ All take the shown arguments and return bash `printf` lines:
 | `newline` | String (not a function) | `printf '\n'` |
 | `error` | `text: String → String` | red text |
 | `tables.keyValue` | `key: String → value: String → String` | indented cyan-key variant |
-| `indented` | `level: Int → text: String → String` | **broken** — see Known broken |
+| `indented` | `level: Int → text: String → String` | `level`×2-space prefix (via `replicate`) |
 
 ```nix
 ui.text.section "Options"
@@ -161,8 +164,8 @@ ui.layout.container.titled "Status" "System is running"
 | `listItems` | `color: String → items: [String] → String` | colored `  - item` lines |
 | `bulletList` | `items: [String] → String` | `  • item` lines |
 | `unordered` | `color: String → items: [String] → String` | colored `  • item` lines |
-| `numberList` | `items: [String] → String` | **broken** — `lib.elemIndex` does not exist |
-| `checkList` | `items: [String] → checked: [Int] → String` | **broken** — same |
+| `numberList` | `items: [String] → String` | `  1. item` lines (local `elemIndex` helper — nixpkgs lib has none) |
+| `checkList` | `items: [String] → checked: [Int] → String` | `☒`/`☐` marks at the indices in `checked` |
 
 ```nix
 ui.lists.bulletList [ "alpha" "beta" ]
@@ -175,8 +178,8 @@ ui.lists.listItems ui.colors.green [ "alpha" "beta" ]
 |----------|-----------|--------|
 | `keyValue` | `key: String → value: String → String` | bold `key: value` |
 | `compact` | `headers: [String] → rows: [[String]] → String` | space-joined rows, bold header |
-| `simple` | `headers: [String] → rows: [[String]] → String` | **broken** — unbound `makeString`/`column` |
-| `fancy` | `headers: [String] → rows: [[String]] → String` | **broken** — same |
+| `simple` | `headers: [String] → rows: [[String]] → String` | width-padded `│`-separated rows + rule |
+| `fancy` | `headers: [String] → rows: [[String]] → String` | framed (`┌┬┐`) cyan/dim variant |
 
 ```nix
 ui.tables.keyValue "Path" "/etc/nixos"
@@ -188,9 +191,9 @@ ui.tables.compact [ "Name" "Value" ] [ [ "Item" "Value" ] ]
 | Function | Signature | Status |
 |----------|-----------|--------|
 | `spinner` | `phase: Int → String` | braille frame via `printf '\r%b'` |
-| `progress` | `current: Int → total: Int → String` | **broken** — invalid string × int |
-| `progressBar.simple` | `progress: Int → total: Int → String` | **broken** — same |
-| `progressBar.detailed` | `progress: Int → total: Int → text: String → String` | **broken** — same |
+| `progress` | `current: Int → total: Int → String` | `[###---] 30%` (30 wide, `replicate`-based) |
+| `progressBar.simple` | `progress: Int → total: Int → String` | 50-wide `printf '\r%b'` bar |
+| `progressBar.detailed` | `progress: Int → total: Int → text: String → String` | text + 30-wide bar + `x/y` counts |
 
 Note: the top-level `progress` attr is an attrset, not a function — call
 `progress.progress` / `progress.progressBar.*` / `progress.spinner`.
@@ -211,7 +214,7 @@ ui.progress.spinner 3
 | `infoBox` | `{ title, content, width } → String` | `content`: String or [String] — the real title+content box |
 | `searchField` | `{ query, placeholder } → String` | search line with query (or `_` placeholders) |
 | `actionBar` | `{ primary, secondary } → String` | button lines, each [String] |
-| `moduleDetailBox` | `module: attrset → String` | **broken** — unbound `infoBox` |
+| `moduleDetailBox` | `module: attrset → String` | `infoBox` with Name/Category/Status/Version/Path lines |
 
 ```nix
 ui.boxes.box "System is running"
@@ -256,8 +259,8 @@ ui.spinners.withText "dots" "Working..." 2
 |----------|-----------|--------|
 | `withPreview` | `{ mainContent, previewContent, layout } → String` | pipes mainContent into fzf with preview |
 | `searchInterface` | `{ placeholder, items, preview } → String` | fzf list over `items`, optional preview |
-| `multiSelect` | `{ title, items, prompt, preview } → String` | **broken** — see Known broken |
-| `singleSelect` | `{ title, items, prompt, preview } → String` | **broken** — same |
+| `multiSelect` | `{ title, items, prompt, preview } → String` | info badge/prompt lines + `fzf --multi` |
+| `singleSelect` | `{ title, items, prompt, preview } → String` | info badge line + `fzf` single pick |
 
 `items` is a newline-separated String. `preview` is nullable.
 
@@ -275,8 +278,8 @@ Script-template generators (larger bash blocks):
 | `withInfoBox` | `{ mainContent, infoContent } → String` | mainContainer wrapper titled "Module Management" |
 | `statusOverviewTemplate` | `modules: [attrset] → String` | category boxes per `m.category` + totals |
 | `navigationBar` | `{ back, actions } → String` | nav line; `back` nullable |
-| `baseTemplate` | `{ title, content, actions, navigation } → String` | **broken** — references missing `text.clear` |
-| `fzfInterfaceTemplate` | `{ title, items, multi, preview } → String` | **broken** — via `fzf.multiSelect` |
+| `baseTemplate` | `{ title, content, actions, navigation } → String` | `clear` + content + `case`-dispatch on `actions` keys |
+| `fzfInterfaceTemplate` | `{ title, items, multi, preview } → String` | via `fzf.multiSelect`/`singleSelect` |
 
 ```nix
 ui.menus.mainMenuTemplate {
@@ -297,9 +300,9 @@ Bubble Tea / Go template helpers:
 |----------|-----------|--------|
 | `helpers.createModuleList` | `modules: [attrset] → String` | Go `Module` struct + slice literal; modules need `id` `name` `description` `category` `status` |
 | `helpers.createConfirmDialog` | `{ title, message, onYes, onNo } → String` | Go confirmation snippet |
-| `list.new` / `list.withItems` | `config: attrset → …` | **broken** — unbound `pkgs` |
-| `form.new` / `form.withFields` | `config: attrset → …` | **broken** — same |
-| `status.new` / `status.withSections` | `config: attrset → …` | **broken** — same |
+| `list.new` / `list.withItems` | `config: attrset → …` | **parked — broken** — unbound `pkgs`, see Known broken |
+| `form.new` / `form.withFields` | `config: attrset → …` | **parked — broken** — same |
+| `status.new` / `status.withSections` | `config: attrset → …` | **parked — broken** — same |
 
 ```nix
 ui.tui.helpers.createModuleList [
@@ -307,28 +310,30 @@ ui.tui.helpers.createModuleList [
 ]
 ```
 
-## Known broken (measured 2026-12-17, not fixed in this doc pass)
+## Known broken / parked
 
-The following attributes exist but their functions fail Nix evaluation.
-Found by real `nix-instantiate --eval --strict` per function (the gates check
-syntax only). Fix = separate code item (module code change → CHANGELOG
-bullet, law 9).
+### Parked (eval fails; fix needs an owner decision)
 
-| Function | File:line | Error |
-|----------|-----------|-------|
-| `text.indented` | `core/text.nix:27` | `"  " * level` — string × int is invalid Nix (expected integer, found string) |
-| `lists.numberList` | `components/lists.nix:15` | `lib.elemIndex` does not exist in nixpkgs lib |
-| `lists.checkList` | `components/lists.nix:21-22` | same `lib.elemIndex` |
-| `tables.simple` | `components/tables.nix:24-26` | unbound `makeString`, unbound `column` |
-| `tables.fancy` | `components/tables.nix:59` | unbound `makeString` |
-| `progress.progress` | `components/progress.nix:9` | `"#" * filled` — string × int invalid |
-| `progress.progressBar.simple` | `components/progress.nix:19` | same |
-| `progress.progressBar.detailed` | `components/progress.nix:28` | same |
-| `boxes.moduleDetailBox` | `components/boxes.nix:97` | unbound `infoBox` (attr of the returned set, not a local) |
-| `fzf.multiSelect` / `fzf.singleSelect` | `interactive/fzf.nix:10` | `../status/badges.nix {…}` parsed as calling a path — "attempt to call something which is not a function but a path" |
-| `menus.baseTemplate` | `interactive/menus.nix:22` | `text.clear` missing — `core/text.nix` has no `clear` |
-| `menus.fzfInterfaceTemplate` | via `fzf.multiSelect` | same as fzf.multiSelect |
-| `tui.list.*` / `tui.form.*` / `tui.status.*` | `tui/components/{list,form,status}.nix:225/200/227` | unbound `pkgs` — `tui/api.nix` imports the components with `{ lib }` only |
+| Function | File:line | Error | Why parked |
+|----------|-----------|-------|------------|
+| `tui.list.*` / `tui.form.*` / `tui.status.*` | `tui/components/{list,form,status}.nix:225/200/227` | `undefined variable 'pkgs'` — the components end in `pkgs.writeText "*.go" …` but `tui/api.nix` imports them with `{ lib }` only | 0 consumers repo-wide (grep 2026-12-17). `pkgs` is unreachable on the live path: `getModuleApi` injects only `lib`/`metadata`/`getModuleMetadata`/`getModuleApi` (`module-manager/lib/module-config.nix:97-101`). A real fix is a design choice: (a) return the Go source **string** like `tui.helpers` (then `withItems`' `//` merge needs redesign), (b) delete the unwired draft cluster (`tui/default.nix` + `main.nix` + `components/` — no module imports `tui/default.nix`; the CHANGELOG calls it a draft), or (c) thread `pkgs` through `getModuleApi` (module-manager scope). Same latent bug in `tui/components/templates.nix:731` (`pkgs.writeText` under `{ lib }:`) — same cluster, same decision. |
+
+### Fixed 2026-12-17 (were measured broken, now eval-green per function)
+
+All 12 remaining rows of the 2026-12-17 "Known broken" table are fixed and
+re-verified with `nix-instantiate --eval --strict` (one process per function,
+documented args):
+
+| Function | Was | Fix |
+|----------|-----|-----|
+| `text.indented` | `"  " * level` — string × int invalid | `concatStrings (replicate level "  ")` (`core/text.nix`) |
+| `lists.numberList` / `lists.checkList` | `lib.elemIndex` does not exist (`hasAttr "elemIndex" lib` = false) | local `elemIndex` helper in `components/lists.nix` |
+| `tables.simple` / `tables.fancy` | unbound `makeString` (+ unbound `column`, `foldl` accumulator shadowed `max` and was applied as a function) | shared `columnWidthsOf` + `padCell` (`replicate`/`concatStrings`) in `components/tables.nix` |
+| `progress.progress` / `progressBar.simple` / `progressBar.detailed` | `"#" * filled` — string × int invalid | local `bar` helper (`lib.replicate` + `lib.concatStrings`) in `components/progress.nix` |
+| `boxes.moduleDetailBox` | `undefined variable 'infoBox'` — attrset values cannot see sibling attrs (non-recursive set; the error label was verified exact, `infoBox` itself was always fine) | returned set is now `rec` (`components/boxes.nix`) |
+| `fzf.multiSelect` / `fzf.singleSelect` | `${../status/badges.nix {…}}` — a path called as a function | `badges`/`messages` bound via real imports in the `let` block (`interactive/fzf.nix`) |
+| `menus.baseTemplate` | `attribute 'clear' missing` — `core/text.nix` has no `clear` | bare bash `clear` (same as `mainMenuTemplate` already uses; no new public API) (`interactive/menus.nix`) |
+| `menus.fzfInterfaceTemplate` | failed via `fzf.multiSelect` | fixed transitively by the fzf fix |
 
 ## Removed doc names (2026-12-17 rewrite)
 
@@ -343,8 +348,8 @@ top-level attrs. Mapping to the real surface:
 | `ui.section "Title" [items]` | `text.section "Title"` (header only) + `lists.bulletList items` |
 | `ui.menu { title, items }` | `menus.mainMenuTemplate { title; items; searchEnabled; }` — items are `{ key, name, … }` records |
 | `ui.prompt "…"` | `prompts.input "…"` (read) — labels: `prompts.text` / `prompts.prompt` |
-| `ui.progress 50 100` | `progress.progress 50 100` — currently **broken**; working: `progress.spinner` |
-| `ui.table headers rows` | `tables.compact headers rows` (works) — `tables.simple`/`fancy` currently **broken** |
+| `ui.progress 50 100` | `progress.progress 50 100` (fixed 2026-12-17) — or `progress.spinner` |
+| `ui.table headers rows` | `tables.compact headers rows` — or `tables.simple`/`fancy` (fixed 2026-12-17) |
 
 ## See Also
 

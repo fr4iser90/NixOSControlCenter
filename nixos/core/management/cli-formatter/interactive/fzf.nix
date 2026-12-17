@@ -3,12 +3,17 @@
 let
   # fzf binary path - wird zur Runtime aufgelöst
   fzfBin = "fzf";
+
+  # badges/messages sind Attrset-Importe — ein Pfad ist keine Funktion,
+  # `${../status/badges.nix {…}}` war daher nie aufrufbar (Eval-Fehler).
+  badges = import ../status/badges.nix { inherit lib colors; };
+  messages = import ../status/messages.nix { inherit lib colors; };
 in
 {
   # Multi-Select für mehrere Module
   multiSelect = {title, items, prompt, preview}: ''
-    ${../status/badges.nix {inherit lib colors;}}.info "${title}"
-    ${../status/messages.nix {inherit lib colors;}}.info "${prompt}"
+    ${badges.info title}
+    ${messages.info prompt}
 
     selected=$(${fzfBin} \
       --prompt="${prompt} " \
@@ -23,7 +28,7 @@ in
 
   # Single-Select für ein Modul
   singleSelect = {title, items, prompt, preview}: ''
-    ${../status/badges.nix {inherit lib colors;}}.info "${title}"
+    ${badges.info title}
 
     selected=$(${fzfBin} \
       --prompt="${prompt} " \

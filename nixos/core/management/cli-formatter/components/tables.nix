@@ -1,6 +1,24 @@
 { lib, colors }:
 
 with lib;
+
+let
+  # Maximale Spaltenbreiten über Header + alle Zeilen.
+  # (Frühere Fassung nutzte ein ungebundenes `column` und einen `foldl`-Akkumulator,
+  # der `max` shadowte und als Funktion aufgerufen wurde.)
+  columnWidthsOf = headers: rows:
+    map
+      (column: max
+        (stringLength (builtins.elemAt headers column))
+        (builtins.foldl'
+          (acc: row: max acc (stringLength (builtins.elemAt row column)))
+          0
+          rows))
+      (range 0 (builtins.length headers - 1));
+
+  # nixpkgs lib has no `makeString`: padding via replicate+concatStrings.
+  padCell = cell: width: cell + (concatStrings (replicate (width - (stringLength cell)) " "));
+in
 {
   # Key-Value Tabelle
   keyValue = key: value: ''
@@ -9,24 +27,13 @@ with lib;
 
   # Einfache Tabelle
   simple = headers: rows: let
-    # Berechne maximale Spaltenbreiten
-    columnWidths = map (header: 
-      max 
-        (stringLength header)
-        (foldl (max: row: max (stringLength (builtins.elemAt row column))) 
-          0 
-          rows)
-    ) (range 0 ((builtins.length headers) - 1));
+    columnWidths = columnWidthsOf headers rows;
 
     # Formatiere eine Zeile
-    formatRow = cells: let
-      paddedCells = zipListsWith (cell: width:
-        cell + (makeString (width - (stringLength cell)) " ")
-      ) cells columnWidths;
-    in concatStringsSep " │ " paddedCells;
+    formatRow = cells: concatStringsSep " │ " (zipListsWith padCell cells columnWidths);
 
     # Trennlinie
-    separator = concatStringsSep "─┼─" (map (width: makeString width "─") columnWidths);
+    separator = concatStringsSep "─┼─" (map (width: concatStrings (replicate width "─")) columnWidths);
   in ''
     printf '%b\n' "${formatRow headers}"
     printf '%b\n' "${separator}"
@@ -37,28 +44,19 @@ with lib;
 
   # Fancy Tabelle mit Farben und Rahmen
   fancy = headers: rows: let
-    # Berechne maximale Spaltenbreiten
-    columnWidths = map (header: 
-      max 
-        (stringLength header)
-        (foldl (max: row: max (stringLength (builtins.elemAt row column))) 
-          0 
-          rows)
-    ) (range 0 ((builtins.length headers) - 1));
+    columnWidths = columnWidthsOf headers rows;
 
     # Formatiere eine Zeile
     formatRow = color: cells: let
-      paddedCells = zipListsWith (cell: width:
-        cell + (makeString (width - (stringLength cell)) " ")
-      ) cells columnWidths;
+      paddedCells = zipListsWith padCell cells columnWidths;
     in ''
       printf '%b\n' "${color}│ ${concatStringsSep " │ " paddedCells} │${colors.reset}"
     '';
 
     # Trennlinien
-    topLine = "┌${concatStringsSep "┬" (map (width: makeString width "─") columnWidths)}┐";
-    midLine = "├${concatStringsSep "┼" (map (width: makeString width "─") columnWidths)}┤";
-    bottomLine = "└${concatStringsSep "┴" (map (width: makeString width "─") columnWidths)}┘";
+    topLine = "┌${concatStringsSep "┬" (map (width: concatStrings (replicate width "─")) columnWidths)}┐";
+    midLine = "├${concatStringsSep "┼" (map (width: concatStrings (replicate width "─")) columnWidths)}┤";
+    bottomLine = "└${concatStringsSep "┴" (map (width: concatStrings (replicate width "─")) columnWidths)}┘";
   in ''
     printf '%b\n' "${colors.cyan}${topLine}${colors.reset}"
     ${formatRow colors.cyan headers}

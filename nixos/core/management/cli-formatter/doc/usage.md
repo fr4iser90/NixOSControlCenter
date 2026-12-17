@@ -8,7 +8,8 @@
 # In other modules — discovery only (never config.core.management.*)
 ui = getModuleApi "cli-formatter";
 # ${ui.messages.info "…"} ${ui.messages.success "…"} ${ui.messages.error "…"}
-# ${ui.boxes.box "Title" "Content"}  # or ui.prompts / ui.tables / …
+# ${ui.boxes.infoBox { title = "Title"; content = "Content"; width = 40; }}
+# (boxes.box takes ONE arg — content only; or ui.prompts / ui.tables / …)
 ```
 
 ### Available Functions
@@ -35,7 +36,15 @@ ui = getModuleApi "cli-formatter";
 
 ```nix
 ui = getModuleApi "cli-formatter";
-# ${ui.menus.menu { title = "Select Option"; items = [ "Option 1" "Option 2" ]; }}
+# ${ui.menus.mainMenuTemplate {
+#   title = "Select Option";
+#   items = [
+#     { key = "1"; name = "Option 1"; description = ""; action = "echo one"; }
+#     { key = "2"; name = "Option 2"; description = ""; action = "echo two"; }
+#   ];
+#   searchEnabled = false;
+# }}
+# (items are { key, name, description?, action? } records — not plain strings)
 ```
 
 ### Use Case 3: Custom Component
@@ -88,17 +97,22 @@ components.custom = {
 Components use templates with the formatter API (`ui = getModuleApi "cli-formatter"`):
 ```nix
 template = ''
-  ${ui.boxes.box "Status" "System is running"}
+  ${ui.boxes.infoBox { title = "Status"; content = "System is running"; width = 40; }}
 '';
 ```
 
 ### Integration with TUI Engine
 
-The CLI formatter integrates with TUI engine:
+The TUI engine provides the *binary/script build side*; interactive menus and
+selection come from cli-formatter itself (`ui.menus.*`, `ui.fzf.*`,
+`ui.prompts.*`). Real patterns:
 ```nix
 ui = getModuleApi "cli-formatter";
-tui = (getModuleApi "tui-engine").fromConfig config;
-# Use ui.* for status/layout; tui.* for interactive menus
+# Gate TUI-backed features (e.g. core/base/desktop/commands.nix:7):
+tuiOn = (getModuleApi "tui-engine").isEnabled getModuleConfig;
+# tui-engine's config facet (createTuiScript/createTuiBinary),
+# e.g. core/base/desktop/ui/tui/default.nix:8:
+tuiEngine = (getModuleApi "tui-engine").fromConfig config;
 ```
 
 ## Integration with Other Modules

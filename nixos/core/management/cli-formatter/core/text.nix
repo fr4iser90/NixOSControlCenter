@@ -23,8 +23,9 @@ with lib;
     printf '%b\n' "\n${text}\n"
   '';
 
+  # Nix hat keine string×int-Arithmetik: Einrückung via replicate+concatStrings.
   indented = level: text: ''
-    printf '%b\n' "${"  " * level}${text}"
+    printf '%b\n' "${concatStrings (replicate level "  ")}${text}"
   '';
 
   highlight = text: ''
