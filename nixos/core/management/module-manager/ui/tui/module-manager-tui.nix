@@ -52,7 +52,10 @@ let
   moduleManagerTuiScript = pkgs.writeScriptBin "ncc-module-manager-tui" ''
     #!${pkgs.bash}/bin/bash
     set -euo pipefail
-    exec ${bubbleTeaBinary}/bin/module-manager-tui \
+    # createTuiBinary names the binary after the generated go.mod module path
+    # (core/management/tui-engine -> bin/tui-engine), not after pname — same
+    # name createTuiScript execs (tui-engine/config.nix: binaryName).
+    exec ${bubbleTeaBinary}/bin/tui-engine \
       "${actionScripts.getModuleList}" \
       "${actionScripts.getFilterPanel}" \
       "${actionScripts.getDetailsPanel}" \
