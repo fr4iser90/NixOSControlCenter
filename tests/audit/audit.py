@@ -1,0 +1,500 @@
+#!/usr/bin/env python3
+"""NCC autonomous-build audit — measures repo state, generates the improvement backlog.
+
+This is NOT a gate. Gates (tests/run-gates.sh) verify invariants and block bad
+commits; the audit scores *improvement opportunities* so an autonomous agent can
+find its own work without human goal input. The backlog is a pure function of
+repo state: fixed items disappear on the next run.
+
+Usage:
+    python3 tests/audit/audit.py [--repo-root PATH] [--out FILE] [--max-items N]
+
+Output: markdown backlog (default docs/roadmap/backlog.md).
+Deferred items: docs/roadmap/deferred.md (one backticked item id per line);
+they are listed but not ranked for picking.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+TEXT_SUFFIXES = {".nix", ".py", ".md", ".go", ".json", ".sh", ".toml", ".yaml", ".yml"}
+MAX_FILE_BYTES = 2_000_000
+
+# Pure management engines: infra for the surfaces, not end-user modules.
+# Excluded from "no tests" and TUI-parity scoring (low signal, not actionable).
+ENGINE_MODULES = {"cli-formatter", "cli-registry", "gui-engine", "tui-engine"}
+
+REQUIRED_FILES = ["default.nix", "options.nix", "commands.nix", "README.md", "CHANGELOG.md"]
+
+TODO_RE = re.compile(r"\b(TODO|FIXME|HACK)\b")
+
+# Forbidden-pattern scan runs on CODE files only (no .md — docs explain the rules
+# in prose) and skips comment lines. Law 2 is narrowed to the exact banned form:
+# reading configPath/dottedPath through systemConfig (dynamic ${var} access with
+# dotted attribute names is the repo's idiomatic option scheme, not a violation).
+FORBIDDEN_PATTERNS = [
+    ("forbidden-config-core-path", re.compile(r"config\.core\."),
+     "Hardcodierter config.core.-Pfad — Law 1: nur getModuleConfig/getModuleApi."),
+    ("forbidden-dotted-systemconfig", re.compile(r"(?<!options\.)systemConfig\.\$\{(?:configPath|dottedPath)\}"),
+     "systemConfig.${configPath}-Lesezugriff — Law 2 verboten (dotted string != nested path); "
+     "richtig: lib.attrByPath (lib.splitString \".\" configPath) oder getModuleConfig."),
+    ("forbidden-moduleapi-null", re.compile(r"getModuleApi[^)\n]*\?\s*null"),
+     "getModuleApi ? null Soft-Wiring verboten (docs/developing/new-module.md). "
+     "Wer es braucht, horbt es ab und assertet es hart (install-wizard-Muster)."),
+]
+# A file containing this assert uses `getModuleApi ? null` as a hard-fail guard,
+# not as soft wiring — not a violation.
+API_NULL_GUARD = "assert getModuleApi != null"
+# Module:check combos where a forbidden pattern hit is a known exception.
+# Entries are listed under "Bekannte Ausnahmen" in the backlog — never silently
+# dropped. Add only with a reason; removing an entry re-activates the item.
+FORBIDDEN_EXEMPT: dict[str, str] = {
+    "install-wizard:forbidden-moduleapi-null":
+        "Etabliertes Muster in ~36 Script-Dateien (Func-Arg-Default, teils "
+        "assert-guarded, teils ungenutzt). Aufräumen ist Aufräumarbeit statt "
+        "Bugfix und braucht Owner-Entscheidung.",
+}
+COMMENT_PREFIXES = {".nix": "#", ".sh": "#", ".py": "#", ".go": "//"}
+
+
+def code_lines(path: Path, text: str):
+    """Yield (line_no, line) for lines that are code, not comments/prose."""
+    prefix = COMMENT_PREFIXES.get(path.suffix)
+    for i, line in enumerate(text.splitlines(), 1):
+        if prefix and line.lstrip().startswith(prefix):
+            continue
+        yield i, line
+
+DOMAIN_RE = re.compile(
+    r'registerGuiDomain\s+"([^"]+)"\s*\{([^}]*(?:\{[^}]*\}[^}]*)*)\}', re.DOTALL
+)
+PAGE_RE = re.compile(r'registerGuiPage\s+"([^"]+)"')
+
+
+def read_text(path: Path) -> str:
+    try:
+        if path.stat().st_size > MAX_FILE_BYTES:
+            return ""
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def iter_module_files(root: Path):
+    for dirpath, _dirnames, filenames in os.walk(root):
+        for fn in filenames:
+            p = Path(dirpath) / fn
+            if p.suffix in TEXT_SUFFIXES:
+                yield p
+
+
+def slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:48]
+
+
+class Finding:
+    def __init__(self, module: str, check: str, weight: int, summary: str,
+                 action: str, detail: str = "", path: str = ""):
+        self.module = module
+        self.check = check
+        self.weight = weight
+        self.summary = summary
+        self.action = action
+        self.detail = detail
+        self.path = path
+        self.id = f"{module}/{check}/{slug(detail or summary)}"
+
+    def __repr__(self):  # pragma: no cover
+        return f"Finding({self.id}, w={self.weight})"
+
+
+def find_modules(nixos: Path) -> list[tuple[str, Path, str]]:
+    """(short_name, path, layer) for every dir with template-config.nix."""
+    mods = []
+    patterns = {"core/base": "*/template-config.nix",
+                "core/management": "*/template-config.nix",
+                "modules": "*/*/template-config.nix"}
+    for rel, pattern in patterns.items():
+        base = nixos / rel
+        if not base.is_dir():
+            continue
+        for template in sorted(base.glob(pattern)):
+            mods.append((template.parent.name, template.parent, rel))
+    return mods
+
+
+def check_module(mod: str, path: Path, layer: str, findings: list[Finding]) -> None:
+    texts = {p: read_text(p) for p in iter_module_files(path)}
+    # Registration detection runs on comment-stripped code only — engine docs
+    # and prose explain `registerGuiPage` without performing a registration.
+    code_joined = "\n".join(
+        "\n".join(line for _n, line in code_lines(p, text))
+        for p, text in texts.items() if p.suffix in {".nix", ".py", ".go", ".sh"}
+    )
+    # Engines are the API/infra for the surfaces — they don't register commands.
+    required = [f for f in REQUIRED_FILES
+                if not (mod in ENGINE_MODULES and f == "commands.nix")]
+
+    # --- required files -----------------------------------------------------
+    for req in required:
+        f = path / req
+        if not f.exists():
+            findings.append(Finding(
+                mod, "missing-required-file", 7,
+                f"{mod}: fehlende Pflichtdatei `{req}`",
+                f"Anlegen mit kanonischer Form (docs/developing/new-module.md), oder Begründen warum {mod} sie nie braucht.",
+                path=str(f.relative_to(path.parent.parent.parent)),
+            ))
+        elif f.stat().st_size == 0:
+            findings.append(Finding(
+                mod, "empty-file", 9,
+                f"{mod}: `{req}` ist 0 Bytes",
+                f"`{req}` befüllen oder, wenn ungenutzt, löschen und die Referenzen aufräumen.",
+                path=f"{req}",
+            ))
+
+    # --- docs ----------------------------------------------------------------
+    doc_dir = path / "doc"
+    has_commands = (path / "commands.nix").exists() and (path / "commands.nix").stat().st_size > 0
+    if not doc_dir.is_dir():
+        findings.append(Finding(
+            mod, "missing-doc-dir", 5,
+            f"{mod}: kein doc/ — Modul ohne Docs-Heim",
+            "doc/ mit usage.md anlegen (docs-conventions: Docs leben nur in <module>/doc/).",
+        ))
+    else:
+        if not (doc_dir / "usage.md").exists():
+            findings.append(Finding(
+                mod, "missing-doc-usage", 4,
+                f"{mod}: doc/usage.md fehlt",
+                "usage.md mit Enduser-Perspektive anlegen (was macht das Modul, wie aktiviere ich es).",
+            ))
+        if has_commands and not (doc_dir / "cli.md").exists():
+            findings.append(Finding(
+                mod, "missing-doc-cli", 4,
+                f"{mod}: commands.nix vorhanden, aber doc/cli.md fehlt",
+                "cli.md mit Status-Sektion anlegen (Checkliste new-module.md Punkt 9).",
+            ))
+        if not (doc_dir / "architecture.md").exists():
+            findings.append(Finding(
+                mod, "missing-doc-architecture", 2,
+                f"{mod}: doc/architecture.md fehlt",
+                "architecture.md (handlers/collectors/Datenfluss) anlegen.",
+            ))
+
+    # --- CLI registration vs docs --------------------------------------------
+    cli_registered = bool(re.search(r"registerCommandsFor\s+\S", code_joined))
+    if (doc_dir / "cli.md").exists() and not cli_registered:
+        findings.append(Finding(
+            mod, "cli-documented-not-registered", 8,
+            f"{mod}: doc/cli.md dokumentiert CLI, aber keine registerCommandsFor im Modul",
+            "CLI via cliRegistry.registerCommandsFor registrieren (getModuleApi 'cli-registry') — oder cli.md auf 'not implemented' umstellen.",
+        ))
+    if has_commands and not cli_registered and "registerGuiDomain" not in code_joined:
+        findings.append(Finding(
+            mod, "commands-without-registration", 6,
+            f"{mod}: commands.nix existiert, registriert aber weder CLI noch GUI",
+            "Prüfen: unbemerkter No-Op? Registrierung ergänzen oder commands.nix entfernen.",
+        ))
+
+    # --- GUI ------------------------------------------------------------------
+    has_page_py = any("ui/gui/page.py" in str(p) for p in texts)
+    gui_registered = bool(re.search(r'registerGuiPage\s+"', code_joined))
+    if has_page_py and not gui_registered:
+        findings.append(Finding(
+            mod, "gui-page-unregistered", 6,
+            f"{mod}: ui/gui/page.py vorhanden, aber kein registerGuiPage",
+            "Seite via cliRegistry.registerGuiPage registrieren — sonst ist die GUI-Fläche tot.",
+        ))
+    if gui_registered and not has_page_py:
+        findings.append(Finding(
+            mod, "gui-registered-no-page", 6,
+            f"{mod}: registerGuiPage ohne ui/gui/page.py im Modul",
+            "page.py ergänzen oder Registrierung entfernen (mk-domain-pages verlangt page.py).",
+        ))
+    if layer == "core/base" and not gui_registered:
+        findings.append(Finding(
+            mod, "core-domain-no-gui", 7,
+            f"{mod}: Core-Domain ohne GUI-Registrierung",
+            "GUI-Domain+Page registrieren (config-manager-Surface) oder dokumentieren, warum audio/boot/localization-artige Domains GUI-frei bleiben.",
+        ))
+
+    # --- TUI parity -----------------------------------------------------------
+    has_tui = any("ui/tui/" in str(p) for p in texts) or (path / "ui" / "tui").is_dir()
+    has_gui = gui_registered or has_page_py
+    if mod not in ENGINE_MODULES:
+        if has_gui and not has_tui:
+            findings.append(Finding(
+                mod, "tui-parity-missing", 4,
+                f"{mod}: GUI-Fläche ohne TUI-Parität",
+                "TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns).",
+            ))
+        if has_tui and not has_gui:
+            findings.append(Finding(
+                mod, "gui-parity-missing", 4,
+                f"{mod}: TUI-Surface ohne GUI-Parität",
+                "GUI-Page nachziehen oder TUI als absichtlichen Sole-Zug dokumentieren.",
+            ))
+
+    # --- AI pack ----------------------------------------------------------------
+    if not (path / "ai" / "manifest.nix").exists():
+        findings.append(Finding(
+            mod, "missing-ai-manifest", 1,
+            f"{mod}: kein ai/manifest.nix (Assistant Pack)",
+            "Falls der Assistant diese Domain ansteuern soll: doc/ai-overview.md + ai/manifest.nix (domain-ai-packs.md).",
+        ))
+
+    # --- TODO markers -------------------------------------------------------------
+    todos = []
+    for p, text in texts.items():
+        if p.name == "CHANGELOG.md":
+            continue
+        for i, line in enumerate(text.splitlines(), 1):
+            if TODO_RE.search(line):
+                todos.append(f"{p.relative_to(path)}:{i}")
+    if todos:
+        findings.append(Finding(
+            mod, "todo-markers", min(3, 1 + len(todos)),
+            f"{mod}: {len(todos)} TODO/FIXME/HACK-Marker offen",
+            "Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.",
+            detail="; ".join(todos[:5]),
+        ))
+
+    # --- forbidden patterns (code files only, comment lines excluded) --------------
+    scan_exts = {".nix", ".py", ".go", ".sh", ".json", ".toml", ".yaml", ".yml"}
+    for check, rx, why in FORBIDDEN_PATTERNS:
+        if f"{mod}:{check}" in FORBIDDEN_EXEMPT:
+            continue
+        for p, text in texts.items():
+            if p.suffix not in scan_exts:
+                continue
+            if check == "forbidden-moduleapi-null" and API_NULL_GUARD in text:
+                continue  # hard-fail guard, not soft wiring
+            for line_no, line in code_lines(p, text):
+                m = rx.search(line)
+                if m:
+                    findings.append(Finding(
+                        mod, check, 10,
+                        f"{mod}: verbotenes Muster in {p.relative_to(path)}:{line_no}",
+                        why,
+                        detail=m.group(0).strip()[:60],
+                        path=str(p.relative_to(path.parent.parent.parent)),
+                    ))
+
+    # --- test files under nixos/ (law 8) ------------------------------------------
+    for p in texts:
+        if p.name.startswith("test_") and p.suffix == ".py" or p.name.endswith("_test.py"):
+            findings.append(Finding(
+                mod, "test-under-nixos", 10,
+                f"{mod}: Python-Test unter nixos/ ({p.relative_to(path)})",
+                "Test nach tests/ bewegen — nixos/**/test_*.py würde mitdeployt (Law 8).",
+            ))
+
+    # --- options descriptions (heuristic) -------------------------------------------
+    options_file = path / "options.nix"
+    if options_file.exists():
+        otext = read_text(options_file)
+        n_mk = len(re.findall(r"\bmkOption\b", otext))
+        n_enable = len(re.findall(r"\bmkEnableOption\b", otext))
+        n_desc = len(re.findall(r"description\s*=", otext))
+        n_internal = len(re.findall(r"internal\s*=\s*true", otext))
+        if n_mk - n_internal > n_desc and n_mk > 0:
+            findings.append(Finding(
+                mod, "options-without-description", 3,
+                f"{mod}: ~{n_mk - n_internal - n_desc} mkOption(s) ohne description (Heuristik)",
+                "Options-Beschreibungen prüfen — Enduserfreundlichkeit beginnt bei `ncc modules info`.",
+            ))
+
+
+def check_tests_coverage(mods, tests_dir: Path, findings: list[Finding]) -> None:
+    """Modules whose short name never appears under tests/ -> low-weight item."""
+    test_texts = []
+    for dirpath, _d, filenames in os.walk(tests_dir):
+        for fn in filenames:
+            p = Path(dirpath) / fn
+            if p.suffix in TEXT_SUFFIXES or fn.endswith(".nix"):
+                test_texts.append(read_text(p))
+    blob = "\n".join(test_texts)
+    for mod, _path, _layer in mods:
+        if mod in ENGINE_MODULES:
+            continue
+        if not re.search(rf"\b{re.escape(mod)}\b", blob, re.IGNORECASE):
+            findings.append(Finding(
+                mod, "no-test-coverage", 3,
+                f"{mod}: kein Test unter tests/ nennt das Modul",
+                "Mindestens einen Smoke/Guard-Test unter tests/ ergänzen (tests/TESTING.md).",
+            ))
+
+
+def coverage_snapshot(nixos: Path) -> dict:
+    snap: dict = {}
+    env_dir = nixos / "core/base/desktop/components/environments"
+    if env_dir.is_dir():
+        snap["desktop_environments"] = sorted(d.name for d in env_dir.iterdir() if d.is_dir())
+    catalog = nixos / "core/base/packages/lib/intent-catalog.nix"
+    if catalog.exists():
+        sets = sorted(set(re.findall(r'partOfSet\s*=\s*"([^"]+)"', read_text(catalog))))
+        if sets:
+            snap["package_sets"] = sets
+    domains: dict[str, str] = {}
+    for commands in nixos.rglob("commands.nix"):
+        text = read_text(commands)
+        for m in DOMAIN_RE.finditer(text):
+            gm = re.search(r'group\s*=\s*"(core|features)"', m.group(2))
+            domains[m.group(1)] = gm.group(1) if gm else "?"
+    snap["gui_domains"] = dict(sorted(domains.items()))
+    return snap
+
+
+def aggregate(findings: list[Finding]) -> list[Finding]:
+    """Merge multiple hits of the same (module, check) into one backlog item."""
+    groups: dict[tuple[str, str], list[Finding]] = {}
+    for f in findings:
+        groups.setdefault((f.module, f.check), []).append(f)
+    out = []
+    for (_mod, _check), fs in groups.items():
+        if len(fs) == 1:
+            out.append(fs[0])
+            continue
+        base = fs[0]
+        locs = "; ".join(filter(None, [(f.detail or f.path) for f in fs[:3]]))
+        extra = len(fs) - 3
+        if extra > 0:
+            locs += f"; +{extra} weitere"
+        agg = Finding(
+            base.module, base.check, max(f.weight for f in fs),
+            f"{base.summary} ({len(fs)} Stellen)",
+            base.action, detail=locs, path=base.path,
+        )
+        agg.id = f"{base.module}/{base.check}"
+        out.append(agg)
+    return out
+
+
+def parse_deferred(repo: Path) -> set[str]:
+    f = repo / "docs/roadmap/deferred.md"
+    if not f.exists():
+        return set()
+    ids = set()
+    for line in read_text(f).splitlines():
+        for m in re.finditer(r"`([^`]+/[^`]+/[^`]+)`", line):
+            ids.add(m.group(1))
+    return ids
+
+
+def git_head(repo: Path) -> str:
+    try:
+        return subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, timeout=10,
+        ).stdout.strip() or "unknown"
+    except Exception:
+        return "unknown"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo-root", default=None)
+    parser.add_argument("--out", default=None)
+    parser.add_argument("--max-items", type=int, default=80)
+    args = parser.parse_args()
+
+    repo = Path(args.repo_root).resolve() if args.repo_root else Path(__file__).resolve().parents[2]
+    nixos = repo / "nixos"
+    out = Path(args.out) if args.out else repo / "docs/roadmap/backlog.md"
+
+    mods = find_modules(nixos)
+    findings: list[Finding] = []
+    for mod, path, layer in mods:
+        check_module(mod, path, layer, findings)
+    check_tests_coverage(mods, repo / "tests", findings)
+    findings = aggregate(findings)
+
+    deferred = parse_deferred(repo)
+    open_items = [f for f in findings if f.id not in deferred]
+    deferred_items = [f for f in findings if f.id in deferred]
+    open_items.sort(key=lambda f: (-f.weight, f.module, f.id))
+
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    lines = [
+        "# NCC Autonomous Backlog",
+        "",
+        "<!-- Generated by tests/audit/audit.py — nicht von Hand pflegen.",
+        "     Backlog ist eine Funktion des Repo-Zustands: behobene Items verschwinden.",
+        "     Festgehackte Items nach docs/roadmap/deferred.md (Item-ID in Backticks). -->",
+        "",
+        f"Generated: {now} · Commit: `{git_head(repo)}` · Module: {len(mods)} · "
+        f"Offene Items: {len(open_items)} · Deferred: {len(deferred_items)}",
+        "",
+    ]
+    if FORBIDDEN_EXEMPT:
+        lines += [
+            "## Bekannte Ausnahmen (bewusst nicht gescort — Owner-Entscheidung nötig)",
+            "",
+        ]
+        for key, reason in sorted(FORBIDDEN_EXEMPT.items()):
+            lines.append(f"- `{key}`: {reason}")
+        lines.append("")
+    lines += [
+        "## Top-Items (der Agent wählt das höchstbewertete offene Item — 1 Item = 1 Runde)",
+        "",
+        "| # | Score | Modul | Kategorie | Befund | Nächster Schritt | ID |",
+        "|---|-------|-------|-----------|--------|------------------|----|",
+    ]
+    for i, f in enumerate(open_items[: args.max_items], 1):
+        summary = f.summary.replace("|", "\\|")
+        action = f.action.replace("|", "\\|")
+        lines.append(f"| {i} | {f.weight} | `{f.module}` | `{f.check}` | {summary} | {action} | `{f.id}` |")
+    if len(open_items) > args.max_items:
+        lines.append(f"| … | | | | {len(open_items) - args.max_items} weitere Items | vgl. Sektion 'Alle Items' | |")
+
+    lines += ["", "## Alle Items nach Modul", ""]
+    by_mod: dict[str, list[Finding]] = {}
+    for f in open_items:
+        by_mod.setdefault(f.module, []).append(f)
+    for mod in sorted(by_mod):
+        lines.append(f"### {mod}")
+        for f in by_mod[mod]:
+            detail = f" — `{f.detail}`" if f.detail else ""
+            lines.append(f"- **[{f.weight}]** {f.check}: {f.summary}{detail}")
+            lines.append(f"  - Aktion: {f.action}")
+            if f.path:
+                lines.append(f"  - Pfad: `{f.path}` · ID: `{f.id}`")
+        lines.append("")
+
+    if deferred_items:
+        lines += ["## Deferred (nicht neu picken, solange sich nichts ändert)", ""]
+        for f in deferred_items:
+            lines.append(f"- `{f.id}` — {f.summary}")
+        lines.append("")
+
+    snap = coverage_snapshot(nixos)
+    lines += ["## Coverage-Snapshot (informativ, nicht gescort)", ""]
+    if "desktop_environments" in snap:
+        lines.append(f"- Desktop-Umgebungen: {', '.join(snap['desktop_environments'])}")
+    if "package_sets" in snap:
+        lines.append(f"- Paket-Sets (Use-Cases): {', '.join(snap['package_sets'])}")
+    if "gui_domains" in snap:
+        core = [d for d, g in snap["gui_domains"].items() if g == "core"]
+        feat = [d for d, g in snap["gui_domains"].items() if g == "features"]
+        lines.append(f"- GUI-Domains (core): {', '.join(core) or '—'}")
+        lines.append(f"- GUI-Domains (features): {', '.join(feat) or '—'}")
+    lines.append("")
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(lines), encoding="utf-8")
+
+    print(f"audit: {len(findings)} findings ({len(open_items)} open, {len(deferred_items)} deferred) "
+          f"across {len(mods)} modules -> {out.relative_to(repo)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
