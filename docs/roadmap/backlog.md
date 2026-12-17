@@ -4,7 +4,7 @@
      Backlog ist eine Funktion des Repo-Zustands: behobene Items verschwinden.
      Festgehackte Items nach docs/roadmap/deferred.md (Item-ID in Backticks). -->
 
-Generated: 2026-12-17 14:54 UTC · Commit: `c25df62c` · Module: 26 · Offene Items: 5 · Deferred: 9
+Generated: 2026-12-17 15:21 UTC · Commit: `2127ed11` · Module: 26 · Offene Items: 0 · Deferred: 9
 
 ## Bekannte Ausnahmen (bewusst nicht gescort — Owner-Entscheidung nötig)
 
@@ -14,33 +14,8 @@ Generated: 2026-12-17 14:54 UTC · Commit: `c25df62c` · Module: 26 · Offene It
 
 | # | Score | Modul | Kategorie | Befund | Nächster Schritt | ID |
 |---|-------|-------|-----------|--------|------------------|----|
-| 1 | 2 | `chronicle` | `todo-markers` | chronicle: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `chronicle/todo-markers/lib-multi-monitor-nix-61` |
-| 2 | 2 | `desktop` | `todo-markers` | desktop: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `desktop/todo-markers/ui-tui-default-nix-19` |
-| 3 | 2 | `gui-engine` | `missing-doc-architecture` | gui-engine: doc/architecture.md fehlt | architecture.md (handlers/collectors/Datenfluss) anlegen. | `gui-engine/missing-doc-architecture/gui-engine-doc-architecture-md-fehlt` |
-| 4 | 2 | `network` | `todo-markers` | network: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `network/todo-markers/ui-tui-default-nix-19` |
-| 5 | 2 | `user` | `todo-markers` | user: 1 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `user/todo-markers/ui-tui-default-nix-19` |
 
 ## Alle Items nach Modul
-
-### chronicle
-- **[2]** todo-markers: chronicle: 1 TODO/FIXME/HACK-Marker offen — `lib/multi-monitor.nix:61`
-  - Aktion: Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.
-
-### desktop
-- **[2]** todo-markers: desktop: 1 TODO/FIXME/HACK-Marker offen — `ui/tui/default.nix:19`
-  - Aktion: Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.
-
-### gui-engine
-- **[2]** missing-doc-architecture: gui-engine: doc/architecture.md fehlt
-  - Aktion: architecture.md (handlers/collectors/Datenfluss) anlegen.
-
-### network
-- **[2]** todo-markers: network: 1 TODO/FIXME/HACK-Marker offen — `ui/tui/default.nix:19`
-  - Aktion: Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.
-
-### user
-- **[2]** todo-markers: user: 1 TODO/FIXME/HACK-Marker offen — `ui/tui/default.nix:19`
-  - Aktion: Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.
 
 ## Deferred (nicht neu picken, solange sich nichts ändert)
 
