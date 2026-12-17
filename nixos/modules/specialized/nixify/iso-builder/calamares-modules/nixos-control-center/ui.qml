@@ -569,7 +569,9 @@ Item {
                         text: "📁 Load Profile from File"
                         Layout.fillWidth: true
                         onClicked: {
-                            // TODO: Implement file dialog
+                            // Intentional stub: NCC has no profile file
+                            // format or profile store yet, so a file dialog
+                            // would have nothing to load or save.
                             statusLabel.text = "Load Profile from File - Not yet implemented"
                         }
                     }
@@ -578,7 +580,8 @@ Item {
                         text: "📋 Show Available Profiles"
                         Layout.fillWidth: true
                         onClicked: {
-                            // TODO: Implement profile browser
+                            // Intentional stub: no profile store exists to
+                            // browse; presets are offered on the Presets page.
                             statusLabel.text = "Show Available Profiles - Not yet implemented"
                         }
                     }
@@ -587,7 +590,9 @@ Item {
                         text: "🔄 Import from Existing Config"
                         Layout.fillWidth: true
                         onClicked: {
-                            // TODO: Implement config import
+                            // Intentional stub: importing an existing NixOS
+                            // config needs import semantics (file format and
+                            // target layout) that are not defined yet.
                             statusLabel.text = "Import from Existing Config - Not yet implemented"
                         }
                     }

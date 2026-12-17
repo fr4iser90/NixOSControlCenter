@@ -30,6 +30,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Programme auf — gesäubert, damit kein Programmname aus dem Kommentarblock
   ausbrechen kann — damit bei fehlendem Generator nichts ungesehen
   verloren geht.
+- Calamares-Installer-UI
+  (`iso-builder/calamares-modules/nixos-control-center/ui.qml`): Die drei
+  Marker auf der Advanced-Options-Seite sind jetzt explizite Intent-Notizen
+  statt offener Aufgaben: Die Buttons sind bewusste Stubs — ein
+  Profil-Format/-Store und eine Import-Semantik existieren nicht, und der
+  Install-Job wertet die Advanced-Auswahl nicht aus. Der sichtbare
+  "Not yet implemented"-Status bleibt ehrliches User-Feedback; reiner
+  Kommentarwechsel ohne Verhaltensänderung.
 
 ### Current Status (2026-02-26)
 
