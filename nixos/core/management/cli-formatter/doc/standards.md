@@ -202,7 +202,7 @@ Must include:
 3. Copy checklist (self-audit): formatter used? dry-run? `-v` gated?
 4. Status: `compliant` / `partial` / `todo`
 
-Template: [cli.md.template](./cli.md.template)
+Template: [cli.md.template](./CLI.md.template)
 
 ---
 
@@ -225,7 +225,7 @@ Validate (automated):
 bash tests/cli-formatter/validate-cli.sh
 ```
 
-What is / isn’t covered: [tests/cli-formatter/MANUAL.md](../../../../tests/cli-formatter/MANUAL.md)
+What is / isn’t covered: [tests/cli-formatter/MANUAL.md](../../../../../tests/cli-formatter/MANUAL.md)
 
 ---
 

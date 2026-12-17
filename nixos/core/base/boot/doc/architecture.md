@@ -91,5 +91,3 @@ How other modules can extend this module:
 - Bootloader security settings
 - Secure boot support (if available)
 - Boot entry validation
-
-See [security.md](./security.md) for detailed security information (if available).
