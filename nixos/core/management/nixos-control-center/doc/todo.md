@@ -1,7 +1,12 @@
-# NCC UI & CLI — Master TODO
+# NCC UI & CLI — Master rollout plan
 
 **Status:** plan complete + UX pass  
 **Schema:** [cli-schema.md](./cli-schema.md)
+
+> **Intent:** this file is a deliberate, completed planning record — not an
+> open-items list. The rollout plan it holds is done (see *Done*) and is kept
+> for history. Open work is measured by the audit and tracked in the roadmap
+> backlog (`docs/roadmap/backlog.md`), not here.
 
 ## Done
 

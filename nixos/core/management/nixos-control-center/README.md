@@ -18,7 +18,7 @@ The NixOS Control Center (NCC) module is a **core module** that is always active
 ## Documentation
 
 For detailed documentation, see:
-- [Master TODO](./doc/todo.md) - CLI schema rollout, GUIs, gui-engine merge plan
+- [Master rollout plan](./doc/todo.md) - CLI schema rollout, GUIs, gui-engine merge plan
 - [CLI Schema](./doc/cli-schema.md) - Canonical `ncc` naming, domains, aliases, UI policy
 - [GUI Architecture](./doc/gui-architecture.md) - Desktop UI direction (Qt/PySide6)
 - [Architecture](./doc/architecture.md) - System architecture and design decisions
