@@ -4,7 +4,7 @@
      Backlog ist eine Funktion des Repo-Zustands: behobene Items verschwinden.
      Festgehackte Items nach docs/roadmap/deferred.md (Item-ID in Backticks). -->
 
-Generated: 2026-12-17 20:35 UTC · Commit: `9147b7e9` · Module: 26 · Offene Items: 0 · Deferred: 23
+Generated: 2026-12-17 21:28 UTC · Commit: `900d8e2f` · Module: 26 · Offene Items: 0 · Deferred: 23
 
 ## Bekannte Ausnahmen (bewusst nicht gescort — Owner-Entscheidung nötig)
 
