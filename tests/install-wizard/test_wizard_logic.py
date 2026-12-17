@@ -27,12 +27,33 @@ def _ensure_script_root() -> None:
         if (cand / "ui" / "gui" / "export-options.sh").is_file():
             os.environ["SCRIPT_ROOT"] = str(cand)
             return
-    expr = f"let pkgs = import <nixpkgs> {{}}; in (import {IW / 'scripts'} {{ inherit pkgs; }}).scriptTree"
-    out = subprocess.check_output(
-        ["nix-build", "-E", expr, "--no-out-link"],
-        cwd=str(REPO),
-        text=True,
-    ).strip()
+    # scripts/default.nix contract: { pkgs, getModuleApi, getModuleMetadata } —
+    # same as commands.nix. Empty dummies do NOT work: setup-options.nix,
+    # colors.nix and logging.nix call getModuleApi during eval, and
+    # config-facade/config-paths call getModuleMetadata. Use the real
+    # discovery helper (module-config.nix); systemConfig is only read by
+    # getModuleConfig, which packaging never calls.
+    mc = REPO / "nixos/core/management/module-manager/lib/module-config.nix"
+    expr = (
+        f"let pkgs = import <nixpkgs> {{}}; "
+        f"mc = import {mc} {{ inherit (pkgs) lib; systemConfig = {{}}; }}; "
+        f"in (import {IW / 'scripts'} {{ "
+        f"inherit pkgs; "
+        f"getModuleApi = mc.getModuleApi; "
+        f"getModuleMetadata = mc.getModuleMetadata; "
+        f"}}).scriptTree"
+    )
+    try:
+        out = subprocess.check_output(
+            ["nix-build", "-E", expr, "--no-out-link"],
+            cwd=str(REPO),
+            text=True,
+        ).strip()
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(
+            f"nix-build of install-wizard scriptTree failed (exit {exc.returncode})"
+            " — see nix output above; set SCRIPT_ROOT to a packaged script tree"
+        ) from exc
     os.environ["SCRIPT_ROOT"] = out
 
 
