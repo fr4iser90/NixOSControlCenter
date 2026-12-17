@@ -150,14 +150,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 
 	case ModuleEnabledMsg:
-		// Handle module enabled
-		// TODO: Update module status and refresh list
-		return m, nil
+		// Enable finished — refresh the list so module status stays current.
+		if msg.Error != nil {
+			return m, nil
+		}
+		return m, refreshModulesCmd()
 
 	case ModuleDisabledMsg:
-		// Handle module disabled
-		// TODO: Update module status and refresh list
-		return m, nil
+		// Disable finished — refresh the list so module status stays current.
+		if msg.Error != nil {
+			return m, nil
+		}
+		return m, refreshModulesCmd()
 
 	case ActionExecutedMsg:
 		// Action executed - refresh list and return to normal state
