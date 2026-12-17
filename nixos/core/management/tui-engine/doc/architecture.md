@@ -11,36 +11,47 @@ High-level architecture description of the TUI Engine module.
 ```
 tui-engine/
 ├── README.md                    # Module overview
-├── default.nix                  # Main module entry point
-├── options.nix                  # Configuration options
-├── config.nix                   # Implementation logic
-├── template-config.nix          # Default configuration template
-├── api.nix                      # API definition
-├── package.nix                  # Go package definition
-├── flake.nix                    # Flake configuration
-├── go.mod                       # Go module definition
-├── go.sum                       # Go dependencies
-├── gomod2nix.toml               # Go to Nix conversion
-├── main.go                      # Main Go application
-├── src/                         # Go source code
-└── scripts/                     # TUI scripts
+├── CHANGELOG.md                 # Version history
+├── default.nix                  # Main module entry point (imports options + config)
+├── options.nix                  # enable + internal builder options
+├── config.nix                   # Builders: createTuiScript/createTuiBinary, apiValue
+├── api.nix                      # isEnabled / disabledHint (via getModuleApi)
+├── builders.nix                 # buildTUIApp helper (currently unreferenced)
+├── template-config.nix          # Default: enable = null (auto)
+├── lib/
+│   ├── domain-tui.nix           # buildDomainTui / buildRootTui
+│   └── disabled-hint.nix        # disabledHint bash snippet
+├── main.go                      # Bubble Tea entry point (merged with module Go files)
+├── go.mod                       # Reference/dev only — build uses the generated go.mod
+├── gomod2nix.toml               # Pinned Go dependencies (used by buildGoApplication)
+├── ai/                          # Assistant manifest + domain pack
+└── doc/                         # This documentation
 ```
 
-### TUI Components
+### Runtime Shape
 
-The TUI engine provides:
-- **Menus**: Interactive menu systems
-- **Forms**: Input forms with validation
-- **Tables**: Data tables with sorting
-- **Progress**: Progress bars and indicators
-- **Navigation**: Keyboard navigation system
+The engine is a **builder/API provider**, not a component library
+(design pivot 2026-02-28/03-01, `fddff333`/`513151a1` — see CHANGELOG):
+
+- **Per-module binaries**: `createTuiBinary` merges the engine's `main.go`
+  with the consuming module's own `ui/tui/*.go` (copied into `src/tui/`) and
+  builds one isolated Bubble Tea binary per module. No shared TUI base, no
+  fallback — a module without `ui/tui/*.go` fails the build.
+- **Panel contract**: `createTuiScript` wraps the binary in an
+  `ncc-<name>-tui` script. The binary receives five panel commands
+  (list/filter/details/actions/stats) as argv and renders a terminal UI from
+  their output (list data as JSON) plus the `NCC_TUI_*` environment
+  variables (title, footer, action command, layout, static menu, debug).
+- **Domain helpers**: `lib/domain-tui.nix` generates the panel scripts from
+  cli-registry data (`buildDomainTui` for one command domain, `buildRootTui`
+  for the domain root).
 
 ## Design Decisions
 
 ### Decision 1: Go-Based Implementation
 
 **Context**: Need high-performance TUI framework
-**Decision**: Use Go for TUI implementation
+**Decision**: Use Go (Bubble Tea) for TUI implementation
 **Rationale**: High performance, good terminal libraries, easy integration
 **Alternatives**: Python/Node.js (rejected - slower, more dependencies)
 
@@ -51,37 +62,55 @@ The TUI engine provides:
 **Rationale**: Proper Nix integration, reproducible builds
 **Trade-offs**: More complex build, but better integration
 
+### Decision 3: Per-Module Isolation
+
+**Context**: Earlier designs shipped one central engine binary and template
+system (`templates."5panel"` era); modules could not shape their own UI.
+**Decision**: The engine provides build plumbing only; every domain module
+owns its `ui/tui/` Go sources and builds its own binary via
+`createTuiScript`/`createTuiBinary`.
+**Rationale**: Modules stay isolated and free in their UI choices; the engine
+stays a thin, testable builder.
+
 ## Data Flow
 
 ```
-Module Request → API → TUI Component → Go Application → Terminal Output
+Module (ui/tui/*.go + panel scripts)
+  → createTuiScript/createTuiBinary (nix build)
+    → per-module Bubble Tea binary (tui-engine)
+      → at runtime: executes list/filter/details/actions/stats commands
+        → renders panels in the terminal
 ```
 
 ## Dependencies
 
 ### Internal Dependencies
-- `core.management.module-manager` - Module management
-- `core.management.cli-formatter` - Output formatting
+- `core.management.cli-registry` - domain/command data for `domainTui`
+  (via `getModuleApi "cli-registry"`, `lib/domain-tui.nix`)
 
 ### External Dependencies
-- `nixpkgs.go` - Go compiler
-- `nixpkgs.gomod2nix` - Go to Nix conversion
+- `nixpkgs` - Go compiler (`pkgs.go`), `buildGoApplication` (gomod2nix
+  overlay, injected via `nixos/flake.nix`), `writeScriptBin`
+- `gomod2nix.toml` - pinned Go module dependencies
 
 ## Extension Points
 
-How other modules can extend this module:
-- Custom TUI components can be added
-- API can be extended for new components
-- Go source can be extended for new features
+How other modules use this module:
+- Provide `ui/tui/*.go` (model/view/update) in your module and call
+  `domainTui.buildDomainTui` / `buildRootTui`, or `createTuiScript` for full
+  control, or `createTuiBinary` + your own wrapper
+- Gate your commands with `isEnabled` / `disabledHint`
+- The engine API itself is extended only via `config.nix`/`api.nix` changes
+  in this module (law 7: version + migration if hosts are affected)
 
 ## Performance Considerations
 
-- Go performance for TUI rendering
-- Efficient terminal updates
-- Component caching
+- Go/Bubble Tea performance for TUI rendering
+- Panel commands are executed per interaction — keep them cheap
+- Efficient terminal updates via Bubble Tea's runtime
 
 ## Security Considerations
 
-- Input validation
-- Safe component rendering
-- Terminal security
+- Panel commands run via `bash -c` — they are Nix-built store paths, not user
+  input
+- `actionCmd` templates are filled by the module, not by TUI input

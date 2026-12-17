@@ -17,7 +17,33 @@ releases.
 ### Added
 - `CHANGELOG.md` for version tracking.
 
+### Removed
+- `package.nix`, `shell.nix`, `flake.nix` — the dead, non-evaluable
+  package/dev trio from the first implementation (`17dfa974`, 2025-12-27;
+  touched by `7d8d6fdf` 2026-02-03 and `4154abba` 2026-08-07). Evidence:
+  zero references repo-wide (not discovery-convention files — discovery
+  loads `default.nix`/`options.nix`/`api.nix`/`template-config.nix`; nothing
+  imports the trio); `package.nix` fails the parser (bare `jq` at line 25,
+  `go = null`, top-level `environment.systemPackages` in a non-module file)
+  and describes the historical `module-manager-tui` package that today is
+  built through the per-module `createTuiBinary` pipeline; `shell.nix` reads
+  a module-local `flake.lock` that never existed in git history; `flake.nix`
+  `callPackage`s the NixOS module as a package and is referenced by nothing
+  (the module is not a flake input — hosts deploy `nixos/` via
+  `ncc system-update`). The engine's build path is `config.nix`
+  (`createTuiScript`/`createTuiBinary` + `gomod2nix.toml`).
+
 ### Changed
+- `doc/api.md`, `doc/usage.md`, `doc/architecture.md`, `README.md`
+  (docs-only): rewritten to describe only the implemented API surface —
+  `isEnabled`, `disabledHint`, `createTuiScript`, `createTuiBinary`,
+  `domainTui.buildDomainTui`/`buildRootTui`, `tuiEngineSrc`. Replaces the
+  never-implemented `createMenu`/`createForm`/`createTable`/`createProgress`
+  phantom API (audit EXT #7), corrects the `enable` documentation
+  (`nullOr bool`, default `null` = auto), and swaps the phantom examples for
+  real consumer patterns (lock-manager, cli-registry, ssh-manager,
+  module-manager). No code or option changes; no version bump (no host-side
+  impact — the removed files were never evaluated).
 - `doc/implementation.md`: the stale plan checklist ("complete Bubble Tea
   implementation") is replaced by an Implementation Status section recording
   what the original plan delivered, what the per-module TUI isolation design
