@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   module's `registerCommandsFor`, and this module's privileged helpers
   (`ncc-priv`, `ncc-priv-run`, `ncc-priv-security-tests`) are installed
   directly by `scripts/privileged-helper.nix` (see `doc/cli.md`).
+- Dead scaffold: 3 zero-byte files `api/{cli-formatter,cli-registry,nixos-control-center}.nix` deleted. The module API convention is the root `api.nix` — discovery (`getModuleApi`) imports `<module>/api.nix`, never an `api/` directory; nothing referenced the directory and its files were born empty in 1adf425e. Resolves the Wave-1 follow-up (e). Audit item `nixos-control-center/empty-source-file`.
 
 ## [1.0.0]
 

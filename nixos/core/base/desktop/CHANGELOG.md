@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - TUI wrapper `ui/tui/default.nix`: `moduleName`/`modulePath` resolved one level too high (`../../..` pointed at `nixos/core/base`, yielding module name "base" and an empty config/command list); now `../..` (module root), matching the vm/lock-manager template. The stats pane reports configured environment, display manager and display server instead of a placeholder line (eval-time config; live runtime status still needs a native Go TUI).
 
+### Removed
+- Dead scaffold: 12 zero-byte files `components/display-managers/{gdm,lightdm,sddm}/{packages,settings}.nix` + `components/environments/{gnome,plasma,xfce}/{packages,settings}.nix` deleted. The component loaders (`components/{display-managers,environments}/default.nix`) import only the selected subdirectory's `default.nix`; nothing ever referenced these files, they were born empty in f58d4774, and empty `.nix` files do not parse — any import would be a latent eval error. Audit item `desktop/empty-source-file`.
+
 ## [1.0.0] - 2025-12-09
 
 ### Added

@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Root TUI wrapper `ui/tui/default.nix`: `modulePath` resolved one level too high (`../../..` pointed at `nixos/core/management/` instead of the module root); now `../..` (`cli-registry/`), matching the vm/lock-manager template. `modulePath` is consumed by tui-engine as `${modulePath}/ui/tui/*.go` (hasTuiFiles check + Go source copy), so the old depth would misresolve once native TUI Go files exist. No behaviour change today: cli-registry has no Go TUI sources, so `ncc tui` remains the tui-engine "no TUI implementation" stub either way.
 
+### Removed
+- Dead scaffold: `cli/command-preview.nix` + `cli/manager-preview.nix` (0 bytes, born empty in 1adf425e) deleted — no reference anywhere in the repo; the CLI implementation moved to `config.nix` in the 1.0.0 restructure ("Moved CLI implementation from `cli/default.nix` to `config.nix`"). The stale `cli/` line in `doc/architecture.md` is a doc follow-up. Audit item `cli-registry/empty-source-file`.
+
 ## [1.0.0] - 2025-12-09
 
 ### Added
