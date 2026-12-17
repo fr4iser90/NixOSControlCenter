@@ -2,123 +2,349 @@
 
 ## Overview
 
-Complete API reference for the CLI Formatter module.
+cli-formatter is a library of Nix functions that **generate bash script
+fragments** (strings). Nothing here is a runtime object or a Nix value you
+print — every function returns the text of `printf`/`echo`/`read` lines that
+you embed into a `pkgs.writeShellScript*` template:
+
+```nix
+ui = getModuleApi "cli-formatter";
+pkgs.writeShellScriptBin "ncc-demo" ''
+  #!${pkgs.bash}/bin/bash
+  ${ui.messages.error "Error message"}
+  ${ui.text.section "Options"}
+  ${ui.lists.bulletList [ "alpha" "beta" ]}
+''
+```
+
+Real consumer pattern: `nixos/core/base/desktop/scripts/desktop-set.nix:4,17`;
+100 `.nix` files use `getModuleApi "cli-formatter"` (grep, 2026-12).
+
+Every example in this reference was verified against the real code with a
+per-function `nix-instantiate --eval --strict` run (2026-12-17). Functions
+listed under **Known broken** exist as attributes but currently fail
+evaluation — the gates only check syntax, so these were found by real eval.
 
 ## Accessing the API
 
 ```nix
-# Discovery only — never config.core.management.* or systemConfig.${configPath}
+# Discovery only — never hardcode config paths (AGENTS.md laws 1/2)
 ui = getModuleApi "cli-formatter";
-# ui.messages.* / ui.badges.* / ui.text.* / ui.tables.* / …
 ```
 
-## API Functions
+`getModuleApi` resolves the module through discovery and imports its
+`api.nix`, then adds the two generic injections every module receives:
+`metadata` and `fromConfig`
+(`nixos/core/management/module-manager/lib/module-config.nix:92-110`).
 
-### Text Formatting
+Note: the module's `config.nix` additionally sets an internal
+`${configPath}.api` facet that is *narrower* than `api.nix` (it omits
+`fzf`, `menus`, `tui`). The sanctioned access path is `getModuleApi` — this
+reference documents exactly that surface.
 
-#### `color colorName text`
+## Top-level surface (14 attrs)
 
-**Description**: Apply color to text
-**Parameters**:
-- `colorName` (String): Color name (e.g., "red", "green", "blue")
-- `text` (String): Text to colorize
-**Returns**: Colored text string
-**Example**:
+| Attr | Source file | Contents |
+|------|-------------|----------|
+| `colors` | `colors.nix` | Attrset of ANSI escape **strings** (not functions): `red` `green` `yellow` `blue` `magenta` `cyan`, `light*` variants, `bold` `dim` `underline`, `reset` |
+| `text` | `core/text.nix` | Line generators: `header` `subHeader` `section` `subsection` `paragraph` `highlight` `info` `codeBlock` `keyValue` `separator` `normal` `newline` `error` (+ nested `tables.keyValue`) |
+| `layout` | `core/layout.nix` | `indent` `newline` `frame` `group` `section.main` `section.sub` `spacing.*` `separator` `container.simple` `container.titled` |
+| `lists` | `components/lists.nix` | `listItems` `bulletList` `unordered` work; `numberList` `checkList` **broken** |
+| `tables` | `components/tables.nix` | `keyValue` `compact` work; `simple` `fancy` **broken** |
+| `progress` | `components/progress.nix` | `spinner` works; `progress` `progressBar.simple` `progressBar.detailed` **broken** |
+| `boxes` | `components/boxes.nix` | `box` `mainContainer` `categoryBox` `infoBox` `searchField` `actionBar` work; `moduleDetailBox` **broken** |
+| `prompts` | `interactive/prompts.nix` | `yesNo` `select` `input` `text` `prompt` `confirm` |
+| `spinners` | `interactive/spinners.nix` | `basic` `dots` `braille` `line` `withText` |
+| `fzf` | `interactive/fzf.nix` | `withPreview` `searchInterface` work; `multiSelect` `singleSelect` **broken** |
+| `menus` | `interactive/menus.nix` | `mainMenuTemplate` `withInfoBox` `statusOverviewTemplate` `navigationBar` work; `baseTemplate` `fzfInterfaceTemplate` **broken** |
+| `tui` | `interactive/tui/api.nix` | `helpers.createModuleList` `helpers.createConfirmDialog` work; `list.*` `form.*` `status.*` **broken** |
+| `messages` | `status/messages.nix` | `success` `error` `warning` `info` `loading` `detailLevel` |
+| `badges` | `status/badges.nix` | `badge` `success` `error` `warning` `info` `debug` |
+
+## colors
+
+Escape-code strings, interpolated by the other generators (or by your script
+text directly):
+
 ```nix
-ui.color "red" "Error message"
+colors.red     # "\\e[31m"
+colors.reset   # "\\e[0m"
+colors.bold    # "\\e[1m"
 ```
 
-#### `style styleName text`
+Manual coloring pattern: `printf '%b\n' "${colors.red}text${colors.reset}"`.
+There is **no** `colors.<name>` function — these are bare strings.
 
-**Description**: Apply style to text
-**Parameters**:
-- `styleName` (String): Style name (e.g., "bold", "italic", "underline")
-- `text` (String): Text to style
-**Returns**: Styled text string
-**Example**:
+## messages (status/messages.nix)
+
+Colored single-line `printf` generators — the real equivalents of colored
+text output:
+
+| Function | Signature | Output |
+|----------|-----------|--------|
+| `success` | `text: String → String` | green line |
+| `error` | `text: String → String` | red line |
+| `warning` | `text: String → String` | yellow line |
+| `info` | `text: String → String` | blue line |
+| `loading` | `text: String → String` | cyan line |
+| `detailLevel` | `level: String → text: String → String` | dim `[level] text` |
+
 ```nix
-ui.style "bold" "Important text"
+ui.messages.error "Error message"
+ui.messages.detailLevel "debug" "trace line"
 ```
 
-### Layout Functions
+## badges (status/badges.nix)
 
-#### `box title content`
+Bracketed status badges:
 
-**Description**: Create a box with title and content
-**Parameters**:
-- `title` (String): Box title
-- `content` (String): Box content
-**Returns**: Formatted box string
-**Example**:
+- `badge type text` — `type` ∈ `ok` `error` `warn` `info` `debug` →
+  `[ OK ] text`, `[ERROR] text`, …
+- Shortcuts: `success` `error` `warning` `info` `debug` (all `text → String`).
+
 ```nix
-ui.box "Status" "System is running"
+ui.badges.error "ssh daemon not running"
+ui.badges.info "3 modules active"
 ```
 
-#### `section title items`
+## text (core/text.nix)
 
-**Description**: Create a section with title and items
-**Parameters**:
-- `title` (String): Section title
-- `items` (List): List of items
-**Returns**: Formatted section string
-**Example**:
+All take the shown arguments and return bash `printf` lines:
+
+| Function | Signature | Notes |
+|----------|-----------|-------|
+| `header` | `text: String → String` | `\n=== text ===` blue |
+| `subHeader` | `text: String → String` | `\n--- text ---` cyan |
+| `section` | `text: String → String` | `=== text ===` cyan — **one argument**, no item list |
+| `subsection` | `text: String → String` | `\ntext:` |
+| `paragraph` | `text: String → String` | `\ntext\n` |
+| `highlight` | `text: String → String` | bold text — the real "style bold" |
+| `info` | `text: String → String` | cyan text |
+| `codeBlock` | `text: String → String` | dim ``` fences around text |
+| `keyValue` | `key: String → value: String → String` | `key: value` |
+| `separator` | `width: Int → String` | width dashes |
+| `normal` | `text: String → String` | reset-wrapped text |
+| `newline` | String (not a function) | `printf '\n'` |
+| `error` | `text: String → String` | red text |
+| `tables.keyValue` | `key: String → value: String → String` | indented cyan-key variant |
+| `indented` | `level: Int → text: String → String` | **broken** — see Known broken |
+
 ```nix
-ui.section "Options" [ "Option 1" "Option 2" ]
+ui.text.section "Options"
+ui.text.highlight "Important text"
 ```
 
-### Interactive Components
+## layout (core/layout.nix)
 
-#### `menu { title, items }`
+| Function | Signature | Notes |
+|----------|-----------|-------|
+| `indent` | `level: Int → text: String → String` | level spaces prefix |
+| `newline` | String | `printf '\n'` |
+| `frame` | `text: String → String` | 3-line ┌─┐ box around text |
+| `group` | `title: String → content: String → String` | cyan header + content |
+| `section.main` | `title: String → String` | bold title + underline |
+| `section.sub` | `title: String → String` | cyan `title:` |
+| `spacing.small/medium/large` | Strings | 1/2/3 newlines |
+| `separator` | `char: String → width: Int → String` | width copies of char |
+| `container.simple` | `content: String → String` | fixed ┌─┐ box |
+| `container.titled` | `title: String → content: String → String` | fixed titled box |
 
-**Description**: Create an interactive menu
-**Parameters**:
-- `title` (String): Menu title
-- `items` (List): List of menu items
-**Returns**: Menu component
-**Example**:
 ```nix
-ui.menu {
+ui.layout.frame "Status"
+ui.layout.container.titled "Status" "System is running"
+```
+
+## lists (components/lists.nix)
+
+| Function | Signature | Status |
+|----------|-----------|--------|
+| `listItems` | `color: String → items: [String] → String` | colored `  - item` lines |
+| `bulletList` | `items: [String] → String` | `  • item` lines |
+| `unordered` | `color: String → items: [String] → String` | colored `  • item` lines |
+| `numberList` | `items: [String] → String` | **broken** — `lib.elemIndex` does not exist |
+| `checkList` | `items: [String] → checked: [Int] → String` | **broken** — same |
+
+```nix
+ui.lists.bulletList [ "alpha" "beta" ]
+ui.lists.listItems ui.colors.green [ "alpha" "beta" ]
+```
+
+## tables (components/tables.nix)
+
+| Function | Signature | Status |
+|----------|-----------|--------|
+| `keyValue` | `key: String → value: String → String` | bold `key: value` |
+| `compact` | `headers: [String] → rows: [[String]] → String` | space-joined rows, bold header |
+| `simple` | `headers: [String] → rows: [[String]] → String` | **broken** — unbound `makeString`/`column` |
+| `fancy` | `headers: [String] → rows: [[String]] → String` | **broken** — same |
+
+```nix
+ui.tables.keyValue "Path" "/etc/nixos"
+ui.tables.compact [ "Name" "Value" ] [ [ "Item" "Value" ] ]
+```
+
+## progress (components/progress.nix)
+
+| Function | Signature | Status |
+|----------|-----------|--------|
+| `spinner` | `phase: Int → String` | braille frame via `printf '\r%b'` |
+| `progress` | `current: Int → total: Int → String` | **broken** — invalid string × int |
+| `progressBar.simple` | `progress: Int → total: Int → String` | **broken** — same |
+| `progressBar.detailed` | `progress: Int → total: Int → text: String → String` | **broken** — same |
+
+Note: the top-level `progress` attr is an attrset, not a function — call
+`progress.progress` / `progress.progressBar.*` / `progress.spinner`.
+
+```nix
+ui.progress.spinner 3
+```
+
+## boxes (components/boxes.nix)
+
+`echo -e`-based framed output (distinct from the `printf` generators above):
+
+| Function | Signature | Notes |
+|----------|-----------|-------|
+| `box` | `text: String → String` | fixed 60-wide box, **one argument** (no title) |
+| `mainContainer` | `{ title, content, sidebar } → String` | split layout; `sidebar` nullable (`{ title, content }`) |
+| `categoryBox` | `{ title, modules, activeCount, totalCount } → String` | `modules`: list of `{ name, enabled?, description? }` |
+| `infoBox` | `{ title, content, width } → String` | `content`: String or [String] — the real title+content box |
+| `searchField` | `{ query, placeholder } → String` | search line with query (or `_` placeholders) |
+| `actionBar` | `{ primary, secondary } → String` | button lines, each [String] |
+| `moduleDetailBox` | `module: attrset → String` | **broken** — unbound `infoBox` |
+
+```nix
+ui.boxes.box "System is running"
+ui.boxes.infoBox { title = "Status"; content = "System is running"; width = 40; }
+```
+
+## prompts (interactive/prompts.nix)
+
+| Function | Signature | Notes |
+|----------|-----------|-------|
+| `yesNo` | `question: String → String` | `read` with `(j/N)`, exit-code style (return 0/1) |
+| `select` | `options: [String] → prompt: String → String` | bash `select` loop over `$options` array |
+| `input` | `prompt: String → String` | `read -p "prompt: "` then echo — the real input prompt |
+| `text` | `prompt: String → String` | label only: `"prompt: "` (no `read`) |
+| `prompt` | `text: String → String` | label only: `"text: "` (no `read`) |
+| `confirm` | `question: String → defaultYes: Bool → String` | `[Y/n]` / `[y/N]` with default |
+
+`prompts.input` appends `": "` itself — pass the message without a trailing
+colon.
+
+```nix
+ui.prompts.input "Enter value"
+ui.prompts.confirm "Proceed?" true
+```
+
+## spinners (interactive/spinners.nix)
+
+Frame generators (`printf '\r%b'`, single frame per call):
+
+- `basic` `dots` `braille` `line` — `phase: Int → String` (frame = phase mod len)
+- `withText` — `type: String → text: String → phase: Int → String`,
+  `type` ∈ `basic` `dots` `braille` `line`
+
+```nix
+ui.spinners.dots 1
+ui.spinners.withText "dots" "Working..." 2
+```
+
+## fzf (interactive/fzf.nix)
+
+| Function | Signature | Status |
+|----------|-----------|--------|
+| `withPreview` | `{ mainContent, previewContent, layout } → String` | pipes mainContent into fzf with preview |
+| `searchInterface` | `{ placeholder, items, preview } → String` | fzf list over `items`, optional preview |
+| `multiSelect` | `{ title, items, prompt, preview } → String` | **broken** — see Known broken |
+| `singleSelect` | `{ title, items, prompt, preview } → String` | **broken** — same |
+
+`items` is a newline-separated String. `preview` is nullable.
+
+```nix
+ui.fzf.searchInterface { placeholder = "Search"; items = "alpha\nbeta"; preview = null; }
+```
+
+## menus (interactive/menus.nix)
+
+Script-template generators (larger bash blocks):
+
+| Function | Signature | Status |
+|----------|-----------|--------|
+| `mainMenuTemplate` | `{ title, items, searchEnabled } → String` | while/read loop; `items`: list of `{ key, name, description?, action? }` |
+| `withInfoBox` | `{ mainContent, infoContent } → String` | mainContainer wrapper titled "Module Management" |
+| `statusOverviewTemplate` | `modules: [attrset] → String` | category boxes per `m.category` + totals |
+| `navigationBar` | `{ back, actions } → String` | nav line; `back` nullable |
+| `baseTemplate` | `{ title, content, actions, navigation } → String` | **broken** — references missing `text.clear` |
+| `fzfInterfaceTemplate` | `{ title, items, multi, preview } → String` | **broken** — via `fzf.multiSelect` |
+
+```nix
+ui.menus.mainMenuTemplate {
   title = "Select Option";
-  items = [ "Option 1" "Option 2" ];
+  items = [
+    { key = "1"; name = "Option 1"; description = ""; action = "echo one"; }
+    { key = "2"; name = "Option 2"; description = ""; action = "echo two"; }
+  ];
+  searchEnabled = false;
 }
 ```
 
-#### `prompt message`
+## tui (interactive/tui/api.nix)
 
-**Description**: Create a user input prompt
-**Parameters**:
-- `message` (String): Prompt message
-**Returns**: Prompt component
-**Example**:
+Bubble Tea / Go template helpers:
+
+| Function | Signature | Status |
+|----------|-----------|--------|
+| `helpers.createModuleList` | `modules: [attrset] → String` | Go `Module` struct + slice literal; modules need `id` `name` `description` `category` `status` |
+| `helpers.createConfirmDialog` | `{ title, message, onYes, onNo } → String` | Go confirmation snippet |
+| `list.new` / `list.withItems` | `config: attrset → …` | **broken** — unbound `pkgs` |
+| `form.new` / `form.withFields` | `config: attrset → …` | **broken** — same |
+| `status.new` / `status.withSections` | `config: attrset → …` | **broken** — same |
+
 ```nix
-ui.prompt "Enter value:"
+ui.tui.helpers.createModuleList [
+  { id = "demo"; name = "Demo"; description = "d"; category = "core"; status = "on"; }
+]
 ```
 
-### Component Functions
+## Known broken (measured 2026-12-17, not fixed in this doc pass)
 
-#### `progress current total`
+The following attributes exist but their functions fail Nix evaluation.
+Found by real `nix-instantiate --eval --strict` per function (the gates check
+syntax only). Fix = separate code item (module code change → CHANGELOG
+bullet, law 9).
 
-**Description**: Create a progress bar
-**Parameters**:
-- `current` (Int): Current progress
-- `total` (Int): Total progress
-**Returns**: Progress bar component
-**Example**:
-```nix
-ui.progress 50 100
-```
+| Function | File:line | Error |
+|----------|-----------|-------|
+| `text.indented` | `core/text.nix:27` | `"  " * level` — string × int is invalid Nix (expected integer, found string) |
+| `lists.numberList` | `components/lists.nix:15` | `lib.elemIndex` does not exist in nixpkgs lib |
+| `lists.checkList` | `components/lists.nix:21-22` | same `lib.elemIndex` |
+| `tables.simple` | `components/tables.nix:24-26` | unbound `makeString`, unbound `column` |
+| `tables.fancy` | `components/tables.nix:59` | unbound `makeString` |
+| `progress.progress` | `components/progress.nix:9` | `"#" * filled` — string × int invalid |
+| `progress.progressBar.simple` | `components/progress.nix:19` | same |
+| `progress.progressBar.detailed` | `components/progress.nix:28` | same |
+| `boxes.moduleDetailBox` | `components/boxes.nix:97` | unbound `infoBox` (attr of the returned set, not a local) |
+| `fzf.multiSelect` / `fzf.singleSelect` | `interactive/fzf.nix:10` | `../status/badges.nix {…}` parsed as calling a path — "attempt to call something which is not a function but a path" |
+| `menus.baseTemplate` | `interactive/menus.nix:22` | `text.clear` missing — `core/text.nix` has no `clear` |
+| `menus.fzfInterfaceTemplate` | via `fzf.multiSelect` | same as fzf.multiSelect |
+| `tui.list.*` / `tui.form.*` / `tui.status.*` | `tui/components/{list,form,status}.nix:225/200/227` | unbound `pkgs` — `tui/api.nix` imports the components with `{ lib }` only |
 
-#### `table headers rows`
+## Removed doc names (2026-12-17 rewrite)
 
-**Description**: Create a table
-**Parameters**:
-- `headers` (List): Table headers
-- `rows` (List): Table rows
-**Returns**: Table component
-**Example**:
-```nix
-ui.table [ "Name" "Value" ] [ [ "Item" "Value" ] ]
-```
+The previous version of this file documented names that never existed as
+top-level attrs. Mapping to the real surface:
+
+| Old (phantom) | Real counterpart |
+|---------------|------------------|
+| `ui.color "red" "…"` | `messages.error "…"` (red+reset) — or manual `${colors.red}…${colors.reset}` |
+| `ui.style "bold" "…"` | `text.highlight "…"` (bold+reset) — or manual `${colors.bold}…${colors.reset}` |
+| `ui.box "Title" "Content"` | `boxes.box "Content"` (one arg) — title+content: `boxes.infoBox { title; content; width; }` |
+| `ui.section "Title" [items]` | `text.section "Title"` (header only) + `lists.bulletList items` |
+| `ui.menu { title, items }` | `menus.mainMenuTemplate { title; items; searchEnabled; }` — items are `{ key, name, … }` records |
+| `ui.prompt "…"` | `prompts.input "…"` (read) — labels: `prompts.text` / `prompts.prompt` |
+| `ui.progress 50 100` | `progress.progress 50 100` — currently **broken**; working: `progress.spinner` |
+| `ui.table headers rows` | `tables.compact headers rows` (works) — `tables.simple`/`fancy` currently **broken** |
 
 ## See Also
 
