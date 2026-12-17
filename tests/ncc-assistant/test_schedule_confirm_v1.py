@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -152,7 +153,9 @@ def _render(host_value: str) -> str:
         f"  {_helper_text()}\n"
         f'in {{ s = narrowConfirmExport "AGENT_CONFIRM" "{host_value}"; }}\n'
     )
-    path = Path("/tmp/ncc-narrow-confirm.nix")
+    # Unique per call (audit shared-tmp-test-path): parallel gate runs share /tmp,
+    # so a fixed eval file lets concurrent runs evaluate each other's config.
+    path = Path(tempfile.mkdtemp(prefix="ncc-narrow-confirm-")) / "eval.nix"
     path.write_text(nix, encoding="utf-8")
     out = subprocess.run(
         ["nix", "eval", "--impure", "--raw", "--file", str(path), "s"],
@@ -164,7 +167,9 @@ def _render(host_value: str) -> str:
 
 
 def _sourced(host_value: str, inherited: str | None) -> str:
-    script = Path("/tmp/ncc-narrow-confirm.sh")
+    # Unique per call (audit shared-tmp-test-path): parallel gate runs share /tmp,
+    # so a fixed script file lets concurrent runs source each other's exports.
+    script = Path(tempfile.mkdtemp(prefix="ncc-narrow-confirm-")) / "narrow-confirm.sh"
     script.write_text(_render(host_value) + "\n", encoding="utf-8")
     pre = (
         "unset AGENT_CONFIRM"

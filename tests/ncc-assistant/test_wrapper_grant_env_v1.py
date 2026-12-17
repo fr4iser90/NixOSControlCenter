@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -42,7 +43,9 @@ def _render(host_allows: bool) -> str:
         f"  narrowBoolExport = name: hostValue:\n    {_helper_line()};\n"
         'in { on = narrowBoolExport "GATE" true; off = narrowBoolExport "GATE" false; }\n'
     )
-    path = Path("/tmp/ncc-narrow-export.nix")
+    # Unique per call (audit shared-tmp-test-path): parallel gate runs share /tmp,
+    # so a fixed eval file lets concurrent runs evaluate each other's config.
+    path = Path(tempfile.mkdtemp(prefix="ncc-narrow-export-")) / "eval.nix"
     path.write_text(nix, encoding="utf-8")
     out = subprocess.run(
         ["nix", "eval", "--impure", "--raw", "--file", str(path), "on" if host_allows else "off"],
@@ -55,7 +58,9 @@ def _render(host_allows: bool) -> str:
 
 def _sourced(host_allows: bool, inherited: str | None) -> str:
     line = _render(host_allows).replace("GATE", "NCC_TEST_GATE")
-    script = Path("/tmp/ncc-narrow-env.sh")
+    # Unique per call (audit shared-tmp-test-path): parallel gate runs share /tmp,
+    # so a fixed script file lets concurrent runs source each other's exports.
+    script = Path(tempfile.mkdtemp(prefix="ncc-narrow-env-")) / "narrow-env.sh"
     script.write_text(line + "\n", encoding="utf-8")
     pre = "unset NCC_TEST_GATE" if inherited is None else f"export NCC_TEST_GATE={inherited}"
     out = subprocess.run(
@@ -117,7 +122,9 @@ def _render_default(host_value: str) -> str:
         f"  {_respect_binding()};\n"
         f'in {{ d = respectUnitExport "GATE" "{host_value}"; }}\n'
     )
-    path = Path("/tmp/ncc-respect-export.nix")
+    # Unique per call (audit shared-tmp-test-path): parallel gate runs share /tmp,
+    # so a fixed eval file lets concurrent runs evaluate each other's config.
+    path = Path(tempfile.mkdtemp(prefix="ncc-respect-export-")) / "eval.nix"
     path.write_text(nix, encoding="utf-8")
     out = subprocess.run(
         ["nix", "eval", "--impure", "--raw", "--file", str(path), "d"],
@@ -130,7 +137,9 @@ def _render_default(host_value: str) -> str:
 
 def _sourced_default(inherited: str | None) -> str:
     line = _render_default("host-model").replace("GATE", "NCC_TEST_DEFAULT")
-    script = Path("/tmp/ncc-respect-env.sh")
+    # Unique per call (audit shared-tmp-test-path): parallel gate runs share /tmp,
+    # so a fixed script file lets concurrent runs source each other's exports.
+    script = Path(tempfile.mkdtemp(prefix="ncc-respect-env-")) / "respect-env.sh"
     script.write_text(line + "\n", encoding="utf-8")
     pre = "unset NCC_TEST_DEFAULT" if inherited is None else f"export NCC_TEST_DEFAULT={inherited}"
     out = subprocess.run(
