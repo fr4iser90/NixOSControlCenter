@@ -298,6 +298,25 @@ builder/API provider (`createTuiBinary`, `createTuiScript`, `domainTui` in
 a per-module binary at build time. Every consuming module must keep its own
 TUI Go files; there is no shared fallback.
 
+The plan's own file layout was then cleaned up (2026-12, waves 14–15):
+
+- `package.nix`, `shell.nix`, `flake.nix` — the first implementation's
+  package/dev trio — deleted in `1e26a863`. None was ever evaluable or
+  referenced: `package.nix` fails the Nix parser (bare `jq` at line 25,
+  `error: undefined variable 'jq'`), `shell.nix` reads a module-local
+  `./flake.lock` that never existed in git history, and `flake.nix` had zero
+  references (the module is not a flake input — hosts deploy `nixos/` via
+  `ncc system-update`).
+- `builders.nix` (the `buildTUIApp` helper sketched above) deleted in
+  `b83c0a55` — orphaned from birth: created in `17dfa974` (2025-12-27) but
+  never imported by any code in the full git history; the only `./builders`
+  occurrences are this document's plan tree line (kept as the historical
+  record) and the removal records in `CHANGELOG.md`. The `builders.nix` /
+  `buildTUIApp` / `flake.nix` references inside the plan body above are
+  historical plan content and intentionally stay.
+
+Full evidence for both removals: `CHANGELOG.md` `[Unreleased] ### Removed`.
+
 ### Still open
 
 Plan Phase 4 was never fully closed out: performance tuning for very large

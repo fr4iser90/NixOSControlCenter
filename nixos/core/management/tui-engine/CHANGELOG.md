@@ -69,6 +69,29 @@ releases.
 - `main.go` gofmt-formatted (import order) — whitespace-only, no behavior
   change. The new `tests/gates/validate-gofmt.sh` gate keeps every `.go`
   under `nixos/` clean from now on.
+- `doc/explan.md` (docs-only): full rewrite — the pre-shipment debug note
+  (2025-12) is replaced by "How the TUI Engine Works", describing the current
+  architecture with file:line citations. The old file made false
+  present-tense claims: the phantom template API (`templates."5panel"` /
+  `create5PanelTUI` / `buildTUIApp`, never implemented), the
+  `module-manager` files `ui/tui/tui.nix` and `ui/tui/actions.nix` (deleted
+  in `29d5acdd` / `e2e1b1d7`), and "the Bubble Tea Go binary is not
+  implemented yet" — the engine has shipped; every module TUI builds through
+  `createTuiBinary` (`config.nix`). The rewrite documents the shipped design:
+  per-module binaries merged from the engine's `main.go` plus the module's
+  own `ui/tui/*.go` (no shared fallback, explicit build error), the panel
+  runtime contract (`createTuiScript` argv + `NCC_TUI_*` env), `domainTui`
+  helpers, `isEnabled`/`disabledHint` gating, and four real consumer patterns
+  (lock-manager, cli-registry, ssh-manager, module-manager).
+- `doc/implementation.md`: the "Superseded by the current design" status
+  section now records the wave-14/15 deletions — the `package.nix` /
+  `shell.nix` / `flake.nix` trio (`1e26a863`: non-evaluable `package.nix`
+  with bare `jq`, `shell.nix` reading a `flake.lock` that never existed in
+  git history, unreferenced `flake.nix`) and `builders.nix` (`b83c0a55`,
+  orphaned from birth — created `17dfa974`, never imported). Plan body
+  untouched (historical). Doc sweep re-run: no phantom references outside
+  these two files and the existing historical contexts (CHANGELOG removal
+  records, `doc/architecture.md` Decision 3 era mention).
 
 ## Historical milestones (git history, not tagged releases)
 
