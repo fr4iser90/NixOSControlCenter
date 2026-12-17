@@ -542,6 +542,32 @@ def check_broken_doc_links(repo: Path, mods, findings: list[Finding]) -> None:
             ))
 
 
+def check_empty_source_files(repo: Path, mods, findings: list[Finding]) -> None:
+    """Zero-byte files under nixos/ (except .gitkeep) are dead scaffolding that
+    ships with the module tree. Measured 2026-12-17: 54 files across 8 modules.
+    Empty .nix files do not parse at all (verified: `nix-instantiate --parse`
+    fails), so any import of one is a latent eval break; unimported ones are
+    deploy weight or unfinished features — investigate per file (delete dead
+    scaffold, or park if tied to a product decision)."""
+    mod_roots = {p: name for name, p, _ in mods}
+    for p in sorted(repo.glob("nixos/**/*")):
+        if not p.is_file():
+            continue
+        try:
+            if p.stat().st_size != 0 or p.name == ".gitkeep":
+                continue
+        except OSError:
+            continue
+        mod = next((mod_roots[r] for r in [p, *p.parents] if r in mod_roots), "nixos")
+        rel = p.relative_to(repo)
+        findings.append(Finding(
+            mod, "empty-source-file", 5,
+            f"{mod}: {rel} ist 0 Bytes (Dead Scaffold)",
+            "Untersuchen: tote Schablone löschen (Referenzen gegenprüfen), oder — falls Produktentscheidung/Feature-Rest — als solches kennzeichnen und parken. Leere .nix-Dateien parsen nicht: ein Import wäre ein latenter Eval-Fehler.",
+            detail=str(rel),
+        ))
+
+
 def coverage_snapshot(nixos: Path) -> dict:
     snap: dict = {}
     env_dir = nixos / "core/base/desktop/components/environments"
@@ -628,6 +654,7 @@ def main() -> int:
     check_dead_lib_files(repo, nixos, mods, findings)
     check_unwired_tests(repo, mods, findings)
     check_broken_doc_links(repo, mods, findings)
+    check_empty_source_files(repo, mods, findings)
     findings = aggregate(findings)
 
     deferred = parse_deferred(repo)

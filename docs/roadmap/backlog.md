@@ -4,7 +4,7 @@
      Backlog ist eine Funktion des Repo-Zustands: behobene Items verschwinden.
      Festgehackte Items nach docs/roadmap/deferred.md (Item-ID in Backticks). -->
 
-Generated: 2026-12-17 16:38 UTC · Commit: `084272c0` · Module: 26 · Offene Items: 0 · Deferred: 15
+Generated: 2026-12-17 17:12 UTC · Commit: `ea7f6ec3` · Module: 26 · Offene Items: 8 · Deferred: 15
 
 ## Bekannte Ausnahmen (bewusst nicht gescort — Owner-Entscheidung nötig)
 
@@ -14,8 +14,48 @@ Generated: 2026-12-17 16:38 UTC · Commit: `084272c0` · Module: 26 · Offene It
 
 | # | Score | Modul | Kategorie | Befund | Nächster Schritt | ID |
 |---|-------|-------|-----------|--------|------------------|----|
+| 1 | 5 | `ai-workspace` | `empty-source-file` | ai-workspace: nixos/modules/specialized/ai-workspace/llm/api/rest/middleware/auth.nix ist 0 Bytes (Dead Scaffold) (12 Stellen) | Untersuchen: tote Schablone löschen (Referenzen gegenprüfen), oder — falls Produktentscheidung/Feature-Rest — als solches kennzeichnen und parken. Leere .nix-Dateien parsen nicht: ein Import wäre ein latenter Eval-Fehler. | `ai-workspace/empty-source-file` |
+| 2 | 5 | `cli-registry` | `empty-source-file` | cli-registry: nixos/core/management/cli-registry/cli/command-preview.nix ist 0 Bytes (Dead Scaffold) (2 Stellen) | Untersuchen: tote Schablone löschen (Referenzen gegenprüfen), oder — falls Produktentscheidung/Feature-Rest — als solches kennzeichnen und parken. Leere .nix-Dateien parsen nicht: ein Import wäre ein latenter Eval-Fehler. | `cli-registry/empty-source-file` |
+| 3 | 5 | `desktop` | `empty-source-file` | desktop: nixos/core/base/desktop/components/display-managers/gdm/packages.nix ist 0 Bytes (Dead Scaffold) (12 Stellen) | Untersuchen: tote Schablone löschen (Referenzen gegenprüfen), oder — falls Produktentscheidung/Feature-Rest — als solches kennzeichnen und parken. Leere .nix-Dateien parsen nicht: ein Import wäre ein latenter Eval-Fehler. | `desktop/empty-source-file` |
+| 4 | 5 | `install-wizard` | `empty-source-file` | install-wizard: nixos/core/management/install-wizard/scripts/setup/modes/host-blueprints/gira-home ist 0 Bytes (Dead Scaffold) | Untersuchen: tote Schablone löschen (Referenzen gegenprüfen), oder — falls Produktentscheidung/Feature-Rest — als solches kennzeichnen und parken. Leere .nix-Dateien parsen nicht: ein Import wäre ein latenter Eval-Fehler. | `install-wizard/empty-source-file/nixos-core-management-install-wizard-scripts-set` |
+| 5 | 5 | `nixify` | `empty-source-file` | nixify: nixos/modules/specialized/nixify/doc/roadmap.md ist 0 Bytes (Dead Scaffold) | Untersuchen: tote Schablone löschen (Referenzen gegenprüfen), oder — falls Produktentscheidung/Feature-Rest — als solches kennzeichnen und parken. Leere .nix-Dateien parsen nicht: ein Import wäre ein latenter Eval-Fehler. | `nixify/empty-source-file/nixos-modules-specialized-nixify-doc-roadmap-md` |
+| 6 | 5 | `nixos-control-center` | `empty-source-file` | nixos-control-center: nixos/core/management/nixos-control-center/api/cli-formatter.nix ist 0 Bytes (Dead Scaffold) (3 Stellen) | Untersuchen: tote Schablone löschen (Referenzen gegenprüfen), oder — falls Produktentscheidung/Feature-Rest — als solches kennzeichnen und parken. Leere .nix-Dateien parsen nicht: ein Import wäre ein latenter Eval-Fehler. | `nixos-control-center/empty-source-file` |
+| 7 | 5 | `system-manager` | `empty-source-file` | system-manager: nixos/core/management/system-manager/components/system-checks/prebuild/checks/hardware/disk.nix ist 0 Bytes (Dead Scaffold) (9 Stellen) | Untersuchen: tote Schablone löschen (Referenzen gegenprüfen), oder — falls Produktentscheidung/Feature-Rest — als solches kennzeichnen und parken. Leere .nix-Dateien parsen nicht: ein Import wäre ein latenter Eval-Fehler. | `system-manager/empty-source-file` |
+| 8 | 5 | `vm` | `empty-source-file` | vm: nixos/modules/infrastructure/vm/base/config/default.nix ist 0 Bytes (Dead Scaffold) (14 Stellen) | Untersuchen: tote Schablone löschen (Referenzen gegenprüfen), oder — falls Produktentscheidung/Feature-Rest — als solches kennzeichnen und parken. Leere .nix-Dateien parsen nicht: ein Import wäre ein latenter Eval-Fehler. | `vm/empty-source-file` |
 
 ## Alle Items nach Modul
+
+### ai-workspace
+- **[5]** empty-source-file: ai-workspace: nixos/modules/specialized/ai-workspace/llm/api/rest/middleware/auth.nix ist 0 Bytes (Dead Scaffold) (12 Stellen) — `nixos/modules/specialized/ai-workspace/llm/api/rest/middleware/auth.nix; nixos/modules/specialized/ai-workspace/llm/api/rest/middleware/logging.nix; nixos/modules/specialized/ai-workspace/llm/api/rest/services/huggingface.nix; +9 weitere`
+  - Aktion: Untersuchen: tote Schablone löschen (Referenzen gegenprüfen), oder — falls Produktentscheidung/Feature-Rest — als solches kennzeichnen und parken. Leere .nix-Dateien parsen nicht: ein Import wäre ein latenter Eval-Fehler.
+
+### cli-registry
+- **[5]** empty-source-file: cli-registry: nixos/core/management/cli-registry/cli/command-preview.nix ist 0 Bytes (Dead Scaffold) (2 Stellen) — `nixos/core/management/cli-registry/cli/command-preview.nix; nixos/core/management/cli-registry/cli/manager-preview.nix`
+  - Aktion: Untersuchen: tote Schablone löschen (Referenzen gegenprüfen), oder — falls Produktentscheidung/Feature-Rest — als solches kennzeichnen und parken. Leere .nix-Dateien parsen nicht: ein Import wäre ein latenter Eval-Fehler.
+
+### desktop
+- **[5]** empty-source-file: desktop: nixos/core/base/desktop/components/display-managers/gdm/packages.nix ist 0 Bytes (Dead Scaffold) (12 Stellen) — `nixos/core/base/desktop/components/display-managers/gdm/packages.nix; nixos/core/base/desktop/components/display-managers/gdm/settings.nix; nixos/core/base/desktop/components/display-managers/lightdm/packages.nix; +9 weitere`
+  - Aktion: Untersuchen: tote Schablone löschen (Referenzen gegenprüfen), oder — falls Produktentscheidung/Feature-Rest — als solches kennzeichnen und parken. Leere .nix-Dateien parsen nicht: ein Import wäre ein latenter Eval-Fehler.
+
+### install-wizard
+- **[5]** empty-source-file: install-wizard: nixos/core/management/install-wizard/scripts/setup/modes/host-blueprints/gira-home ist 0 Bytes (Dead Scaffold) — `nixos/core/management/install-wizard/scripts/setup/modes/host-blueprints/gira-home`
+  - Aktion: Untersuchen: tote Schablone löschen (Referenzen gegenprüfen), oder — falls Produktentscheidung/Feature-Rest — als solches kennzeichnen und parken. Leere .nix-Dateien parsen nicht: ein Import wäre ein latenter Eval-Fehler.
+
+### nixify
+- **[5]** empty-source-file: nixify: nixos/modules/specialized/nixify/doc/roadmap.md ist 0 Bytes (Dead Scaffold) — `nixos/modules/specialized/nixify/doc/roadmap.md`
+  - Aktion: Untersuchen: tote Schablone löschen (Referenzen gegenprüfen), oder — falls Produktentscheidung/Feature-Rest — als solches kennzeichnen und parken. Leere .nix-Dateien parsen nicht: ein Import wäre ein latenter Eval-Fehler.
+
+### nixos-control-center
+- **[5]** empty-source-file: nixos-control-center: nixos/core/management/nixos-control-center/api/cli-formatter.nix ist 0 Bytes (Dead Scaffold) (3 Stellen) — `nixos/core/management/nixos-control-center/api/cli-formatter.nix; nixos/core/management/nixos-control-center/api/cli-registry.nix; nixos/core/management/nixos-control-center/api/nixos-control-center.nix`
+  - Aktion: Untersuchen: tote Schablone löschen (Referenzen gegenprüfen), oder — falls Produktentscheidung/Feature-Rest — als solches kennzeichnen und parken. Leere .nix-Dateien parsen nicht: ein Import wäre ein latenter Eval-Fehler.
+
+### system-manager
+- **[5]** empty-source-file: system-manager: nixos/core/management/system-manager/components/system-checks/prebuild/checks/hardware/disk.nix ist 0 Bytes (Dead Scaffold) (9 Stellen) — `nixos/core/management/system-manager/components/system-checks/prebuild/checks/hardware/disk.nix; nixos/core/management/system-manager/components/system-checks/prebuild/checks/system/security.nix; nixos/core/management/system-manager/components/system-checks/prebuild/checks/system/services.nix; +6 weitere`
+  - Aktion: Untersuchen: tote Schablone löschen (Referenzen gegenprüfen), oder — falls Produktentscheidung/Feature-Rest — als solches kennzeichnen und parken. Leere .nix-Dateien parsen nicht: ein Import wäre ein latenter Eval-Fehler.
+
+### vm
+- **[5]** empty-source-file: vm: nixos/modules/infrastructure/vm/base/config/default.nix ist 0 Bytes (Dead Scaffold) (14 Stellen) — `nixos/modules/infrastructure/vm/base/config/default.nix; nixos/modules/infrastructure/vm/base/config/network.nix; nixos/modules/infrastructure/vm/base/config/storage.nix; +11 weitere`
+  - Aktion: Untersuchen: tote Schablone löschen (Referenzen gegenprüfen), oder — falls Produktentscheidung/Feature-Rest — als solches kennzeichnen und parken. Leere .nix-Dateien parsen nicht: ein Import wäre ein latenter Eval-Fehler.
 
 ## Deferred (nicht neu picken, solange sich nichts ändert)
 
