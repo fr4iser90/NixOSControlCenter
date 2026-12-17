@@ -375,9 +375,21 @@ def check_tests_coverage(mods, tests_dir: Path, findings: list[Finding]) -> None
 
 
 def check_runtime_junk(nixos: Path, mods, findings: list[Finding]) -> None:
-    """*.pyc under nixos/ are gitignored (0 tracked) but ship with
-    `ncc system-update --local` because the deploy copies the working tree —
-    .gitignore does not protect the nix path copy. Real cleanup item."""
+    """Runtime debris under nixos/ that ships with `ncc system-update --local`
+    because the deploy copies the working tree:
+
+    1. *.pyc — gitignored (0 tracked) but .gitignore does not protect the nix
+       path copy.
+    2. File-less directories (AUDIT-ERWEITERUNG #9, 2026-12-17) — git cannot
+       track empty directories, so every file-less directory in a working tree
+       is untracked debris (dev-era leftovers); measured 2026-12-17: 9 such
+       directories in 6 modules (e.g. tui-engine src/{lib,tui,builder} from
+       the 2025-12/2026-02 dev era). The deploy copy carries them to hosts.
+       Calibration: nothing in the repo creates or expects them (reference
+       grep 2026-12-17; the tui-engine main.go src/tui import resolves via
+       the generated go.mod in the Nix store build path, not the source tree).
+       Flagged topmost-only (a file-less parent covers its file-less children)
+       so one deletion round converges."""
     mod_roots = {p: name for name, p, _ in mods}
 
     def owner_of(p: Path) -> str:
@@ -399,6 +411,27 @@ def check_runtime_junk(nixos: Path, mods, findings: list[Finding]) -> None:
             f"{owner}: {len(paths)} *.pyc-Datei(en) unter nixos/ (Runtime-Müll)",
             "Löschen und prüfen, ob der Deploy-Pfad (ncc system-update) __pycache__/*.pyc ausschließt — gitignore schützt die working-tree-Kopie nicht.",
             detail="; ".join(paths[:3]),
+        ))
+
+    # EXT #9: file-less directories (bottom-up; topmost only).
+    fileless: set[Path] = set()
+    for dirpath, dirnames, filenames in os.walk(nixos, topdown=False):
+        if filenames:
+            continue
+        d = Path(dirpath)
+        if all((d / sub) in fileless for sub in dirnames):
+            fileless.add(d)
+    tops = [d for d in fileless if not any(anc in fileless for anc in d.parents)]
+
+    empty_junk: dict[str, list[str]] = {}
+    for d in sorted(tops):
+        empty_junk.setdefault(owner_of(d), []).append(str(d.relative_to(nixos)))
+    for owner, paths in sorted(empty_junk.items()):
+        findings.append(Finding(
+            owner, "runtime-junk", 5,
+            f"{owner}: {len(paths)} file-loses Verzeichnis(se) unter nixos/ (Überreste — git trackt keine leeren Verzeichnisse)",
+            "Löschen und prüfen, dass nichts sie zur Build-/Laufzeit erzeugt oder erwartet — die Deploy-Kopie (ncc system-update) nimmt Working-Tree-Überreste mit.",
+            detail="; ".join(paths[:5]),
         ))
 
 
