@@ -39,6 +39,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Not yet implemented"-Status bleibt ehrliches User-Feedback; reiner
   Kommentarwechsel ohne Verhaltensänderung.
 
+### Removed
+
+- `doc/roadmap.md` war eine 0-Byte-Datei ohne jede Referenz (Audit-Item
+  `empty-source-file`). Der Roadmap-Inhalt des Web-Services lebt in den
+  `about`-Templates/i18n-Keys, die Entwicklungs-Planung in
+  `doc/implementation-checklist.md` und `doc/nixify-workflow.md`; der
+  ⏳-Eintrag „roadmap.md" in `doc/documentation-checklist.md` bleibt als
+  künftiger Vorschlag gültig. Keine Verhaltensänderung.
+
 ### Current Status (2026-02-26)
 
 #### ✅ Working
