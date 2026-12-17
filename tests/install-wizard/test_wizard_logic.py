@@ -20,8 +20,11 @@ sys.path.insert(0, str(GUI))
 def _ensure_script_root() -> None:
     if (os.environ.get("SCRIPT_ROOT") or "").strip():
         return
+    # No shared /tmp cache candidate here: a fixed global path collides when
+    # parallel wave workers run the suite concurrently (shared-tmp-test-path).
+    # The repo-local candidate is per-worktree; the nix-build fallback below
+    # yields a unique /nix/store path per run.
     for cand in (
-        Path("/tmp/ncc-install-tree"),
         REPO / "result-script-tree",
     ):
         if (cand / "ui" / "gui" / "export-options.sh").is_file():

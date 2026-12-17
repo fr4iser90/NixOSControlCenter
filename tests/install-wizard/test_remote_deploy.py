@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,7 +25,9 @@ _remote = _load_module("remote_deploy_test", IW_GUI / "remote_deploy.py")
 
 
 def test_flake_hostname_from_staging() -> None:
-    staging = Path("/tmp/ncc-test-staging-hostname")
+    # Per-run unique staging dir — a fixed /tmp path would collide when
+    # parallel wave workers run the suite concurrently (Welle-11 gate race).
+    staging = Path(tempfile.mkdtemp(prefix="ncc-test-staging-hostname"))
     cfg = (
         staging
         / "systemConfig"
