@@ -4,7 +4,7 @@
      Backlog ist eine Funktion des Repo-Zustands: behobene Items verschwinden.
      Festgehackte Items nach docs/roadmap/deferred.md (Item-ID in Backticks). -->
 
-Generated: 2026-12-17 16:04 UTC · Commit: `4afbd7a0` · Module: 26 · Offene Items: 3 · Deferred: 15
+Generated: 2026-12-17 16:21 UTC · Commit: `d66e4379` · Module: 26 · Offene Items: 0 · Deferred: 15
 
 ## Bekannte Ausnahmen (bewusst nicht gescort — Owner-Entscheidung nötig)
 
@@ -14,23 +14,8 @@ Generated: 2026-12-17 16:04 UTC · Commit: `4afbd7a0` · Module: 26 · Offene It
 
 | # | Score | Modul | Kategorie | Befund | Nächster Schritt | ID |
 |---|-------|-------|-----------|--------|------------------|----|
-| 1 | 6 | `gui-engine` | `unwired-test` | gui-engine: tests/gui/test_push_tree_custom_exclude.py läuft in keinem Gate (3 Stellen) | In einen bestehenden Gate-Runner verdrahten (run-gates.sh discover/pytest-Dir oder validate-*.sh run-Liste) oder als bewusst manueller Test in tests/TESTING.md kennzeichnen. | `gui-engine/unwired-test` |
-| 2 | 6 | `install-wizard` | `unwired-test` | install-wizard: tests/install-wizard/test_device_discover.py läuft in keinem Gate (7 Stellen) | In einen bestehenden Gate-Runner verdrahten (run-gates.sh discover/pytest-Dir oder validate-*.sh run-Liste) oder als bewusst manueller Test in tests/TESTING.md kennzeichnen. | `install-wizard/unwired-test` |
-| 3 | 6 | `packages` | `unwired-test` | packages: tests/packages/test_intent_store.py läuft in keinem Gate | In einen bestehenden Gate-Runner verdrahten (run-gates.sh discover/pytest-Dir oder validate-*.sh run-Liste) oder als bewusst manueller Test in tests/TESTING.md kennzeichnen. | `packages/unwired-test/tests-packages-test-intent-store-py` |
 
 ## Alle Items nach Modul
-
-### gui-engine
-- **[6]** unwired-test: gui-engine: tests/gui/test_push_tree_custom_exclude.py läuft in keinem Gate (3 Stellen) — `tests/gui/test_push_tree_custom_exclude.py; tests/gui/test_push_tree_remote_gate.py; tests/gui/test_push_tree_sudo_argv.py`
-  - Aktion: In einen bestehenden Gate-Runner verdrahten (run-gates.sh discover/pytest-Dir oder validate-*.sh run-Liste) oder als bewusst manueller Test in tests/TESTING.md kennzeichnen.
-
-### install-wizard
-- **[6]** unwired-test: install-wizard: tests/install-wizard/test_device_discover.py läuft in keinem Gate (7 Stellen) — `tests/install-wizard/test_device_discover.py; tests/install-wizard/test_preflight.py; tests/install-wizard/test_remote_deploy.py; +4 weitere`
-  - Aktion: In einen bestehenden Gate-Runner verdrahten (run-gates.sh discover/pytest-Dir oder validate-*.sh run-Liste) oder als bewusst manueller Test in tests/TESTING.md kennzeichnen.
-
-### packages
-- **[6]** unwired-test: packages: tests/packages/test_intent_store.py läuft in keinem Gate — `tests/packages/test_intent_store.py`
-  - Aktion: In einen bestehenden Gate-Runner verdrahten (run-gates.sh discover/pytest-Dir oder validate-*.sh run-Liste) oder als bewusst manueller Test in tests/TESTING.md kennzeichnen.
 
 ## Deferred (nicht neu picken, solange sich nichts ändert)
 
