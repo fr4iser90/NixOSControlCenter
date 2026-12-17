@@ -12,7 +12,7 @@ in {
     description = "Automatic module discovery and configuration management";
     category = "management";
     subcategory = "modules";
-    version = "1.0.0";
+    version = "1.0.1";
   };
 
   # Module-manager is always active (Core module, no enable option)

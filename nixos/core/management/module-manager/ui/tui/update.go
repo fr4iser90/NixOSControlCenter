@@ -213,7 +213,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // Commands for module operations
 func (m Model) enableModuleCmd(moduleName string) tea.Cmd {
 	return func() tea.Msg {
-		// Use the toggle module script from actions.nix
+		// TODO: wire to the real toggle mechanism: `ncc modules enable NAME`
+		// (ncc-modules-set-enable → lib updateModuleConfig + protected-module
+		// guard). The former ad-hoc toggle script (ui/tui/actions.nix, deleted)
+		// never worked: broken bash + direct /etc/nixos overwrite.
 		err := exec.Command("bash", "-c", fmt.Sprintf("echo 'Enable %s' # TODO: Call actual toggle script", moduleName)).Run()
 		if err != nil {
 			return ModuleEnabledMsg{Error: err}
@@ -224,7 +227,10 @@ func (m Model) enableModuleCmd(moduleName string) tea.Cmd {
 
 func (m Model) disableModuleCmd(moduleName string) tea.Cmd {
 	return func() tea.Msg {
-		// Use the toggle module script from actions.nix
+		// TODO: wire to the real toggle mechanism: `ncc modules disable NAME`
+		// (ncc-modules-set-enable → lib updateModuleConfig + protected-module
+		// guard). The former ad-hoc toggle script (ui/tui/actions.nix, deleted)
+		// never worked: broken bash + direct /etc/nixos overwrite.
 		err := exec.Command("bash", "-c", fmt.Sprintf("echo 'Disable %s' # TODO: Call actual toggle script", moduleName)).Run()
 		if err != nil {
 			return ModuleDisabledMsg{Error: err}
