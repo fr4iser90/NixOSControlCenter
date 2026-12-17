@@ -1,0 +1,4 @@
+{
+  "parallel_workers": 3,
+  "_comment": "Owner-einstellbar: wie viele parallele Agent-Worker pro Welle laufen (= obere Schranke für belegte Inferenz-Slots während ihrer Bursts; Gates laufen lokal und belegen keine Slots). Datei editieren oder den Agenten fragen. STOP-Datei pausiert alles."
+}
