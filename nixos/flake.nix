@@ -5,11 +5,11 @@
     # SSOT stable release: keep nixpkgs-stable, home-manager-stable, and stateVersion in sync.
     # Repo bump: .github/workflows/nixos-release-check.yml (weekly PR)
     # Live hosts: ncc system update-channels --bump-to YY.MM (inputs only; stateVersion unchanged)
-    nixpkgs-stable.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs-stable.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 
     # Home-Manager Inputs für verschiedene Versionen
-    home-manager-stable.url = "github:nix-community/home-manager/release-26.05";
+    home-manager-stable.url = "github:nix-community/home-manager/release-26.11";
     home-manager-unstable.url = "github:nix-community/home-manager";
 
     # For TUI engine Go building
@@ -90,7 +90,7 @@
                    then home-manager-stable
                    else home-manager-unstable;
 
-    nixosRelease = "26.05";
+    nixosRelease = "26.11";
     stateVersion = nixosRelease;
 
     mkNccSpecialArgs = import ./core/management/module-manager/lib/mk-ncc-special-args.nix;
