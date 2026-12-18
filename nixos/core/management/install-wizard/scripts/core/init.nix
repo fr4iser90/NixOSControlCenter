@@ -222,7 +222,6 @@ get_predefined_profile_file() {
 
     case "$profile_name" in
         "Fr4iser Personal Desktop") profile_file="fr4iser-home" ;;
-        "Gira Personal Desktop") profile_file="gira-home" ;;
         "Fr4iser Jetson Nano"|"Fr4iser Jetson Orin Nano"|"Jetson Nano")
             profile_file="fr4iser-jetson-orin" ;;
         "Homelab Server")

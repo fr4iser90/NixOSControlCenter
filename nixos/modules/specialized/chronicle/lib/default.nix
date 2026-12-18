@@ -21,7 +21,6 @@ in
   exportAll = importWithCfg ./export-all.nix;
   
   # Phase 2 modules - Production Ready
-  multiMonitor = importWithCfg ./multi-monitor.nix;
   crashRecovery = importWithCfg ./crash-recovery.nix;
   errorHandling = import ./error-handling.nix { inherit lib pkgs cfg getModuleApi; };
   

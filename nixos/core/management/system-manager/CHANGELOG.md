@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 - `lib/user-path-helper.nix`: dead eval-time helper resolving `system-manager.localSourceDir` to a nixos tree path. Orphaned when the `system-update` submodule was replaced by `handlers/system-update.nix`, which performs the same resolution at runtime (`_ncc_resolve_source_dir`: repo root vs `nixos/` subdir detection). `ncc system update --local` behavior is unchanged.
+- `handlers/system-update.nix`: removed the dead `commandCenter = getModuleConfig "cli-registry"` binding — no field of it was ever read; the CLI command list comes from `registerCommandsFor`/`commandSets`, not from this config.
 
 ### Fixed
 - TUI: the module list now refreshes after an enable/disable operation completes, instead of staying stale until a manual refresh.

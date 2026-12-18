@@ -20,6 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   behavior change for X11; the library is not wired into the generated script
   yet.
 
+### Removed
+
+- `lib/multi-monitor.nix`: removed entirely — dead code, never imported by the
+  generated script or any consumer. The X11-only monitor detection was an
+  unwired scaffold (the Wayland branch was a deliberate stub). The roadmap.md
+  "Multi-Monitor Support" claim is corrected to not-done.
+
 ---
 
 ## [2.0.0] - 2026-01-02

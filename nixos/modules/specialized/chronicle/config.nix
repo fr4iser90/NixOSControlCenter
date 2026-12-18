@@ -23,7 +23,7 @@ let
     # X11 backend tools
     xinput
     xprop
-    xrandr  # Multi-monitor detection
+    xrandr  # Display size detection (video recording)
     xdotool
     maim
     imagemagick

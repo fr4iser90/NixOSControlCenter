@@ -146,7 +146,7 @@
   - Resource monitoring (CPU/memory tracking)
   - Batch screenshot processing
 
-- [x] **Multi-Monitor Support** ✅
+- [ ] **Multi-Monitor Support** — not wired: the X11-only `lib/multi-monitor.nix` scaffold was dead code (never imported) and was removed in a cleanup wave. No Wayland support.
   - Automatic monitor detection (X11/Wayland)
   - Per-monitor screenshots
   - Monitor-switch detection
@@ -792,7 +792,7 @@ nginx              # Load balancing
 ### v1.0-rc1 (Production Ready RC) ✅
 - [x] Crash recovery system implemented
 - [x] Comprehensive error handling and logging
-- [x] Multi-monitor support (X11/Wayland)
+- [ ] Multi-monitor support (X11/Wayland) — claimed at the time but never wired; the X11-only scaffold was dead code, removed in a cleanup wave
 - [x] PDF export with fallback system
 
 ### v1.0 Targets (Production Ready) ✅

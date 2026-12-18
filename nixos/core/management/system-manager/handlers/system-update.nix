@@ -23,7 +23,6 @@ let
   ];
 
   ui = getModuleApi "cli-formatter";
-  commandCenter = getModuleConfig "cli-registry";
   # Discovers <module>/migrations/ — never hardcodes peer module paths
   applyMigrations = import ../../module-manager/components/module-migration/apply-migrations.nix {
     inherit pkgs;
