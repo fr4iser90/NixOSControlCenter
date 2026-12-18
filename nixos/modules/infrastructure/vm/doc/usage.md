@@ -10,9 +10,6 @@ Enable the VM manager in your configuration
 ```nix
 {
   enable = true;
-  storage = {
-    enable = true;
-  };
 }
 ```
 
@@ -38,6 +35,10 @@ sudo nixos-rebuild switch
 
 ### Use Case 2: VM with Storage Management
 
+> **Note:** `storage.enable` is currently **declared but not wired** — it is
+> accepted by the module but has no effect yet. See
+> [`storage.enable`](#storageenable) below.
+
 **Scenario**: VMs with dedicated storage
 **Configuration**:
 ```nix
@@ -48,7 +49,7 @@ sudo nixos-rebuild switch
   };
 }
 ```
-**Result**: VM storage management enabled
+**Result**: option accepted; no storage management is applied (inert placeholder)
 
 ### Use Case 3: Windows test VMs (win10 / win11)
 
@@ -100,9 +101,14 @@ enable = true;
 
 ### `storage.enable`
 
+> **Status: declared, not wired (inert).** The option exists so host configs
+> can already carry it, but no module consumes it yet — setting it changes
+> nothing. It is kept for forward compatibility; removing it would be a
+> breaking config change.
+
 **Type**: `bool`
 **Default**: `false`
-**Description**: Enable storage management for VMs
+**Description**: Placeholder for future VM storage management (no effect currently)
 **Example**:
 ```nix
 storage.enable = true;
@@ -129,7 +135,7 @@ VMs can be created and configured through the module:
 
 ### Storage Management
 
-Storage management provides:
+Planned (currently inert — gated behind the unwired `storage.enable` option):
 - VM disk management
 - Storage pool configuration
 - Disk image handling

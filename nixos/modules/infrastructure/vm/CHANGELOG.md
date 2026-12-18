@@ -36,6 +36,17 @@ the repository's git history, not from tagged releases.
   `core/storage.nix` are not 0 bytes and stay otherwise untouched — the whole
   `core/` subtree is unreferenced and a candidate for a follow-up deletion.
 
+### Changed
+- `doc/usage.md` (docs-only): the parked `storage.enable` decision (owner,
+  2026-12-18) is recorded — the option stays declared but is now explicitly
+  documented as **inert** ("declared, not wired": accepted by the module,
+  zero consumers, no effect). The basic-usage example no longer seeds
+  `storage.enable = true`, Use Case 2 and the Storage-Management section
+  are marked as placeholder/planned, and the `storage.enable` option entry
+  carries a status note. Removal remains rejected (breaking for host
+  configs carrying the option; no option-removal migration mechanism).
+  Docs-only ⇒ no version bump (law 7 N/A).
+
 ## Historical milestones (git history, not tagged releases)
 
 - **2025-12-08 – 2025-12-14** — The module tree first appears under
