@@ -710,6 +710,123 @@ def check_shared_tmp_test_paths(repo: Path, findings: list[Finding]) -> None:
             ))
 
 
+# --- Use-case coverage (Scout-Messklasse: top-down Endnutzer-Abdeckung) -------
+#
+# Frage je Endnutzer-Use-Case: verdrahtet irgendein Modulteil die kanonische
+# Tooling-Schicht für das Bedürfnis? Gemessen 2026-12-18 (Scout-Runde, Klasse
+# "Use-Case-Abdeckung"): sieben kanonische Bedürfnisse hatten null Modulteile —
+# Belege je Keyword stehen in den Finding-Texten. Ein Keyword-Treffer zählt als
+# Abdeckung, egal in welchem Modul (Backlog = Funktion des Repo-Zustands: das
+# Modul bauen lässt das Item verschwinden). Floor, nicht Ceiling.
+#
+# Scan-Fläche: *.nix unter nixos/, Kommentarzeilen gestrippt (code_lines);
+# nixos/custom/ ist AUSGESCHLOSSEN — custom/ ist das Copy-Paste-Beispielbuch,
+# keine Module (custom/example_borg_backup.nix ist der BELEG für das Backup-
+# Loch, nicht deren Abdeckung). .go/.py/.md sind keine Service-Wiring-Fläche.
+#
+# Kalibrierung (gemessen 2026-12-18 — beim Erweitern der Tabelle beachten):
+# - `openvpn` ist kein VPN-Keyword: einziger Treffer ist nm-openvpn in der
+#   System-Konto-Ausschlussliste des user-Moduls (core/base/user/password-
+#   manager.nix:34), kein VPN-Wiring. wireguard|tailscale messen 0.
+# - Kurze Tokens mit Wortgrenze (\bnfs\b): "confs" in bootentry-manager/
+#   commands.nix:121 ist kein NFS-Bezug.
+# - "Bluetooth"-Prosa in hardware/default.nix:27 ist ein Kommentar (Firmware-
+#   Notiz) — Comment-Stripping entfernt ihn; `bluez` (der Stack) misst 0.
+# - `printing` allein würde nixify/data/programs-database.nix (Scan-Mapping-
+#   DB, "HP Linux Imaging and Printing") permanent maskieren → nur cups/
+#   services.printing.
+
+USE_CASE_NEEDS: list[dict] = [
+    {
+        "need": "backup-user-data",
+        "module": "backup-manager",
+        "weight": 8,
+        "patterns": [r"\bborgmatic\b", r"\brestic\b", r"\bborgbackup\b"],
+        "summary": "Backup/Recovery: kein Modulteil verdrahtet User-Data-Backup (borg/restic) — einziger Borg-Stack ist custom/example_borg_backup.nix (manuell kopieren)",
+        "action": "Builder: neues opt-in Modul (enable=false) — deklare Backup-Jobs (Quellen, Ziel lokal/NAS, Zeitplan, Encryption) + `ncc backup run|status|restore`. Beleg: borgmatic/restic/borgbackup = 0 Modultreffer; install-wizard-Texte versprechen 'backup tools' (SETUP_FEATURES server), install-bases/server.nix hat aber packageModules=[].",
+    },
+    {
+        "need": "vpn-remote-access",
+        "module": "vpn-manager",
+        "weight": 7,
+        "patterns": [r"wireguard", r"tailscale"],
+        "summary": "Network/Remote-Access: kein VPN (wireguard/tailscale) — network-Modul deckt nur NM/WiFi/Firewall/DNS/hostname",
+        "action": "Builder: opt-in VPN-Modul — WireGuard (Schlüsselgenerierung, Peer-Verwaltung, Firewall-Integration über network-API) und/oder Tailscale; `ncc vpn status|peer …`. Beleg: wireguard/tailscale = 0 Treffer in nixos/.",
+    },
+    {
+        "need": "file-sharing-nas",
+        "module": "storage-manager",
+        "weight": 6,
+        "patterns": [r"\bsamba\b", r"\bcifs\b", r"\bnfs\b", r"\bautofs\b"],
+        "summary": "Homelab/Desktop: kein Filesharing/NAS (samba/cifs/nfs) und keine Mount-Verwaltung nach der Installation",
+        "action": "Builder: opt-in storage-Modul — deklare Mounts (Device/UUID, fsType, automount) + optional Samba-Shares; `ncc storage mounts|shares`. Beleg: samba/cifs/nfs/autofs = 0 Modultreffer; fileSystems nur in install-wizard (Install-Partitionierung) + nixify-ISO; custom/example_borg_backup.nix:28-33 mountet das NAS per Hand (cifs).",
+    },
+    {
+        "need": "printing",
+        "module": "printing",
+        "weight": 5,
+        "patterns": [r"\bcups\b", r"cupsd", r"services\.printing"],
+        "summary": "Desktop/Office: kein Drucken/CUPS — null Konfiguration; install-wizard-Text behauptet 'printer support' für die desktop-Basis",
+        "action": "Klein, opt-in: services.printing + Treiber-Pakete + Status-Fläche. Platzierungs-Entscheidung (eigenes Modul vs. packages-Set + desktop-Modul-Komponente) an Owner. Beleg: cups/cupsd/services.printing = 0 Treffer in nixos/.",
+    },
+    {
+        "need": "laptop-power",
+        "module": "power-manager",
+        "weight": 5,
+        "patterns": [r"\btlp\b", r"auto-cpufreq", r"power-profiles-daemon"],
+        "summary": "Laptop/Desktop: keine Power-Verwaltung (TLP/power-profiles-daemon/auto-cpufreq, Suspend/Lid) — 0 Treffer",
+        "action": "Klein, opt-in: Power-Profile, Suspend-bei-Lid, Battery-Schwellen; detektionsgetrieben (Laptop vs. Desktop). Hinweis: docs/features.md tracked '[~] Deeper CPU power / frequency UX' — Owner entscheidet, ob konsolidiert wird. Beleg: tlp/auto-cpufreq/power-profiles-daemon = 0 Treffer.",
+    },
+    {
+        "need": "bluetooth-devices",
+        "module": "bluetooth",
+        "weight": 4,
+        "patterns": [r"\bbluez\b", r"hardware\.bluetooth"],
+        "summary": "Desktop/Gaming: kein Bluetooth-Stack/-Gerätemanagement (bluez) — nur eine Firmware-Kommentar-Erwähnung im hardware-Modul",
+        "action": "Owner-Entscheidung: hardware-Modul-Komponente (services + Pairing-Fläche) vs. eigenes Modul; Bedarf für BT-Kopfhörer/Controller (Gaming-Use-Case). Beleg: bluez/hardware.bluetooth = 0 Code-Treffer (hardware/default.nix:27 'Bluetooth' ist Kommentar — scan-stripped).",
+    },
+    {
+        "need": "firmware-updates",
+        "module": "firmware-manager",
+        "weight": 4,
+        "patterns": [r"\bfwupd\b", r"\blvfs\b"],
+        "summary": "Security/Wartung: keine Firmware-Updates (fwupd/LVFS) — hardware-Modul macht nur Erkennung/Treiber-Konfig",
+        "action": "Klein, opt-in: services.fwupd + Update-Prüf-Fläche (könnte auf system-manager-Update-Tooling aufsetzen — Owner entscheidet Platzierung). Beleg: fwupd/lvfs = 0 Treffer in nixos/.",
+    },
+]
+
+
+def check_use_case_coverage(nixos: Path, findings: list[Finding]) -> None:
+    """Top-down use-case coverage: kanonische Bedürfnis-Tooling je Use-Case.
+
+    Ein Finding pro unbeantwortem Bedürfnis (stable ID über den need-Token im
+    detail-Feld). Siehe USE_CASE_NEEDS-Kommentar oben für Scan-Fläche +
+    Kalibrierung."""
+    if not nixos.is_dir():
+        return
+    code_texts: list[str] = []
+    for p in sorted(nixos.rglob("*.nix")):
+        rel_parts = p.relative_to(nixos).parts
+        if rel_parts and rel_parts[0] == "custom":
+            continue
+        text = read_text(p)
+        if not text:
+            continue
+        joined = "\n".join(line for _n, line in code_lines(p, text))
+        if joined:
+            code_texts.append(joined)
+    blob = "\n".join(code_texts)
+    for need in USE_CASE_NEEDS:
+        if any(re.search(pat, blob) for pat in need["patterns"]):
+            continue
+        findings.append(Finding(
+            need["module"], "use-case-gap", need["weight"],
+            need["summary"],
+            need["action"],
+            detail=need["need"],
+        ))
+
+
 def coverage_snapshot(nixos: Path) -> dict:
     snap: dict = {}
     env_dir = nixos / "core/base/desktop/components/environments"
@@ -804,6 +921,7 @@ def main() -> int:
     check_empty_source_files(repo, mods, findings)
     check_dead_options(repo, mods, findings)
     check_shared_tmp_test_paths(repo, findings)
+    check_use_case_coverage(nixos, findings)
     findings = aggregate(findings)
 
     deferred = parse_deferred(repo)
