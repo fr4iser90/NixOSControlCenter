@@ -190,6 +190,24 @@ System checks include:
 - Service status
 - System health metrics
 
+### System-Logging Collectors
+
+`system-report.nix --list-collectors` lists ten collectors, but only four
+are wired: the runtime handler (`handlers/system-logging.nix`) imports
+exactly `profile`, `bootloader`, `bootentries` and `packages` (activation
+report — silent by default; full dump via `ncc system report` or
+`NCC_SYSTEM_REPORT=1` before a switch).
+
+The other five files under `components/system-logging/collectors/`
+(`desktop`, `network`, `services`, `sound`, `virtualization`) are
+**intentional 0-byte placeholders** (owner decision 2026-12-18): they
+appear in the list above but nothing imports them. Filling them is the
+deferred ten-collector feature question (see
+`docs/roadmap/deferred.md`, item `system-manager/empty-source-file`) —
+they are a documented gap, not dead scaffold to delete silently. The fifth
+non-empty collector, `system-config.nix`, is likewise not part of the
+handler's `availableCollectors`.
+
 ## Integration with Other Modules
 
 ### Integration with Module Manager

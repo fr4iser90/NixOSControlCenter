@@ -296,7 +296,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // Commands for module operations
 func (m Model) enableModuleCmd(moduleName string) tea.Cmd {
 	return func() tea.Msg {
-		// Use the toggle module script from actions.nix
+		// Intentional echo stub (deferred.md, owner decision 2026-12-18):
+		// no toggle script is wired; the old actions.nix reference was stale
+		// (deleted wave 16). Real toggling is an open product decision.
 		err := exec.Command("bash", "-c", fmt.Sprintf("echo 'Enable %s' # TODO: Call actual toggle script", moduleName)).Run()
 		if err != nil {
 			return ModuleEnabledMsg{Error: err}
@@ -307,7 +309,9 @@ func (m Model) enableModuleCmd(moduleName string) tea.Cmd {
 
 func (m Model) disableModuleCmd(moduleName string) tea.Cmd {
 	return func() tea.Msg {
-		// Use the toggle module script from actions.nix
+		// Intentional echo stub (deferred.md, owner decision 2026-12-18):
+		// no toggle script is wired; the old actions.nix reference was stale
+		// (deleted wave 16). Real toggling is an open product decision.
 		err := exec.Command("bash", "-c", fmt.Sprintf("echo 'Disable %s' # TODO: Call actual toggle script", moduleName)).Run()
 		if err != nil {
 			return ModuleDisabledMsg{Error: err}

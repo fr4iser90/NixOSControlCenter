@@ -28,3 +28,9 @@ tracking, and no release history is reconstructed here.
   `model.go`, `update.go`, `view.go` — import order, struct alignment):
   whitespace-only, no behavior change. The new `tests/gates/validate-gofmt.sh`
   gate keeps every `.go` under `nixos/` clean from now on.
+- TUI: the stale `// Use the toggle module script from actions.nix` comment
+  in both `ui/tui/update.go` and `client/ui/tui/update.go` replaced with an
+  honest "intentional echo stub" note (owner decision C4, 2026-12-18 —
+  actions.nix was deleted in wave 16). Comment-only; the echo-stub behavior
+  and the `# TODO` markers inside the bash strings stay deferred per
+  `docs/roadmap/deferred.md`.

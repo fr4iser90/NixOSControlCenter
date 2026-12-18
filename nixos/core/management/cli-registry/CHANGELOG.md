@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   No option change; no version bump (law 7 N/A — additive UI, no host
   cleanup).
 
+### Changed
+- `ui/tui/update.go`: stale `// Use the toggle module script from actions.nix`
+  comments replaced with honest "intentional echo stub" notes (owner decision
+  C4, 2026-12-18) — comment-only, no behavior change. The stubs came with the
+  framework copy that made the root TUI live.
+
 ### Fixed
 - Root TUI wrapper `ui/tui/default.nix`: `modulePath` resolved one level too high (`../../..` pointed at `nixos/core/management/` instead of the module root); now `../..` (`cli-registry/`), matching the vm/lock-manager template. `modulePath` is consumed by tui-engine as `${modulePath}/ui/tui/*.go` (hasTuiFiles check + Go source copy), so the old depth would misresolve once native TUI Go files exist. No behaviour change today: cli-registry has no Go TUI sources, so `ncc tui` remains the tui-engine "no TUI implementation" stub either way.
 

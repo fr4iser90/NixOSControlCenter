@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   remain an edge case (spaces, the common case, are quoted in
   `actionCmd`). No option change; no version bump (law 7 N/A — additive
   UI, no host cleanup).
+- `ui/tui/update.go`: stale `// Use the toggle module script from actions.nix`
+  comments replaced with honest "intentional echo stub" notes (owner decision
+  C4, 2026-12-18) — comment-only, no behavior change. The stubs came with the
+  framework copy that added the WiFi picker.
 
 ### Removed
 - `lib/wifi-secrets.nix`: dead eval-time helper that built `wifi.networks` entries from `/etc/nixos/secrets/wifi/*.psk` (orphaned since the WiFi handler switched to boot-time runtime restoration via `lib/restore-wifi-script.nix` + `lib/wifi-autoconnect-script.nix`). Nothing referenced it; saving PSKs with `ncc wifi connect` and restoring them headless is unchanged.

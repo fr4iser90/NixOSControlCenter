@@ -1,4 +1,11 @@
 # System Manager TUI - Example implementation using tui-engine
+#
+# STALE / UNREACHABLE (flagged 2026-12-18, cleanup wave): commands.nix
+# imports ./ui/tui/domain.nix — nothing imports this file. It also calls
+# tuiEngine.buildTUI, which does not exist in the tui-engine API, so a
+# forced eval would fail. Live pattern: domain.nix (buildDomainTui) +
+# ui/tui/*.go framework files. Delete-vs-rewrite is an owner call;
+# tracked in docs/roadmap/deferred.md.
 { lib, pkgs, getModuleApi }:
 
 let
