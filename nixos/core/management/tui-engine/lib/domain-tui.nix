@@ -31,9 +31,12 @@ let
 
   buildDomainTui = { name, title, domain, footer, extraInfo, statsContent, commands, layout, modulePath }:
     let
-      hasTuiFiles = builtins.pathExists "${modulePath}/ui/tui/model.go" ||
-                    builtins.pathExists "${modulePath}/ui/tui/view.go" ||
-                    builtins.pathExists "${modulePath}/ui/tui/update.go";
+      # Path+string concat, NOT string interpolation: "${modulePath}/…" turns a
+      # path into its /nix/store form, which builtins.pathExists then tries to
+      # realize and errors on.
+      hasTuiFiles = builtins.pathExists (modulePath + "/ui/tui/model.go") ||
+                    builtins.pathExists (modulePath + "/ui/tui/view.go") ||
+                    builtins.pathExists (modulePath + "/ui/tui/update.go");
     in
       if hasTuiFiles then
         let
@@ -68,9 +71,12 @@ ${extraInfo}
 
   buildRootTui = { name, title, footer, layout, modulePath }:
     let
-      hasTuiFiles = builtins.pathExists "${modulePath}/ui/tui/model.go" ||
-                    builtins.pathExists "${modulePath}/ui/tui/view.go" ||
-                    builtins.pathExists "${modulePath}/ui/tui/update.go";
+      # Path+string concat, NOT string interpolation: "${modulePath}/…" turns a
+      # path into its /nix/store form, which builtins.pathExists then tries to
+      # realize and errors on.
+      hasTuiFiles = builtins.pathExists (modulePath + "/ui/tui/model.go") ||
+                    builtins.pathExists (modulePath + "/ui/tui/view.go") ||
+                    builtins.pathExists (modulePath + "/ui/tui/update.go");
     in
       if hasTuiFiles then
         let

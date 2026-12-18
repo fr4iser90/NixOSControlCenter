@@ -109,6 +109,21 @@ releases.
   und Dateilagen bleiben unverändert — Löschen/Verschieben bleibt
   Owner-Entscheidung. Docs-only ⇒ kein Versions-Bump (Law 7 N/A).
 
+### Fixed
+- `lib/domain-tui.nix`: the `hasTuiFiles` check in both `buildDomainTui`
+  and `buildRootTui` used `builtins.pathExists "${modulePath}/ui/tui/….go"`
+  — Nix interpolates a path into its `/nix/store` form, so `pathExists`
+  tried to realize an unrealized store path and failed hard
+  (`error: path '<hash>-<name>' is not valid`) for every caller. Now
+  path+string concatenation (`modulePath + "/ui/tui/model.go"`), which
+  resolves against the source tree. Latent until now: every existing TUI
+  module (ssh-manager ×2, module-manager, system-manager) calls
+  `createTuiScript` directly, so this branch never ran; the cli-registry
+  root TUI (first `buildRootTui` consumer with Go sources) exposed it.
+  Verified: existing file → `true`, missing file → `false`, module without
+  `ui/tui/*.go` → `false` (stub path intact). No option/version change
+  (law 7 N/A — bug fix, no host-side cleanup).
+
 ## Historical milestones (git history, not tagged releases)
 
 - **2025-12-27** — Module starts as a plan document (`7a705d0b`); the first
