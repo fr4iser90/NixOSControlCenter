@@ -57,7 +57,7 @@ sowie in `rounds.md` festgehalten (auditierbar).
 
 ### Spezialisierte Messungs-Agents (Discovery — bauen nichts)
 
-Vier spezialisierte Messungs-Agents. Sie teilen die harte Grenze des Scouts
+Fünf spezialisierte Messungs-Agents. Sie teilen die harte Grenze des Scouts
 (**sammeln + dokumentieren, bauen nichts** — Owner-Regel 2026-12-18) und laufen in
 einer Scout-Runde wie dieser (**disjunkte Messklassen**); jeder hat eine eigene
 Messklasse + eigene Fokus-Fläche. Der Owner kann einzelne per Modus starten
@@ -69,6 +69,7 @@ Messklasse + eigene Fokus-Fläche. Der Owner kann einzelne per Modus starten
 | **Dependency-/Pin-Agent** | nixpkgs-Pin-Drift gegen Upstream, Flake-Inputs, bekannte CVEs | Pin-Audit-Report → exit 0 | `backlog.md` + `rounds.md` |
 | **Hardware-Coverage-Agent** | Hardware-Options-Abdeckung gegen übliche NixOS-Hardware (GPU/Bluetooth/Firmware/Input/WiFi) — **repo-basiert** (Law 4: kein Live-Host) | Options-Coverage-Scan → exit 0 | `backlog.md`; Modul-Lücken zusätzlich → `module-ideas.md` |
 | **Build-/Repro-Agent** | `nix eval`/`build` über alle Presets (desktop/server/jetson/fr4iser-home) + Blueprints | Eval-/Build-Matrix → exit 0 | `backlog.md` (Eval-Fehler) + `rounds.md` |
+| **Doku/UX-Konsistenz** | Endnutzer-Freundlichkeit ganzheitlich: Doku-Substanz (Audit-Guard `thin-doc-usage`), Surface-Konsistenz (GUI/TUI/CLI), Doku↔Code-Drift jenseits der strukturellen Sync. Substanz regex-gemessen; Qualität/Konsistenz = **agent-gestützte Urteil-Review** (Messung 2026-12-18: Doku über 26 Module gesund — Median 1805 Z., 0 dünne usage.md → bewusst kein Rauschen-Check) | Audit-Guard → exit 0 + Agent-Review | `backlog.md` + `rounds.md`; UX-Lücken → `module-ideas.md` |
 
 **Gemeinsamer Vertrag** (wie Scout): Schreib-Scope nur `tests/audit/` (Messklassen) +
 `docs/roadmap/` (Reports) — nie Modul-Code. Finds werden Audit-Checks → Backlog-Items;
@@ -128,7 +129,7 @@ menschlichen [README.md](README.md); Kurzform:
 | **„Sammle nur Ideen"** | Scout-Runde (messen, sammeln + dokumentieren — **baut nichts**) → `module-ideas.md` + `backlog.md` |
 | **„Bau ⟨Idee⟩"** (Greenlight) | Builder-/Worker-Welle für dieses Item → Gates → Merge |
 | **„Autonom weiterbauen"** (AUTO) | voller Loop: messen → nach Regeln dispatchen → integrieren → bis STOP/Plateau |
-| **„⟨Agent⟩ scannen"** | diesen Spezialisten-Messungs-Agenten starten (Security/Dependency/Hardware/Build) |
+| **„⟨Agent⟩ scannen"** | diesen Spezialisten-Messungs-Agenten starten (Security/Dependency/Hardware/Build/Doku) |
 | **„STOP"** | Pause: keine neue Welle (`STOP`-Datei) |
 | **„Fragen beantworten"** | Owner klärt geparkte `deferred.md`-Fragen |
 

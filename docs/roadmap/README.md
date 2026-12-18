@@ -12,7 +12,7 @@ du orderst **Modi** (Richtung: Ideen sammeln / X bauen / autonom / STOP). Das ec
 
 **Saubere Trennung:** Modi (was du ordernst) → Rollen (wer arbeitet) → Dateien (wo es landet).
 
-## Agents (9)
+## Agents (10)
 
 ### Orchestrierung (fährt den Loop)
 
@@ -29,6 +29,7 @@ du orderst **Modi** (Richtung: Ideen sammeln / X bauen / autonom / STOP). Das ec
 | **Dependency-/Pin-Agent** | Beobachtet nixpkgs-Pins, Flake-Inputs, CVEs | Pin-Drift gegen Upstream | auf Zuruf / periodisch |
 | **Hardware-Coverage-Agent** | Misst Hardware-Klassen-Abdeckung (**repo-basiert**, Law 4) | Options-Scan: GPU / Bluetooth / Firmware / Input / WiFi | auf Zuruf |
 | **Build-/Repro-Agent** | Evaluiert/baut Config über alle Presets + Blueprints | `nix eval`/`build`-Matrix je Preset | auf Zuruf |
+| **Doku/UX-Konsistenz** | Reviewt Endnutzer-Hilfe + Surface-Konsistenz (agent-gestützt) | Substanz-Guard (`thin-doc-usage`) + Urteil-Review: Hilfstext, GUI/TUI/CLI-Konsistenz, Doku↔Code-Drift | auf Zuruf |
 
 *Gemeinsame harte Grenze (Owner-Regel 2026-12-18): Diese Agents **bauen nichts** — sie
 messen, finden Lücken, dokumentieren. Gebaut wird ausschließlich über Builder-/Worker-
@@ -54,7 +55,7 @@ Wellen nach deinem Greenlight.*
 | **„Sammle nur Ideen"** | Scout-Runde: messen, sammeln + dokumentieren — **baut nichts** | Scout (+ Spezialisten) | `module-ideas.md` + `backlog.md` |
 | **„Bau ⟨Idee⟩"** (Greenlight) | Builder-/Worker-Welle für dieses Item → Gates → Merge | Builder / Worker | Modul-Baum + `rounds.md` |
 | **„Autonom weiterbauen"** (AUTO) | voller Loop: messen → nach Regeln dispatchen → integrieren → bis STOP/Plateau | alle, nach Bedarf | alles, automatisch |
-| **„⟨Agent⟩ scannen"** („security scannen" usw.) | diesen Spezialisten-Messungs-Agenten starten | Security / Dependency / Hardware / Build | `backlog.md` + `rounds.md` |
+| **„⟨Agent⟩ scannen"** („security scannen" usw.) | diesen Spezialisten-Messungs-Agenten starten | Security / Dependency / Hardware / Build / Doku | `backlog.md` + `rounds.md` |
 | **„STOP"** | Pause: keine neue Welle | — | `STOP`-Datei |
 | **„Fragen beantworten"** | du klärst geparkte `deferred.md`-Fragen | — | `deferred.md` |
 

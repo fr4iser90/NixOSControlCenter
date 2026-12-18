@@ -38,6 +38,13 @@ REQUIRED_FILES = ["default.nix", "options.nix", "commands.nix", "README.md", "CH
 
 TODO_RE = re.compile(r"\b(TODO|FIXME|HACK)\b")
 
+# Doku-Substanz-Guard (Doku/UX-Konsistenz-Spezialist, 2026-12-18): eine usage.md,
+# die existiert aber ein Stub ist, irrt früher als fehlt (missing-doc-usage fängt
+# die Abwesenheit). Kalibriert über alle 26 Module: Nicht-Engine-usage.md Minimum
+# = 555 Nicht-Whitespace-Zeichen (Median ~1800) — Doku ist gesund, daher Schwelle
+# unter der realen Untergrenze (Regression-Guard, aktuell 0 Findings).
+DOC_SUBSTANCE_MIN_CHARS = 300
+
 # Forbidden-pattern scan runs on CODE files only (no .md — docs explain the rules
 # in prose) and skips comment lines. Law 2 is narrowed to the exact banned form:
 # reading configPath/dottedPath through systemConfig (dynamic ${var} access with
@@ -865,6 +872,32 @@ def check_use_case_coverage(nixos: Path, findings: list[Finding]) -> None:
         ))
 
 
+def check_doc_substance(mods, findings: list[Finding]) -> None:
+    """Doku/UX-Konsistenz (Messklasse: Endnutzer-Hilfe-Substanz).
+
+    Regressions-Guard für die wichtigste Endnutzer-Doku je Modul (doc/usage.md):
+    eine usage.md, die existiert aber substanzlos ist, ist schlechter als keine —
+    sie täuscht Hilfe vor, ohne zu geben. `missing-doc-usage` fängt das Fehlen,
+    dieser Check fängt den Stub. Engine-Module sind Infra-Struktur (ihre Doku ist
+    für Integratoren), deshalb ausgenommen. Kalibriert 2026-12-18: Nicht-Engine-
+    usage.md Minimum 555 Zeichen → Schwelle 300 ist aktuell 0-Finding (Doku
+    gesund) und fängt künftiges Doku-Rot als Backlog-Item."""
+    for mod, path, _layer in mods:
+        if mod in ENGINE_MODULES:
+            continue
+        usage = path / "doc" / "usage.md"
+        if not usage.exists():
+            continue
+        n = len(re.sub(r"\s+", "", read_text(usage)))
+        if n < DOC_SUBSTANCE_MIN_CHARS:
+            findings.append(Finding(
+                mod, "thin-doc-usage", 3,
+                f"{mod}: doc/usage.md ist ein Stub ({n} Zeichen ohne Whitespace < {DOC_SUBSTANCE_MIN_CHARS}) — Endnutzer-Hilfe fehlt inhaltlich",
+                "usage.md mit substanzierter Endnutzer-Hilfe anreichern: was macht das Modul, wie aktiviere ich es, welche Optionen sind typisch (docs/developing/new-module.md, usage.md-Kapitel).",
+                detail=f"{n} Zeichen",
+            ))
+
+
 def coverage_snapshot(nixos: Path) -> dict:
     snap: dict = {}
     env_dir = nixos / "core/base/desktop/components/environments"
@@ -961,6 +994,7 @@ def main() -> int:
     check_wizard_dead_writes(repo, nixos, mods, findings)
     check_shared_tmp_test_paths(repo, findings)
     check_use_case_coverage(nixos, findings)
+    check_doc_substance(mods, findings)
     findings = aggregate(findings)
 
     deferred = parse_deferred(repo)
