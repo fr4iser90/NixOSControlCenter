@@ -54,32 +54,32 @@ in { ... }
 
 **Scenario**: interactive list/details/actions TUI for one command domain
 **Pattern**: `(getModuleApi "tui-engine").fromConfig config` →
-`domainTui.buildDomainTui` (`lock-manager/ui/tui/default.nix`):
+`domainTui.buildDomainTui` (`system-manager/ui/tui/domain.nix`):
 
 ```nix
-# in lock-manager/ui/tui/default.nix (abridged)
+# in system-manager/ui/tui/domain.nix (abridged)
 let
   cliRegistry = getModuleApi "cli-registry";
   tuiEngine = (getModuleApi "tui-engine").fromConfig config;
-  cfg = getModuleConfig "lock-manager";
   modulePath = ../..;   # module root — needs ui/tui/*.go
 
-  lockTui = tuiEngine.domainTui.buildDomainTui {
-    name = "lock";
-    title = "🔒 Lock Manager";
-    domain = "lock";
-    footer = "ncc lock <action> • q to quit";
-    extraInfo = "Snapshot and restore commands.";
+  systemTui = tuiEngine.domainTui.buildDomainTui {
+    name = "system";
+    title = "🛠️ System Manager";
+    domain = "system";
+    footer = "ncc system <action> • q to quit";
+    extraInfo = "Includes build, update, report, migrate-config.";
     statsContent = ''
-Lock Manager:
-- snapshots: ${cfg.snapshotDir}
+System:
+- Actions: build, update, report
+- Config: migrate-config, validate-config
     '';
     commands = lib.filter (cmd: !(cmd.internal or false))
-      (cliRegistry.getCommandsByDomain config "lock");
+      (cliRegistry.getCommandsByDomain config "system");
     layout = null;
     modulePath = modulePath;
   };
-in { tuiScript = lockTui; }
+in { tuiScript = systemTui; }
 ```
 
 Same helper with `buildRootTui { name, title, footer, layout, modulePath }`

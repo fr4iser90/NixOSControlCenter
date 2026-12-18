@@ -132,8 +132,8 @@ tui) ${if tuiOn then ''exec ${lockTui}/bin/ncc-lock-tui'' else tuiOff} ;;
 
 | Module | Pattern | Citation |
 |--------|---------|----------|
-| lock-manager | `isEnabled`/`disabledHint` gating of the `tui` subcommand | `nixos/modules/system/lock-manager/commands.nix:9-10,38` |
-| lock-manager | `domainTui.buildDomainTui` from cli-registry commands | `nixos/modules/system/lock-manager/ui/tui/default.nix:6,12` |
+| system-manager | `isEnabled`/`disabledHint` gating of `system --tui` | `nixos/core/management/system-manager/commands.nix:37-38,41` |
+| system-manager | `domainTui.buildDomainTui` from cli-registry commands | `nixos/core/management/system-manager/ui/tui/domain.nix:5,9` |
 | cli-registry | `domainTui.buildRootTui` for the root `ncc` TUI | `nixos/core/management/cli-registry/ui/tui/default.nix:4,11` |
 | ssh-manager | full `createTuiScript` (own panel scripts, `layout = "fzf"`, `staticMenu = true`) | `nixos/modules/security/ssh-manager/client/ui/tui/default.nix:4,139-151` |
 | module-manager | `createTuiBinary` + own `writeScriptBin` wrapper (exec `bin/tui-engine`) | `nixos/core/management/module-manager/ui/tui/module-manager-tui.nix:7,13-15,58` |

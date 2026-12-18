@@ -38,14 +38,13 @@ ncc lock — Lock manager (CLI)
 Usage:
   ncc lock                 Help
   ncc lock --gui           Domain GUI
-  ncc lock --tui           TUI (if enabled)
   ncc lock <verb> …
 EOF
             ;;
         esac
         ;;
       help|-h|--help) exec "$0" ;;
-      *) echo "Usage: ncc lock [--gui|--tui] | ncc lock <verb>" >&2; exit 1 ;;
+      *) echo "Usage: ncc lock [--gui] | ncc lock <verb>" >&2; exit 1 ;;
     esac
   '';
 

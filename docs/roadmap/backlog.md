@@ -4,7 +4,7 @@
      Backlog ist eine Funktion des Repo-Zustands: behobene Items verschwinden.
      Festgehackte Items nach docs/roadmap/deferred.md (Item-ID in Backticks). -->
 
-Generated: 2026-12-17 22:49 UTC · Commit: `67c64328` · Module: 26 · Offene Items: 0 · Deferred: 23
+Generated: 2026-12-18 06:09 UTC · Commit: `c3f8dfc2` · Module: 26 · Offene Items: 9 · Deferred: 14
 
 ## Bekannte Ausnahmen (bewusst nicht gescort — Owner-Entscheidung nötig)
 
@@ -14,27 +14,63 @@ Generated: 2026-12-17 22:49 UTC · Commit: `67c64328` · Module: 26 · Offene It
 
 | # | Score | Modul | Kategorie | Befund | Nächster Schritt | ID |
 |---|-------|-------|-----------|--------|------------------|----|
+| 1 | 5 | `nixify` | `runtime-junk` | nixify: 1 *.pyc-Datei(en) unter nixos/ (Runtime-Müll) | Löschen und prüfen, ob der Deploy-Pfad (ncc system-update) __pycache__/*.pyc ausschließt — gitignore schützt die working-tree-Kopie nicht. | `nixify/runtime-junk/modules-specialized-nixify-iso-builder-calamares` |
+| 2 | 4 | `desktop` | `tui-parity-missing` | desktop: GUI-Fläche ohne TUI-Parität | TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns). | `desktop/tui-parity-missing/desktop-gui-fl-che-ohne-tui-parit-t` |
+| 3 | 4 | `lock-manager` | `tui-parity-missing` | lock-manager: GUI-Fläche ohne TUI-Parität | TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns). | `lock-manager/tui-parity-missing/lock-manager-gui-fl-che-ohne-tui-parit-t` |
+| 4 | 4 | `user` | `tui-parity-missing` | user: GUI-Fläche ohne TUI-Parität | TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns). | `user/tui-parity-missing/user-gui-fl-che-ohne-tui-parit-t` |
+| 5 | 4 | `vm` | `tui-parity-missing` | vm: GUI-Fläche ohne TUI-Parität | TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns). | `vm/tui-parity-missing/vm-gui-fl-che-ohne-tui-parit-t` |
+| 6 | 3 | `cli-registry` | `todo-markers` | cli-registry: 2 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `cli-registry/todo-markers/ui-tui-update-go-302-ui-tui-update-go-315` |
+| 7 | 3 | `network` | `todo-markers` | network: 2 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `network/todo-markers/ui-tui-update-go-302-ui-tui-update-go-315` |
+| 8 | 3 | `ssh-manager` | `todo-markers` | ssh-manager: 4 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `ssh-manager/todo-markers/ui-tui-update-go-219-ui-tui-update-go-232-client` |
+| 9 | 3 | `system-manager` | `todo-markers` | system-manager: 6 TODO/FIXME/HACK-Marker offen | Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen. | `system-manager/todo-markers/ui-tui-update-go-219-ui-tui-update-go-232-handle` |
 
 ## Alle Items nach Modul
 
+### cli-registry
+- **[3]** todo-markers: cli-registry: 2 TODO/FIXME/HACK-Marker offen — `ui/tui/update.go:302; ui/tui/update.go:315`
+  - Aktion: Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.
+
+### desktop
+- **[4]** tui-parity-missing: desktop: GUI-Fläche ohne TUI-Parität
+  - Aktion: TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns).
+
+### lock-manager
+- **[4]** tui-parity-missing: lock-manager: GUI-Fläche ohne TUI-Parität
+  - Aktion: TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns).
+
+### network
+- **[3]** todo-markers: network: 2 TODO/FIXME/HACK-Marker offen — `ui/tui/update.go:302; ui/tui/update.go:315`
+  - Aktion: Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.
+
+### nixify
+- **[5]** runtime-junk: nixify: 1 *.pyc-Datei(en) unter nixos/ (Runtime-Müll) — `modules/specialized/nixify/iso-builder/calamares-modules/nixos-control-center/__pycache__/nixos-control-center.cpython-313.pyc`
+  - Aktion: Löschen und prüfen, ob der Deploy-Pfad (ncc system-update) __pycache__/*.pyc ausschließt — gitignore schützt die working-tree-Kopie nicht.
+
+### ssh-manager
+- **[3]** todo-markers: ssh-manager: 4 TODO/FIXME/HACK-Marker offen — `ui/tui/update.go:219; ui/tui/update.go:232; client/ui/tui/update.go:302; client/ui/tui/update.go:315`
+  - Aktion: Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.
+
+### system-manager
+- **[3]** todo-markers: system-manager: 6 TODO/FIXME/HACK-Marker offen — `ui/tui/update.go:219; ui/tui/update.go:232; handlers/module-migration.nix:60; components/system-logging/scripts/system-report.nix:70; scripts/update-modules.nix:196`
+  - Aktion: Marker abarbeiten oder als Backlog-Item überführen und aus dem Produktbaum räumen.
+
+### user
+- **[4]** tui-parity-missing: user: GUI-Fläche ohne TUI-Parität
+  - Aktion: TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns).
+
+### vm
+- **[4]** tui-parity-missing: vm: GUI-Fläche ohne TUI-Parität
+  - Aktion: TUI-Surface aus docs/tui/module-integration-guide.md ableiten (Bubbletea-Patterns).
+
 ## Deferred (nicht neu picken, solange sich nichts ändert)
 
-- `desktop/tui-stub-wrapper/ui-tui-default-nix` — desktop: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub)
 - `hardware/tui-parity-missing/hardware-gui-fl-che-ohne-tui-parit-t` — hardware: GUI-Fläche ohne TUI-Parität
 - `hyprland/tui-parity-missing/hyprland-gui-fl-che-ohne-tui-parit-t` — hyprland: GUI-Fläche ohne TUI-Parität
-- `network/tui-stub-wrapper/ui-tui-default-nix` — network: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub)
 - `packages/tui-parity-missing/packages-gui-fl-che-ohne-tui-parit-t` — packages: GUI-Fläche ohne TUI-Parität
-- `user/tui-stub-wrapper/ui-tui-default-nix` — user: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub)
-- `cli-registry/tui-stub-wrapper/ui-tui-default-nix` — cli-registry: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub)
 - `install-wizard/tui-parity-missing/install-wizard-gui-fl-che-ohne-tui-parit-t` — install-wizard: GUI-Fläche ohne TUI-Parität
 - `module-manager/todo-markers/ui-tui-update-go-216-ui-tui-update-go-220-ui-tui` — module-manager: 4 TODO/FIXME/HACK-Marker offen
-- `system-manager/todo-markers/ui-tui-update-go-217-ui-tui-update-go-228-handle` — system-manager: 6 TODO/FIXME/HACK-Marker offen
-- `vm/tui-stub-wrapper/ui-tui-default-nix` — vm: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub)
-- `ssh-manager/todo-markers/ui-tui-update-go-217-ui-tui-update-go-228-client` — ssh-manager: 4 TODO/FIXME/HACK-Marker offen
 - `ncc-assistant/tui-parity-missing/ncc-assistant-gui-fl-che-ohne-tui-parit-t` — ncc-assistant: GUI-Fläche ohne TUI-Parität
 - `nixify/todo-markers/iso-builder-base-iso-patched-nix-22` — nixify: 1 TODO/FIXME/HACK-Marker offen
-- `lock-manager/tui-stub-wrapper/ui-tui-default-nix` — lock-manager: ui/tui/default.nix wird importiert, aber ohne Go-Quellen (exit-1-Stub)
-- `install-wizard/empty-source-file/nixos-core-management-install-wizard-scripts-set` — install-wizard: nixos/core/management/install-wizard/scripts/setup/modes/host-blueprints/gira-home ist 0 Bytes (Dead Scaffold)
 - `system-manager/empty-source-file` — system-manager: nixos/core/management/system-manager/components/system-logging/collectors/desktop.nix ist 0 Bytes (Dead Scaffold) (5 Stellen)
 - `module-manager/dead-option/enabledmodulesmap-moduleconfigmap` — module-manager: 2 deklarierte Option(en) ohne Namens-Referenz im Code (enabledModulesMap, moduleConfigMap)
 - `system-manager/dead-option/enableversionchecker-enableupdates` — system-manager: 2 deklarierte Option(en) ohne Namens-Referenz im Code (enableVersionChecker, enableUpdates)

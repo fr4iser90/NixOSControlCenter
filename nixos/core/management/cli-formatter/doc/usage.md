@@ -108,10 +108,10 @@ selection come from cli-formatter itself (`ui.menus.*`, `ui.fzf.*`,
 `ui.prompts.*`). Real patterns:
 ```nix
 ui = getModuleApi "cli-formatter";
-# Gate TUI-backed features (e.g. core/base/desktop/commands.nix:7):
+# Gate TUI-backed features (e.g. core/base/network/commands.nix:7):
 tuiOn = (getModuleApi "tui-engine").isEnabled getModuleConfig;
 # tui-engine's config facet (createTuiScript/createTuiBinary),
-# e.g. core/base/desktop/ui/tui/default.nix:8:
+# e.g. core/base/network/ui/tui/default.nix:9:
 tuiEngine = (getModuleApi "tui-engine").fromConfig config;
 ```
 

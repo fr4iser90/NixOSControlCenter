@@ -61,3 +61,7 @@ functions exists repo-wide, so no call-site changes were needed):
   in `core/text.nix`; uses the bare bash `clear` command that
   `mainMenuTemplate` already uses (no new public API).
   `menus.fzfInterfaceTemplate` is fixed transitively via the fzf fix.
+- `doc/usage.md`: the TUI-engine integration examples cited the deleted
+  `core/base/desktop/` wrapper (`commands.nix:7`, `ui/tui/default.nix:8`);
+  they now cite the live `core/base/network/` wrapper (`commands.nix:7`,
+  `ui/tui/default.nix:9`). Doc-only, no code change.

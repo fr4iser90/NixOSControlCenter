@@ -108,6 +108,12 @@ releases.
   `api.md`, `usage.md`, `architecture.md`, `implementation.md`). Notiz-Bodies
   und Dateilagen bleiben unverändert — Löschen/Verschieben bleibt
   Owner-Entscheidung. Docs-only ⇒ kein Versions-Bump (Law 7 N/A).
+- `doc/usage.md` + `doc/explan.md` (docs-only): das `buildDomainTui`-Beispiel
+  und die Consumer-Tabelle zeigen jetzt auf `system-manager/ui/tui/domain.nix`
+  — den einzigen verbliebenen `buildDomainTui`-Konsumen. Das bisher zitierte
+  lock-manager-Wrapper wurde mit der Wrapper-Charge (d6cc3a11) gelöscht; sein
+  `commands.nix` hat einen No-TUI-Vertrag (exit 2) statt TUI-Gating.
+  Docs-only ⇒ kein Versions-Bump (Law 7 N/A).
 
 ### Fixed
 - `lib/domain-tui.nix`: the `hasTuiFiles` check in both `buildDomainTui`
