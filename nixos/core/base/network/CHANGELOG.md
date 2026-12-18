@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- TUI `ui/tui/`: the placeholder wrapper (`buildDomainTui` with "not
+  implemented yet" details) is replaced by a real headless WiFi picker —
+  a direct `createTuiScript` whose list script scans via
+  `nmcli device wifi list` (same jq mapping as `ncc network wifi scan`)
+  and renders every SSID as an item with a `connect` action + secret PSK
+  prompt (`ncc network wifi connect '<SSID>' --psk '<psk>'`); no WiFi
+  device / empty scan degrades to a single informational item instead of
+  an empty list. The generic Go TUI framework (`model.go`, `update.go`,
+  `view.go`, `keymaps.go` — byte-identical copies of the ssh-manager/
+  module-manager set, per the engine's per-module isolation contract) now
+  lives in `ui/tui/*.go` so the tui-engine build has sources; this
+  supersedes the "live runtime status still needs a native Go TUI" note
+  in the Fixed bullet below (the list is now live; the stats pane stays
+  eval-time config). Note: the framework substitutes `{name}`/`{arg:psk}`
+  without shell escaping — SSIDs/passwords containing a single quote
+  remain an edge case (spaces, the common case, are quoted in
+  `actionCmd`). No option change; no version bump (law 7 N/A — additive
+  UI, no host cleanup).
+
 ### Removed
 - `lib/wifi-secrets.nix`: dead eval-time helper that built `wifi.networks` entries from `/etc/nixos/secrets/wifi/*.psk` (orphaned since the WiFi handler switched to boot-time runtime restoration via `lib/restore-wifi-script.nix` + `lib/wifi-autoconnect-script.nix`). Nothing referenced it; saving PSKs with `ncc wifi connect` and restoring them headless is unchanged.
 
