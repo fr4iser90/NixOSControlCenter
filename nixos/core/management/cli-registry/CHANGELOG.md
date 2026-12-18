@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Root TUI is now live: the generic Go TUI framework (`model.go`,
+  `update.go`, `view.go`, `keymaps.go` — byte-identical copies of the
+  ssh-manager/module-manager set, per the engine's per-module isolation
+  contract) now lives in `ui/tui/*.go`. `buildRootTui` therefore takes
+  its real branch: `ncc tui` (and bare `ncc` on headless hosts) launches
+  the domain menu fed by `cliRegistry.getDomains` and runs `ncc <domain>`
+  on enter. This supersedes the "no behaviour change today … remains the
+  stub" note in the Fixed bullet below (that statement predates these Go
+  sources). Enabled by the `lib/domain-tui.nix` `hasTuiFiles` fix in
+  tui-engine (path+string concat instead of store-path interpolation).
+  No option change; no version bump (law 7 N/A — additive UI, no host
+  cleanup).
+
 ### Fixed
 - Root TUI wrapper `ui/tui/default.nix`: `modulePath` resolved one level too high (`../../..` pointed at `nixos/core/management/` instead of the module root); now `../..` (`cli-registry/`), matching the vm/lock-manager template. `modulePath` is consumed by tui-engine as `${modulePath}/ui/tui/*.go` (hasTuiFiles check + Go source copy), so the old depth would misresolve once native TUI Go files exist. No behaviour change today: cli-registry has no Go TUI sources, so `ncc tui` remains the tui-engine "no TUI implementation" stub either way.
 
