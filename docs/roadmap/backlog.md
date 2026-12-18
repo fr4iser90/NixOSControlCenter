@@ -4,7 +4,7 @@
      Backlog ist eine Funktion des Repo-Zustands: behobene Items verschwinden.
      Festgehackte Items nach docs/roadmap/deferred.md (Item-ID in Backticks). -->
 
-Generated: 2026-12-18 15:25 UTC · Commit: `c9bb23aa` · Module: 26 · Offene Items: 0 · Deferred: 22
+Generated: 2026-12-18 17:26 UTC · Commit: `2aefefe7` · Module: 26 · Offene Items: 8 · Deferred: 22
 
 ## Bekannte Ausnahmen (bewusst nicht gescort — Owner-Entscheidung nötig)
 
@@ -14,8 +14,48 @@ Generated: 2026-12-18 15:25 UTC · Commit: `c9bb23aa` · Module: 26 · Offene It
 
 | # | Score | Modul | Kategorie | Befund | Nächster Schritt | ID |
 |---|-------|-------|-----------|--------|------------------|----|
+| 1 | 8 | `backup-manager` | `use-case-gap` | Backup/Recovery: kein Modulteil verdrahtet User-Data-Backup (borg/restic) — einziger Borg-Stack ist custom/example_borg_backup.nix (manuell kopieren) | Builder: neues opt-in Modul (enable=false) — deklare Backup-Jobs (Quellen, Ziel lokal/NAS, Zeitplan, Encryption) + `ncc backup run\|status\|restore`. Beleg: borgmatic/restic/borgbackup = 0 Modultreffer; install-wizard-Texte versprechen 'backup tools' (SETUP_FEATURES server), install-bases/server.nix hat aber packageModules=[]. | `backup-manager/use-case-gap/backup-user-data` |
+| 2 | 7 | `vpn-manager` | `use-case-gap` | Network/Remote-Access: kein VPN (wireguard/tailscale) — network-Modul deckt nur NM/WiFi/Firewall/DNS/hostname | Builder: opt-in VPN-Modul — WireGuard (Schlüsselgenerierung, Peer-Verwaltung, Firewall-Integration über network-API) und/oder Tailscale; `ncc vpn status\|peer …`. Beleg: wireguard/tailscale = 0 Treffer in nixos/. | `vpn-manager/use-case-gap/vpn-remote-access` |
+| 3 | 6 | `install-wizard` | `wizard-dead-write` | install-wizard: schreibt Module-Config nach `core/base/logging` — es gibt kein Modul unter nixos/core/base/logging (Dead Write) (2 Stellen) | write_*_config-Funktion auf das reale Modul umhängen oder die tote Funktion entfernen (v1-Überrest); der lenient Loader verschluckt den Write geräuschlos. (Nicht vermischen mit dem audio-`system`-Key-Mismatch — das ist ein Key-, kein Pfad-Problem.) | `install-wizard/wizard-dead-write` |
+| 4 | 6 | `storage-manager` | `use-case-gap` | Homelab/Desktop: kein Filesharing/NAS (samba/cifs/nfs) und keine Mount-Verwaltung nach der Installation | Builder: opt-in storage-Modul — deklare Mounts (Device/UUID, fsType, automount) + optional Samba-Shares; `ncc storage mounts\|shares`. Beleg: samba/cifs/nfs/autofs = 0 Modultreffer; fileSystems nur in install-wizard (Install-Partitionierung) + nixify-ISO; custom/example_borg_backup.nix:28-33 mountet das NAS per Hand (cifs). | `storage-manager/use-case-gap/file-sharing-nas` |
+| 5 | 5 | `power-manager` | `use-case-gap` | Laptop/Desktop: keine Power-Verwaltung (TLP/power-profiles-daemon/auto-cpufreq, Suspend/Lid) — 0 Treffer | Klein, opt-in: Power-Profile, Suspend-bei-Lid, Battery-Schwellen; detektionsgetrieben (Laptop vs. Desktop). Hinweis: docs/features.md tracked '[~] Deeper CPU power / frequency UX' — Owner entscheidet, ob konsolidiert wird. Beleg: tlp/auto-cpufreq/power-profiles-daemon = 0 Treffer. | `power-manager/use-case-gap/laptop-power` |
+| 6 | 5 | `printing` | `use-case-gap` | Desktop/Office: kein Drucken/CUPS — null Konfiguration; install-wizard-Text behauptet 'printer support' für die desktop-Basis | Klein, opt-in: services.printing + Treiber-Pakete + Status-Fläche. Platzierungs-Entscheidung (eigenes Modul vs. packages-Set + desktop-Modul-Komponente) an Owner. Beleg: cups/cupsd/services.printing = 0 Treffer in nixos/. | `printing/use-case-gap/printing` |
+| 7 | 4 | `bluetooth` | `use-case-gap` | Desktop/Gaming: kein Bluetooth-Stack/-Gerätemanagement (bluez) — nur eine Firmware-Kommentar-Erwähnung im hardware-Modul | Owner-Entscheidung: hardware-Modul-Komponente (services + Pairing-Fläche) vs. eigenes Modul; Bedarf für BT-Kopfhörer/Controller (Gaming-Use-Case). Beleg: bluez/hardware.bluetooth = 0 Code-Treffer (hardware/default.nix:27 'Bluetooth' ist Kommentar — scan-stripped). | `bluetooth/use-case-gap/bluetooth-devices` |
+| 8 | 4 | `firmware-manager` | `use-case-gap` | Security/Wartung: keine Firmware-Updates (fwupd/LVFS) — hardware-Modul macht nur Erkennung/Treiber-Konfig | Klein, opt-in: services.fwupd + Update-Prüf-Fläche (könnte auf system-manager-Update-Tooling aufsetzen — Owner entscheidet Platzierung). Beleg: fwupd/lvfs = 0 Treffer in nixos/. | `firmware-manager/use-case-gap/firmware-updates` |
 
 ## Alle Items nach Modul
+
+### backup-manager
+- **[8]** use-case-gap: Backup/Recovery: kein Modulteil verdrahtet User-Data-Backup (borg/restic) — einziger Borg-Stack ist custom/example_borg_backup.nix (manuell kopieren) — `backup-user-data`
+  - Aktion: Builder: neues opt-in Modul (enable=false) — deklare Backup-Jobs (Quellen, Ziel lokal/NAS, Zeitplan, Encryption) + `ncc backup run|status|restore`. Beleg: borgmatic/restic/borgbackup = 0 Modultreffer; install-wizard-Texte versprechen 'backup tools' (SETUP_FEATURES server), install-bases/server.nix hat aber packageModules=[].
+
+### bluetooth
+- **[4]** use-case-gap: Desktop/Gaming: kein Bluetooth-Stack/-Gerätemanagement (bluez) — nur eine Firmware-Kommentar-Erwähnung im hardware-Modul — `bluetooth-devices`
+  - Aktion: Owner-Entscheidung: hardware-Modul-Komponente (services + Pairing-Fläche) vs. eigenes Modul; Bedarf für BT-Kopfhörer/Controller (Gaming-Use-Case). Beleg: bluez/hardware.bluetooth = 0 Code-Treffer (hardware/default.nix:27 'Bluetooth' ist Kommentar — scan-stripped).
+
+### firmware-manager
+- **[4]** use-case-gap: Security/Wartung: keine Firmware-Updates (fwupd/LVFS) — hardware-Modul macht nur Erkennung/Treiber-Konfig — `firmware-updates`
+  - Aktion: Klein, opt-in: services.fwupd + Update-Prüf-Fläche (könnte auf system-manager-Update-Tooling aufsetzen — Owner entscheidet Platzierung). Beleg: fwupd/lvfs = 0 Treffer in nixos/.
+
+### install-wizard
+- **[6]** wizard-dead-write: install-wizard: schreibt Module-Config nach `core/base/logging` — es gibt kein Modul unter nixos/core/base/logging (Dead Write) (2 Stellen) — `core/base/logging <- scripts/setup/config/config-writer.nix; core/base/overrides <- scripts/setup/config/config-writer.nix`
+  - Aktion: write_*_config-Funktion auf das reale Modul umhängen oder die tote Funktion entfernen (v1-Überrest); der lenient Loader verschluckt den Write geräuschlos. (Nicht vermischen mit dem audio-`system`-Key-Mismatch — das ist ein Key-, kein Pfad-Problem.)
+
+### power-manager
+- **[5]** use-case-gap: Laptop/Desktop: keine Power-Verwaltung (TLP/power-profiles-daemon/auto-cpufreq, Suspend/Lid) — 0 Treffer — `laptop-power`
+  - Aktion: Klein, opt-in: Power-Profile, Suspend-bei-Lid, Battery-Schwellen; detektionsgetrieben (Laptop vs. Desktop). Hinweis: docs/features.md tracked '[~] Deeper CPU power / frequency UX' — Owner entscheidet, ob konsolidiert wird. Beleg: tlp/auto-cpufreq/power-profiles-daemon = 0 Treffer.
+
+### printing
+- **[5]** use-case-gap: Desktop/Office: kein Drucken/CUPS — null Konfiguration; install-wizard-Text behauptet 'printer support' für die desktop-Basis — `printing`
+  - Aktion: Klein, opt-in: services.printing + Treiber-Pakete + Status-Fläche. Platzierungs-Entscheidung (eigenes Modul vs. packages-Set + desktop-Modul-Komponente) an Owner. Beleg: cups/cupsd/services.printing = 0 Treffer in nixos/.
+
+### storage-manager
+- **[6]** use-case-gap: Homelab/Desktop: kein Filesharing/NAS (samba/cifs/nfs) und keine Mount-Verwaltung nach der Installation — `file-sharing-nas`
+  - Aktion: Builder: opt-in storage-Modul — deklare Mounts (Device/UUID, fsType, automount) + optional Samba-Shares; `ncc storage mounts|shares`. Beleg: samba/cifs/nfs/autofs = 0 Modultreffer; fileSystems nur in install-wizard (Install-Partitionierung) + nixify-ISO; custom/example_borg_backup.nix:28-33 mountet das NAS per Hand (cifs).
+
+### vpn-manager
+- **[7]** use-case-gap: Network/Remote-Access: kein VPN (wireguard/tailscale) — network-Modul deckt nur NM/WiFi/Firewall/DNS/hostname — `vpn-remote-access`
+  - Aktion: Builder: opt-in VPN-Modul — WireGuard (Schlüsselgenerierung, Peer-Verwaltung, Firewall-Integration über network-API) und/oder Tailscale; `ncc vpn status|peer …`. Beleg: wireguard/tailscale = 0 Treffer in nixos/.
 
 ## Deferred (nicht neu picken, solange sich nichts ändert)
 
