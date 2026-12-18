@@ -58,9 +58,12 @@ Wellen nach deinem Greenlight.*
 | **„STOP"** | Pause: keine neue Welle | — | `STOP`-Datei |
 | **„Fragen beantworten"** | du klärst geparkte `deferred.md`-Fragen | — | `deferred.md` |
 
-Der autonome Loop läuft über einen Cron-Heartbeat (`7,37 * * * *`, nur **Stall-Guard** —
-nicht der Taktgeber) + Supervisor-Dispatch. Du kannst ihn laufen lassen **oder** einzelne
-Wellen/Modi per Zuruf stoßen.
+**Kein Cron — On-Demand + granular.** Der Loop läuft über **keinen** Scheduler. Du
+sagst, was laufen soll („lass 3 Agents auf X/Y/Z laufen" / „autonom weiterbauen"),
+ich stoße die Hintergrund-Agents an; sie arbeiten **ohne Downtime**, bis Du sie
+stoppst. **Stop ist granular:** „stoppe Agent 2" / „stoppe alle" (ich beende sie per
+`task_stop`), „was läuft?" listet die laufenden Agenten + IDs. Die `STOP`-Datei ist
+nur der **globale Notaus**, nicht die Feinsteuerung.
 
 ## Datei-Landkarte (`docs/roadmap/`)
 

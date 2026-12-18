@@ -20,21 +20,25 @@ the integrated branch.
 | `docs/roadmap/STOP` | pausiert: keine neue Welle | nein (Runtime) |
 | `docs/roadmap/wave-state.json` | lebender Wellen-Zustand (siehe Supervisor) | nein (Runtime) |
 
-## Rhythmus — selbstgetaktet, nicht cron-Getaktet
+## Rhythmus — On-Demand, kein Cron
+
+**Kein Scheduler, kein Cron-Heartbeat** (Owner-Regel 2026-12-18: „cront entfernen").
+Der Owner startet Arbeit per Zuruf („lass 3 Agents auf X/Y/Z laufen" / „autonom
+weiterbauen"); der Supervisor stößt Hintergrund-Agents an, die **ohne Downtime**
+arbeiten, bis der Owner sie stoppt.
 
 - Eine Welle = bis zu `parallel_workers` Hintergrund-Agenten, je einer in
   einem isolierten Git-Worktree (`isolation: "worktree"`), mit **disjunkten
   Schreib-Scoopes** (verschiedene Module).
 - Worker-Fertigmeldung kommt als Completion-Notification → Supervisor
-  integriert **sofort** und startet **sofort** die nächste Welle (kein Warten
-  auf einen Cron-Tick).
-- Der Cron-Heartbeat (`7,37 * * * *`) ist nur ein **Stall-Guard**: er prüft,
-  ob eine Welle läuft; wenn idle und kein STOP → neue Welle starten. Er ist
-  nicht der Taktgeber.
+  integriert **sofort** und startet **sofort** die nächste Welle.
+- **Granularer Stop (Owner-Regel):** der Owner nennt einzelne Agenten („stoppe
+  Agent 2" / „stoppe alle") → der Supervisor beendet sie per `task_stop`;
+  „was läuft?" listet sie (Id + Auftrag). Die `STOP`-Datei ist nur der **globale
+  Notaus** (keine neue Welle, keine Integration) — nicht die Hauptsteuerung.
 - Ehrliche Slot-Rechnung: `parallel_workers` Worker belegen bis zu N Slots
-  **während ihrer Inferenz-Bursts**; Gate-Läufe sind lokal (0 Slots); zwischen
-  den Wellen 0 Slots. Keine künstliche Auslastung — der Server soll Arbeit
-  machen, nicht Kunstlast.
+  **während ihrer Inferenz-Bursts**; Gate-Läufe sind lokal (0 Slots). Keine
+  künstliche Auslastung — der Server soll Arbeit machen, nicht Kunstlast.
 
 ## Rollen & Dispatch (wer arbeitet wann an was)
 
@@ -128,7 +132,7 @@ menschlichen [README.md](README.md); Kurzform:
 | **„STOP"** | Pause: keine neue Welle (`STOP`-Datei) |
 | **„Fragen beantworten"** | Owner klärt geparkte `deferred.md`-Fragen |
 
-## Supervisor-Prozedur (bei jedem Heartbeat und bei Worker-Fertigmeldung)
+## Supervisor-Prozedur (bei Owner-Anweisung und bei Worker-Fertigmeldung)
 
 1. **STOP-Check:** `docs/roadmap/STOP` existiert → nichts tun, beenden.
 2. `docs/roadmap/wave-state.json` lesen:
