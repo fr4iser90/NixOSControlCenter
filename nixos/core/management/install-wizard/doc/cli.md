@@ -20,6 +20,14 @@
 
 ## Notes
 
+**No-TUI contract (owner decision 2026-12-18):** `ncc install --tui` is
+rejected with exit 2 ("install has no Go TUI; use --gui or fzf via
+nix-shell", `commands.nix`). The terminal path is the fzf wizard
+(`scripts/ui/prompts/setup-mode.nix`: GUI preferred with fzf fallback,
+`NCC_INSTALL_UI=gui|fzf|auto`) — the Go tui-engine is deliberately not
+used by the installer. Exempt from the TUI-parity audit item — see
+`docs/roadmap/deferred.md`.
+
 Script tree packaging passes `getModuleApi` into all script nix files.
 Nested callers set `NCC_CLI_NESTED=1` so children skip header / dry banner / Next.
 

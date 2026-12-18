@@ -27,3 +27,10 @@
 ## Notes
 
 Hall of Fame gallery ≠ apply store (`NCC-Hyperland-Collection`). See [usage.md](./usage.md).
+
+**No-TUI contract (owner decision 2026-12-18):** `ncc hyprland --tui` is
+rejected with exit 2 ("hyprland has no TUI; use: ncc hyprland --gui",
+`commands.nix`). The terminal story is CLI + GUI; a rice-browser TUI would
+be feature-scale (HoF catalog browsing without GUI thumbnails, interactive
+sudo-install/validate/verify flows). Exempt from the TUI-parity audit item
+— see `docs/roadmap/deferred.md`.

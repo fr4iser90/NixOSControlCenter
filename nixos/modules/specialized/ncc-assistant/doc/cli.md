@@ -30,3 +30,9 @@
 ## Notes
 
 Compliant = Nix-facing `ncc ai` / `ncc-assistant-config` skeleton. Python agent/chat/tools remain a plain secondary surface behind the wrapper (same pattern as nixify standalone helpers).
+
+**No-TUI design (owner decision 2026-12-18):** the module has no `--tui`
+surface and none is planned — the terminal story is `ncc ai chat` plus the
+CLI verbs behind the Nix wrapper (the GUI page covers the interactive
+side). Exempt from the TUI-parity audit item — see
+`docs/roadmap/deferred.md`.
