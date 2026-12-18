@@ -44,10 +44,10 @@ sowie in `rounds.md` festgehalten (auditierbar).
 | Rolle | Auftrag | Schreib-Scope | Pflicht-Gates |
 |---|---|---|---|
 | **Supervisor** | Orchestrierung, Merge-Verifikation, `rounds.md`, Plateau-Meldung. Schreibt **nie** Modul-Code. | `docs/roadmap/` + Merge-Commits | volle Suite nach Merges |
-| **Scout** | Erzeugt Arbeitspunkte **ausschließlich aus Messung** — nie aus Erfindung. Erweitert `tests/audit/` um Messklassen, misst Use-Case-Abdeckung (Gaming/Desktop/Server/Headless × Module), liefert Items mit Beleg (Messung + `file:line`) oder parke Produkt-Entscheidungen nach `deferred.md`. | nur `tests/audit/` + `docs/roadmap/` | `bash tests/audit/run-audit.sh` → exit 0 |
+| **Scout** | Erzeugt Arbeitspunkte **ausschließlich aus Messung** — nie aus Erfindung. Erweitert `tests/audit/` um Messklassen, misst Use-Case-Abdeckung (Gaming/Desktop/Server/Headless × Module), liefert Items mit Beleg (Messung + `file:line`) oder parke Produkt-Entscheidungen nach `deferred.md`. **Harte Grenze (Owner, 2026-12-18): Der Scout sammelt + dokumentiert Ideen — er baut nichts.** Kein Modul-/Feature-Code, keine Bau-/Platzierungs-Fragen an den Owner; gebaut wird ausschließlich über eine Builder-Welle nach explizitem Owner-Greenlight auf die dokumentierte Idee. | nur `tests/audit/` + `docs/roadmap/` | `bash tests/audit/run-audit.sh` → exit 0 |
 | **Builder** | Baut **neue Module/Features** aus Build-Items (Scout- oder Audit-Fund). | neuer Modul-Baum / Feature-Scope | `validate-module-shape` + volle Suite |
 | **Worker** | Verbessert **bestehende** Module. Surface-Addendum je Item-Klasse (unten). | ein Modul (disjunkt pro Welle) | je Addendum |
-| **Owner** | STOP, deferred-Antworten, `parallel_workers`/`scouts_on_plateau`, manueller Test. | — | — |
+| **Owner** | STOP, deferred-Antworten, `parallel_workers`/`scouts_on_plateau`, **Greenlight für neue Module** (Builder-Wellen), manueller Test. | — | — |
 
 ### Surface-Addenda (Worker-Vertrags-Zusätze)
 
@@ -76,8 +76,11 @@ Addendum ist **verbindlicher** Teil des Worker-Prompts.
 3. **Scout findet nichts Messbares** → Plateau bestätigt, `status: idle`
    (bestehendes Verhalten — „nie Arbeit erfinden").
 4. **Neues Modul aus Scout** nur mit benanntem Use-Case-Loch + Nachweis, dass
-   kein bestehendes Modul (von 26) es abdeckt → geht als normales Item ins
-   Backlog → Builder. Bloat-Regel: granular, opt-in.
+   kein bestehendes Modul (von 26) es abdeckt → der Scout **dokumentiert** das
+   Item im Backlog (Beleg + Builder-Aktion) — **kein Bau ohne explizites
+   Owner-Greenlight** (Owner-Regel 2026-12-18: „Scouts sollen nichts bauen").
+   Bau-/Platzierungs-Fragen stellt der Supervisor erst nach dem Greenlight,
+   nie in der Scout-Runde. Bloat-Regel: granular, opt-in.
 
 Bewusst **KEINE** Rollen (Vermeidung von Bloat/Koordination): Verifier (→
 Supervisor-Verifikation Schritt 4a), Release/Deploy (→ nur Owner, Law 4),
