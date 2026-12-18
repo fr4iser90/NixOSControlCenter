@@ -677,6 +677,44 @@ def check_dead_options(repo: Path, mods, findings: list[Finding]) -> None:
         ))
 
 
+def check_wizard_dead_writes(repo: Path, nixos: Path, mods, findings: list[Finding]) -> None:
+    """install-wizard config-writer functions that write module config to a path
+    with NO corresponding module (no dir with template-config.nix under nixos/).
+
+    Leaf configs load leniently (config-loader `importNix` + `recursiveUpdate`,
+    NOT strict NixOS module eval), so a write to a nonexistent module path is
+    silently dropped — a dead write that ships with the wizard and misleads
+    readers into thinking the option does something. Measured 2026-12-18:
+    `write_overrides_config` -> core/base/overrides and `write_logging_config`
+    -> core/base/logging (both defined in scripts/setup/config/config-writer.nix,
+    called from collect-system-data.nix + apply-install-template.nix, read by
+    nothing outside install-wizard; `enableSSH`/`buildLogLevel` live in
+    ssh-manager / system-manager instead). Only literal targets are checked;
+    dynamic `$var` targets (e.g. `write_module_config "$rel"`) are skipped."""
+    valid = {str(p.relative_to(nixos)) for _n, p, _layer in mods}
+    wizard = nixos / "core/management/install-wizard"
+    if not wizard.is_dir():
+        return
+    target_re = re.compile(r'write_module_config\s*\\?"([^"\\$]+)\\?"')
+    dead: dict[str, set[str]] = {}
+    for p in sorted(wizard.rglob("*.nix")):
+        text = read_text(p)
+        for m in target_re.finditer(text):
+            target = m.group(1)
+            if not (target.startswith("core/") or target.startswith("modules/")):
+                continue
+            if target in valid:
+                continue
+            dead.setdefault(target, set()).add(str(p.relative_to(wizard)))
+    for target, files in sorted(dead.items()):
+        findings.append(Finding(
+            "install-wizard", "wizard-dead-write", 6,
+            f"install-wizard: schreibt Module-Config nach `{target}` — es gibt kein Modul unter nixos/{target} (Dead Write)",
+            "write_*_config-Funktion auf das reale Modul umhängen oder die tote Funktion entfernen (v1-Überrest); der lenient Loader verschluckt den Write geräuschlos. (Nicht vermischen mit dem audio-`system`-Key-Mismatch — das ist ein Key-, kein Pfad-Problem.)",
+            detail=f"{target} <- {', '.join(sorted(files)[:2])}",
+        ))
+
+
 def check_shared_tmp_test_paths(repo: Path, findings: list[Finding]) -> None:
     """Test files writing to a fixed /tmp/<name> path (instead of a unique
     temp dir) race under parallel execution. Measured 2026-12-17: 16 literals
@@ -920,6 +958,7 @@ def main() -> int:
     check_broken_doc_links(repo, mods, findings)
     check_empty_source_files(repo, mods, findings)
     check_dead_options(repo, mods, findings)
+    check_wizard_dead_writes(repo, nixos, mods, findings)
     check_shared_tmp_test_paths(repo, findings)
     check_use_case_coverage(nixos, findings)
     findings = aggregate(findings)
