@@ -11,6 +11,7 @@ the integrated branch.
 
 | File | Role | Tracked |
 |------|------|---------|
+| `docs/roadmap/README.md` | **Control Panel** — menschlicher Einstieg: Agent-Index, Modi, Datei-Landkarte | ja |
 | `docs/roadmap/loop-config.json` | `parallel_workers` = Worker pro Welle (Owner-Einstellung) | ja |
 | `docs/roadmap/backlog.md` | generiert vom Audit — nie von Hand pflegen | ja |
 | `docs/roadmap/deferred.md` | geparkte Item-IDs mit Grund/Frage | ja |
@@ -49,6 +50,28 @@ sowie in `rounds.md` festgehalten (auditierbar).
 | **Builder** | Baut **neue Module/Features** aus Build-Items (Scout- oder Audit-Fund). | neuer Modul-Baum / Feature-Scope | `validate-module-shape` + volle Suite |
 | **Worker** | Verbessert **bestehende** Module. Surface-Addendum je Item-Klasse (unten). | ein Modul (disjunkt pro Welle) | je Addendum |
 | **Owner** | STOP, deferred-Antworten, `parallel_workers`/`scouts_on_plateau`, **Greenlight für neue Module** (Builder-Wellen), manueller Test. | — | — |
+
+### Spezialisierte Messungs-Agents (Discovery — bauen nichts)
+
+Vier spezialisierte Messungs-Agents. Sie teilen die harte Grenze des Scouts
+(**sammeln + dokumentieren, bauen nichts** — Owner-Regel 2026-12-18) und laufen in
+einer Scout-Runde wie dieser (**disjunkte Messklassen**); jeder hat eine eigene
+Messklasse + eigene Fokus-Fläche. Der Owner kann einzelne per Modus starten
+(„⟨Agent⟩ scannen").
+
+| Agent | Messklasse | Gate | Fund-Landkarte |
+|---|---|---|---|
+| **Security-Agent** | Secret-/Credential-Pattern in `nixos/` (API-Keys, Passwörter, Tokens, hardcodierte Container-Creds) → 0-Treffer-Ziel | Secret-Scan → 0 Findings (oder dokumentierte Findings) | `backlog.md` (Audit-Check) + `rounds.md`; **akuter Befund (lebende Secrets) → sofortiger Owner-Report** |
+| **Dependency-/Pin-Agent** | nixpkgs-Pin-Drift gegen Upstream, Flake-Inputs, bekannte CVEs | Pin-Audit-Report → exit 0 | `backlog.md` + `rounds.md` |
+| **Hardware-Coverage-Agent** | Hardware-Options-Abdeckung gegen übliche NixOS-Hardware (GPU/Bluetooth/Firmware/Input/WiFi) — **repo-basiert** (Law 4: kein Live-Host) | Options-Coverage-Scan → exit 0 | `backlog.md`; Modul-Lücken zusätzlich → `module-ideas.md` |
+| **Build-/Repro-Agent** | `nix eval`/`build` über alle Presets (desktop/server/jetson/fr4iser-home) + Blueprints | Eval-/Build-Matrix → exit 0 | `backlog.md` (Eval-Fehler) + `rounds.md` |
+
+**Gemeinsamer Vertrag** (wie Scout): Schreib-Scope nur `tests/audit/` (Messklassen) +
+`docs/roadmap/` (Reports) — nie Modul-Code. Finds werden Audit-Checks → Backlog-Items;
+Modul-/Feature-Lücken zusätzlich in `module-ideas.md`. Überlappung mit bestehenden
+Audits wird **verfeinert, nicht dupliziert** (Hardware ≈ Systematisierung von
+`use-case-gap`; Build ≈ Vervollständigung von `validate-nix-module-eval` zur vollen
+Preset-Matrix).
 
 ### Surface-Addenda (Worker-Vertrags-Zusätze)
 
@@ -90,6 +113,21 @@ Supervisor-Verifikation Schritt 4a), Release/Deploy (→ nur Owner, Law 4),
 Test-Autor (→ jeder Worker liefert den Regressionstest mit, Law 8), Doku-Autor
 (→ gated, reitet am Modul-Worker), Migrations-Autor (→ in Builder, Law 7).
 
+## Modi (Owner-Schnittstelle)
+
+Der Owner startet keine Agents direkt — er orderst **Modi**. Der Supervisor führt sie
+aus (dispatcht Rollen) und hält es in `rounds.md` fest. Vollständige Tabelle im
+menschlichen [README.md](README.md); Kurzform:
+
+| Modus (Zuruf) | Aktion |
+|---|---|
+| **„Sammle nur Ideen"** | Scout-Runde (messen, sammeln + dokumentieren — **baut nichts**) → `module-ideas.md` + `backlog.md` |
+| **„Bau ⟨Idee⟩"** (Greenlight) | Builder-/Worker-Welle für dieses Item → Gates → Merge |
+| **„Autonom weiterbauen"** (AUTO) | voller Loop: messen → nach Regeln dispatchen → integrieren → bis STOP/Plateau |
+| **„⟨Agent⟩ scannen"** | diesen Spezialisten-Messungs-Agenten starten (Security/Dependency/Hardware/Build) |
+| **„STOP"** | Pause: keine neue Welle (`STOP`-Datei) |
+| **„Fragen beantworten"** | Owner klärt geparkte `deferred.md`-Fragen |
+
 ## Supervisor-Prozedur (bei jedem Heartbeat und bei Worker-Fertigmeldung)
 
 1. **STOP-Check:** `docs/roadmap/STOP` existiert → nichts tun, beenden.
@@ -117,8 +155,8 @@ Test-Autor (→ jeder Worker liefert den Regressionstest mit, Law 8), Doku-Autor
       Item-Klasse** (GUI/TUI/CLI/Builder — verbindlich).
    d. `wave-state.json` schreiben: `{status: running, wave: n, started, workers:
       [{slot, item_ids, scope, role, agent_description}]}` — `role` ∈
-      `scout` \| `builder` \| `worker-gui` \| `worker-tui` \| `worker-cli` \|
-      `worker`.
+      `scout` \| `security` \| `dependency` \| `hardware` \| `build` \| `builder`
+      \| `worker-gui` \| `worker-tui` \| `worker-cli` \| `worker`.
 4. **Integrieren** (wenn alle Worker einer Welle gemeldet haben):
    a. Worker-Reports sind **Evidenz, nicht Wahrheit**: Diff jedes Worker-Branches
       selbst prüfen, Akzeptanz des Items nachziehen.
