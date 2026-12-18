@@ -119,7 +119,7 @@ class NixOSControlCenter(QObject):
         self.scripts_path = None
         
         # Configuration
-        self.installType = ""  # "presets", "custom", "advanced"
+        self.installType = ""  # "presets", "custom"
         self.selectedPreset = ""
         self.systemType = ""  # "desktop", "server"
         self.desktopEnv = ""  # "plasma", "gnome", "xfce", ""
@@ -209,7 +209,7 @@ class NixOSControlCenter(QObject):
     
     @pyqtSlot(str)
     def setInstallType(self, install_type):
-        """Set installation type (presets, custom, advanced)"""
+        """Set installation type (presets, custom)"""
         self.installType = install_type
         self._statusMessage = f"Installation type: {install_type}"
         self.statusMessageChanged.emit(self._statusMessage)
@@ -376,7 +376,7 @@ class NixOSControlCenter(QObject):
     @pyqtProperty('QStringList', constant=True)
     def installTypeOptions(self):
         """Return installation type options"""
-        return ["📦 Presets", "🔧 Custom Setup", "⚙️ Advanced Options"]
+        return ["📦 Presets", "🔧 Custom Setup"]
     
     @pyqtProperty('QStringList', constant=True)
     def systemPresets(self):

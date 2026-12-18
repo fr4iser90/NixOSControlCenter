@@ -51,6 +51,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `doc/implementation-checklist.md` und `doc/nixify-workflow.md`; der
   ⏳-Eintrag „roadmap.md" in `doc/documentation-checklist.md` bleibt als
   künftiger Vorschlag gültig. Keine Verhaltensänderung.
+- Calamares GUI: "⚙️ Advanced Options"-Radio-Einstieg + Zielseite 6 entfernt
+  (Owner-Entscheidung C3, 2026-12-18) — die drei Buttons auf Seite 6 waren
+  dokumentierte "Not yet implemented"-Stubs; ein Profil-Datei-Format/-Store
+  existiert nicht. Seiten-Indizes gerichtet (Summary 7→6, Progress 8→7),
+  Summary-Back-Fallback → Typauswahl (Seite 1), Backend-"advanced"-Install-
+  Typ raus (Kommentar/Docstring/`installTypeOptions`). Der fzf-Install-Pfad
+  behält seine eigenen Advanced Options (Blueprint-Load, Config-Import —
+  echte Funktion, `setup-mode.nix`) bei. Löst Owner-Frage (2) aus dem
+  Deferred-Item `nixify/todo-markers/…`.
 
 ### Current Status (2026-02-26)
 

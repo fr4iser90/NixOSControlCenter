@@ -248,34 +248,15 @@ Item {
                         wrapMode: Text.WordWrap
                     }
                     
-                    RadioButton {
-                        id: advancedRadio
-                        text: "⚙️ Advanced Options"
-                        Layout.fillWidth: true
-                        onCheckedChanged: {
-                            if (checked && backend) {
-                                backend.setInstallType("advanced")
-                            }
-                        }
-                    }
-                    
-                    Label {
-                        text: "    Load profile or import config"
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                    }
-                    
                     Button {
                         text: "Next"
-                        enabled: presetRadio.checked || customRadio.checked || advancedRadio.checked
+                        enabled: presetRadio.checked || customRadio.checked
                         Layout.alignment: Qt.AlignHCenter
                         onClicked: {
                             if (presetRadio.checked) {
                                 if (backend) backend.goToPage(2)
                             } else if (customRadio.checked) {
                                 if (backend) backend.goToPage(3)
-                            } else if (advancedRadio.checked) {
-                                if (backend) backend.goToPage(6)
                             }
                         }
                     }
@@ -351,7 +332,7 @@ Item {
                             enabled: parent.parent.selectedPreset !== ""
                             onClicked: {
                                 if (backend && parent.parent.selectedPreset !== "") {
-                                    backend.goToPage(7)  // Go to summary
+                                    backend.goToPage(6)  // Go to summary
                                 }
                             }
                         }
@@ -545,7 +526,7 @@ Item {
                             Button {
                                 text: "Next"
                                 onClicked: {
-                                    if (backend) backend.goToPage(7)  // Go to summary
+                                    if (backend) backend.goToPage(6)  // Go to summary
                                 }
                             }
                         }
@@ -553,68 +534,7 @@ Item {
                 }
             }
             
-            // Page 6: Advanced Options
-            Item {
-                ColumnLayout {
-                    anchors.fill: parent
-                    spacing: 15
-                    
-                    Label {
-                        text: "Advanced Options"
-                        font.pixelSize: 18
-                        font.bold: true
-                    }
-                    
-                    Button {
-                        text: "📁 Load Profile from File"
-                        Layout.fillWidth: true
-                        onClicked: {
-                            // Intentional stub: NCC has no profile file
-                            // format or profile store yet, so a file dialog
-                            // would have nothing to load or save.
-                            statusLabel.text = "Load Profile from File - Not yet implemented"
-                        }
-                    }
-                    
-                    Button {
-                        text: "📋 Show Available Profiles"
-                        Layout.fillWidth: true
-                        onClicked: {
-                            // Intentional stub: no profile store exists to
-                            // browse; presets are offered on the Presets page.
-                            statusLabel.text = "Show Available Profiles - Not yet implemented"
-                        }
-                    }
-                    
-                    Button {
-                        text: "🔄 Import from Existing Config"
-                        Layout.fillWidth: true
-                        onClicked: {
-                            // Intentional stub: importing an existing NixOS
-                            // config needs import semantics (file format and
-                            // target layout) that are not defined yet.
-                            statusLabel.text = "Import from Existing Config - Not yet implemented"
-                        }
-                    }
-                    
-                    RowLayout {
-                        Button {
-                            text: "Back"
-                            onClicked: {
-                                if (backend) backend.goToPage(1)
-                            }
-                        }
-                        Button {
-                            text: "Next"
-                            onClicked: {
-                                if (backend) backend.goToPage(7)  // Go to summary
-                            }
-                        }
-                    }
-                }
-            }
-            
-            // Page 7: Summary
+            // Page 6: Summary
             Item {
                 ColumnLayout {
                     anchors.fill: parent
@@ -670,7 +590,9 @@ Item {
                                     } else if (backend.installType === "custom") {
                                         backend.goToPage(5)
                                     } else {
-                                        backend.goToPage(6)
+                                        // No type chosen (or stale value): back
+                                        // to the installation-type selection.
+                                        backend.goToPage(1)
                                     }
                                 }
                             }
@@ -680,7 +602,7 @@ Item {
                             onClicked: {
                                 if (backend) {
                                     backend.startSetup()
-                                    backend.goToPage(8)  // Go to progress page
+                                    backend.goToPage(7)  // Go to progress page
                                 }
                             }
                         }
@@ -688,7 +610,7 @@ Item {
                 }
             }
             
-            // Page 8: Installation Progress
+            // Page 7: Installation Progress
             Item {
                 ColumnLayout {
                     anchors.fill: parent
