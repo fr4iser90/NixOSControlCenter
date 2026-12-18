@@ -15,6 +15,7 @@ the integrated branch.
 | `docs/roadmap/backlog.md` | generiert vom Audit — nie von Hand pflegen | ja |
 | `docs/roadmap/deferred.md` | geparkte Item-IDs mit Grund/Frage | ja |
 | `docs/roadmap/rounds.md` | Runden-/Wellen-Log (append, neueste zuerst) | ja |
+| `docs/roadmap/module-ideas.md` | **Ideensammlung** — alle gemessenen Modul-/Feature-Ideen an einem Ort (Beleg + Owner-Entscheidung); Owner-Greenlight holt sich von hier. Sauber getrennt von `backlog.md` (generierte Arbeitsliste). Hand-Pflege (Supervisor) | ja |
 | `docs/roadmap/STOP` | pausiert: keine neue Welle | nein (Runtime) |
 | `docs/roadmap/wave-state.json` | lebender Wellen-Zustand (siehe Supervisor) | nein (Runtime) |
 
@@ -72,7 +73,9 @@ Addendum ist **verbindlicher** Teil des Worker-Prompts.
    Scouts mit **disjunkten Messklassen** (z. B. Use-Case-Abdeckung ‖ Doku-Code-
    Drift ‖ Option-Wiring), nie mehr (Ideen-Qualität kollabiert bei Parallelen
    ohne Mess-Klasse). Scout-Items landen als frischer Backlog für die nächste
-   Welle.
+   Welle. Modul-/Feature-Ideen aggregiert der Supervisor zusätzlich in
+   `module-ideas.md` — der einzige Ort für das Owner-Greenlight, sauber getrennt
+   vom audit-generierten Backlog.
 3. **Scout findet nichts Messbares** → Plateau bestätigt, `status: idle`
    (bestehendes Verhalten — „nie Arbeit erfinden").
 4. **Neues Modul aus Scout** nur mit benanntem Use-Case-Loch + Nachweis, dass
