@@ -3,12 +3,6 @@ let
   moduleName = baseNameOf ./.;
   cfg = getModuleConfig moduleName;
   cliRegistry = getModuleApi "cli-registry";
-  tuiOn = (getModuleApi "tui-engine").isEnabled getModuleConfig;
-  tuiOff = (getModuleApi "tui-engine").disabledHint;
-  userTui =
-    if tuiOn
-    then (import ./ui/tui/default.nix { inherit config lib pkgs getModuleApi getModuleConfig; }).tuiScript
-    else null;
   domainGui = (getModuleApi "gui-engine").domainGui pkgs config;
   guiOn = (getModuleApi "gui-engine").isEnabled getModuleConfig;
   guiOff = (getModuleApi "gui-engine").disabledHint;
@@ -33,7 +27,10 @@ let
     for _a in "$@"; do
       case "$_a" in
         --gui) _ui=gui ;;
-        --tui) _ui=tui ;;
+        --tui)
+          echo "user has no TUI; use: ncc user --gui" >&2
+          exit 2
+          ;;
         gui|tui) echo "Use: ncc user --$_a" >&2; exit 2 ;;
         *) _args+=("$_a") ;;
       esac
@@ -44,9 +41,6 @@ let
       "")
         case "$_ui" in
           gui) ${if guiOn then ''exec ${domainGui}/bin/ncc-domain-gui user'' else guiOff} ;;
-          tui)
-            ${if tuiOn then ''exec ${userTui}/bin/ncc-user-tui'' else tuiOff}
-            ;;
           *) exec ${userCli}/bin/ncc-user --help ;;
         esac
         ;;
@@ -182,24 +176,6 @@ in
               Examples:
                 ncc user delete alice
                 ncc user delete alice --rebuild
-            '';
-          }
-        ]
-        ++ lib.optionals tuiOn [
-          {
-            name = "tui";
-            parent = "user";
-            domain = "user";
-            description = "User TUI";
-            category = "base";
-            script = "${userTui}/bin/ncc-user-tui";
-            type = "manager";
-            shortHelp = "tui - User TUI (prefer: ncc user --tui)";
-            longHelp = ''
-              Open the user terminal UI.
-
-              Examples:
-                ncc user --tui
             '';
           }
         ]

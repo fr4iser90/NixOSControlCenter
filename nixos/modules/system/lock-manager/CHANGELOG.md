@@ -18,3 +18,6 @@ here.
 
 ### Added
 - `CHANGELOG.md` for version tracking.
+
+### Removed
+- TUI wrapper `ui/tui/default.nix` removed together with its `commands.nix` import: the module now has an explicit No-TUI contract (`ncc lock --tui` → exit 2, "lock has no TUI; use: ncc lock --gui"), matching `hyprland`/`hardware`/`packages`. The wrapper had no Go sources (`ui/tui/*.go`), so tui-engine resolved it to an `exit 1` stub — dead code, not parity; the CLI verbs (discover/restore/fetch/restore-from-github) plus the GUI page already cover the domain. Documented in `doc/cli.md` ("Surface ownership").

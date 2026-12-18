@@ -16,6 +16,7 @@ the repository's git history, not from tagged releases.
 - `CHANGELOG.md` for version tracking.
 
 ### Removed
+- TUI wrapper `ui/tui/default.nix` removed together with its `commands.nix` import: the module now has an explicit No-TUI contract (`ncc vm --tui` → exit 2, "vm has no TUI; use: ncc vm --gui"), matching `hyprland`/`hardware`/`packages`. The wrapper had no Go sources (`ui/tui/*.go`), so tui-engine resolved it to an `exit 1` stub — dead code, not parity; the CLI verbs (status/list/domains/start/stop/destroy/test) plus the GUI page already cover the domain. Documented in `doc/cli.md` ("Surface ownership"). The 2026-02-27 "lightweight TUI surface" milestone below is thereby superseded.
 - 14 empty (0-byte) scaffold files that nothing imports or references (verified:
   module discovery requires `default.nix` + `options.nix` per directory, so
   `core/`, `base/config/`, `containers/`, and `iso-manager/` are never loaded as

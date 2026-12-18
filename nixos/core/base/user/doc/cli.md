@@ -8,7 +8,7 @@
 
 | Command | Purpose | Dry-run | Needs root |
 |---------|---------|---------|------------|
-| `ncc user` | Help / `--gui` / `--tui` | N/A | no |
+| `ncc user` | Help / `--gui` | N/A | no |
 | `ncc user list\|show\|whoami` | Account inventory | N/A | no |
 | `ncc user create\|set\|delete` | Account mutations via `ncc-priv` | yes (`--dry-run`) | via pkexec/sudo (skipped on dry-run) |
 
@@ -27,3 +27,23 @@
 
 - List/show/whoami `key=value` / `--json` stay machine-plain under formatter chrome.
 - **Out of scope:** `home-manager/shellInit/{bash,zsh}Init.nix` PS1 — user shell chrome, not NCC CLI.
+
+## Surface ownership (TUI parity)
+
+This module deliberately owns **no** `ui/tui/` surface:
+
+- The `ncc user` entry rejects `--tui` explicitly (`commands.nix`, exit 2:
+  "user has no TUI; use: ncc user --gui") — the same no-TUI contract shape as
+  `hyprland`, `hardware` and `packages`.
+- The terminal story is complete without a TUI: `ncc user list|show|whoami`
+  cover the inventory (`key=value` / `--json`) and `ncc user create|set|delete`
+  cover the mutations (via `ncc-priv`, with `--dry-run`) — a full 1:1 mirror of
+  the GUI page.
+- The TUI engine has no fallbacks: a `domainTui` wrapper without real Go files
+  (`model.go` / `view.go` / `update.go` under `ui/tui/`) resolves to an
+  `exit 1` stub — dead code, not parity. A real Bubbletea surface would be
+  feature-scale (~1.7k lines) and would only mirror what the CLI already does.
+
+Consequence: an audit TUI-parity finding is not a gap here. Changing this
+baseline — e.g. commissioning a Bubbletea user-management TUI — is a product
+decision, not a parity fix.

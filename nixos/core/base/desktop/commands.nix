@@ -4,12 +4,6 @@ let
   moduleName = baseNameOf ./.;
   cfg = getModuleConfig moduleName;
   cliRegistry = getModuleApi "cli-registry";
-  tuiOn = (getModuleApi "tui-engine").isEnabled getModuleConfig;
-  tuiOff = (getModuleApi "tui-engine").disabledHint;
-  desktopTui =
-    if tuiOn
-    then (import ./ui/tui/default.nix { inherit config lib pkgs getModuleApi getModuleConfig; }).tuiScript
-    else null;
   domainGui = (getModuleApi "gui-engine").domainGui pkgs config;
   guiOn = (getModuleApi "gui-engine").isEnabled getModuleConfig;
   guiOff = (getModuleApi "gui-engine").disabledHint;
@@ -39,7 +33,10 @@ EOF
     for _a in "$@"; do
       case "$_a" in
         --gui) _ui=gui ;;
-        --tui) _ui=tui ;;
+        --tui)
+          echo "desktop has no TUI; use: ncc desktop --gui" >&2
+          exit 2
+          ;;
         gui|tui) echo "Use: ncc desktop --$_a" >&2; exit 2 ;;
         *) _args+=("$_a") ;;
       esac
@@ -50,9 +47,6 @@ EOF
       "")
         case "$_ui" in
           gui) ${if guiOn then ''exec ${domainGui}/bin/ncc-domain-gui desktop'' else guiOff} ;;
-          tui)
-            ${if tuiOn then ''exec ${desktopTui}/bin/ncc-desktop-tui'' else tuiOff}
-            ;;
           *)
             cat <<EOF
 ncc desktop — Desktop settings (CLI)
@@ -60,7 +54,6 @@ ncc desktop — Desktop settings (CLI)
 Usage:
   ncc desktop                 Help
   ncc desktop --gui           Domain GUI
-  ncc desktop --tui           TUI (if enabled)
   ncc desktop status          Current module settings (key=value)
   ncc desktop set …           Write settings (needs sudo; optional --rebuild)
 EOF
@@ -70,7 +63,7 @@ EOF
       status) exec ${desktopStatus}/bin/ncc-desktop-status ;;
       set) shift; exec ${desktopSet}/bin/ncc-desktop-set "$@" ;;
       help|-h|--help) exec "$0" ;;
-      *) echo "Usage: ncc desktop [--gui|--tui] | status | set …" >&2; exit 1 ;;
+      *) echo "Usage: ncc desktop [--gui] | status | set …" >&2; exit 1 ;;
     esac
   '';
 in
@@ -133,24 +126,6 @@ in
                 sudo ncc desktop set environment=plasma manager=sddm server=wayland dark=true
                 sudo ncc desktop set environment=gnome manager=gdm --rebuild
                 sudo ncc desktop set environment=plasma --dry-run
-            '';
-          }
-        ]
-        ++ lib.optionals tuiOn [
-          {
-            name = "tui";
-            parent = "desktop";
-            domain = "desktop";
-            description = "Desktop TUI";
-            category = "base";
-            script = "${desktopTui}/bin/ncc-desktop-tui";
-            type = "manager";
-            shortHelp = "tui - Desktop TUI (prefer: ncc desktop --tui)";
-            longHelp = ''
-              Open the desktop terminal UI.
-
-              Examples:
-                ncc desktop --tui
             '';
           }
         ]

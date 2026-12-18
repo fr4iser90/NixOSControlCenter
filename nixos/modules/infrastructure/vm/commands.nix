@@ -7,12 +7,6 @@ let
   cfg = getModuleConfig moduleName;
   cliRegistry = getModuleApi "cli-registry";
   ui = getModuleApi "cli-formatter";
-  tuiOn = (getModuleApi "tui-engine").isEnabled getModuleConfig;
-  tuiOff = (getModuleApi "tui-engine").disabledHint;
-  vmTui =
-    if tuiOn
-    then (import ./ui/tui/default.nix { inherit config lib pkgs getModuleApi; }).tuiScript
-    else null;
   domainGui = (getModuleApi "gui-engine").domainGui pkgs config;
   guiOn = (getModuleApi "gui-engine").isEnabled getModuleConfig;
   guiOff = (getModuleApi "gui-engine").disabledHint;
@@ -26,7 +20,10 @@ let
     for _a in "$@"; do
       case "$_a" in
         --gui) _ui=gui ;;
-        --tui) _ui=tui ;;
+        --tui)
+          echo "vm has no TUI; use: ncc vm --gui" >&2
+          exit 2
+          ;;
         gui|tui) echo "Use: ncc vm --$_a" >&2; exit 2 ;;
         *) _args+=("$_a") ;;
       esac
@@ -37,9 +34,6 @@ let
       "")
         case "$_ui" in
           gui) ${if guiOn then ''exec ${domainGui}/bin/ncc-domain-gui vm'' else guiOff} ;;
-          tui)
-            ${if tuiOn then ''exec ${vmTui}/bin/ncc-vm-tui'' else tuiOff}
-            ;;
           *)
             cat <<EOF
 ncc vm — VM manager (CLI)
@@ -47,7 +41,6 @@ ncc vm — VM manager (CLI)
 Usage:
   ncc vm                 Help
   ncc vm --gui           Domain GUI
-  ncc vm --tui           TUI (if enabled)
   ncc vm status|list|domains|start|stop|destroy|test …
 EOF
             ;;
@@ -286,23 +279,10 @@ EOF
       shortHelp = "vm - VM Manager (GUI)";
       longHelp = ''
         ncc vm
-        ncc vm --gui|--tui
+        ncc vm --gui
         ncc vm status|list|domains
         ncc vm test run|reset <distro>
       '';
-    }
-  ]
-  ++ optionals tuiOn [
-    {
-      name = "tui";
-      domain = "vm";
-      parent = "vm";
-      type = "manager";
-      description = "VM TUI";
-      category = "infrastructure";
-      script = "${vmTui}/bin/ncc-vm-tui";
-      shortHelp = "tui - VM TUI";
-      longHelp = "ncc vm tui";
     }
   ]
   ++ [

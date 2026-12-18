@@ -7,8 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-- TUI wrapper `ui/tui/default.nix`: `moduleName`/`modulePath` resolved one level too high (`../../..` pointed at `nixos/core/base`, yielding module name "base" and an empty config/command list); now `../..` (module root), matching the vm/lock-manager template. The stats pane lists the configured user accounts instead of a placeholder line (eval-time config; live runtime status still needs a native Go TUI).
+### Removed
+- TUI wrapper `ui/tui/default.nix` removed together with its `commands.nix` import: the module now has an explicit No-TUI contract (`ncc user --tui` → exit 2, "user has no TUI; use: ncc user --gui"), matching `hyprland`/`hardware`/`packages`. The wrapper had no Go sources (`ui/tui/*.go`), so tui-engine resolved it to an `exit 1` stub — dead code, not parity; the 8 CLI verbs (list/show/whoami/create/set/delete) plus the GUI page already cover the domain. Documented in `doc/cli.md` ("Surface ownership"). This supersedes the unreleased Wave-7 `modulePath` depth fix for the same wrapper.
 
 ## [1.0.0] - 2025-12-09
 
