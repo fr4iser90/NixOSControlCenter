@@ -6,6 +6,7 @@ Format:
 
 ```
 ## YYYY-MM-DD HH:MM UTC — `<item-id>`
+- Role: scout | builder | worker-gui | worker-tui | worker-cli | worker | supervisor (pro Worker; bei mehreren Worker-Zeilen)
 - Change: what was done (files, scope)
 - Gate: tests/run-gates.sh → exit 0 / finding (red from unrelated state → staged, not committed)
 - Manual test (owner): checklist of things only a human can judge

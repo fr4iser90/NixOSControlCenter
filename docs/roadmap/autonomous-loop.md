@@ -34,6 +34,56 @@ the integrated branch.
   den Wellen 0 Slots. Keine künstliche Auslastung — der Server soll Arbeit
   machen, nicht Kunstlast.
 
+## Rollen & Dispatch (wer arbeitet wann an was)
+
+Rollen sind **Verträge** (Prompt + Schreib-Scope + Pflicht-Gates), keine
+dauerhaften Prozesse — jeder „Agent" ist ein Subagent-Burst des Supervisors.
+Die Zuordnung wird pro Item getroffen und im `role`-Feld von `wave-state.json`
+sowie in `rounds.md` festgehalten (auditierbar).
+
+| Rolle | Auftrag | Schreib-Scope | Pflicht-Gates |
+|---|---|---|---|
+| **Supervisor** | Orchestrierung, Merge-Verifikation, `rounds.md`, Plateau-Meldung. Schreibt **nie** Modul-Code. | `docs/roadmap/` + Merge-Commits | volle Suite nach Merges |
+| **Scout** | Erzeugt Arbeitspunkte **ausschließlich aus Messung** — nie aus Erfindung. Erweitert `tests/audit/` um Messklassen, misst Use-Case-Abdeckung (Gaming/Desktop/Server/Headless × Module), liefert Items mit Beleg (Messung + `file:line`) oder parke Produkt-Entscheidungen nach `deferred.md`. | nur `tests/audit/` + `docs/roadmap/` | `bash tests/audit/run-audit.sh` → exit 0 |
+| **Builder** | Baut **neue Module/Features** aus Build-Items (Scout- oder Audit-Fund). | neuer Modul-Baum / Feature-Scope | `validate-module-shape` + volle Suite |
+| **Worker** | Verbessert **bestehende** Module. Surface-Addendum je Item-Klasse (unten). | ein Modul (disjunkt pro Welle) | je Addendum |
+| **Owner** | STOP, deferred-Antworten, `parallel_workers`/`scouts_on_plateau`, manueller Test. | — | — |
+
+### Surface-Addenda (Worker-Vertrags-Zusätze)
+
+Kein separater Pool — ein Worker-Pool, der pro Item-Klasse das Addendum
+bekommt. Grund: Schreib-Scoopes bleiben modul-disjunkt (konfliktfreie Merges),
+und die Slots sind knapp; zwei Pools würden Kapazität fragmentieren. Das
+Addendum ist **verbindlicher** Teil des Worker-Prompts.
+
+| Addendum | Inhalt | Gate-Nachweis |
+|---|---|---|
+| **GUI** | `.agents/skills/ncc-gui-python/SKILL.md` lesen; DomainPage-`load`-Protokoll; Catalog-Invariants; neuer Qt-Smoke → Datei unter `tests/gui/` **UND** Eintrag in der `run`-Liste von `tests/gui/validate-gui-python.sh` (sonst läuft er nie); Lauf mit `NCC_GUI_PYTHON=$(nix-build --no-out-link tests/gui/python-env.nix)/bin/python`; keine Live-Catalog-Eval im Hot-Path. | `validate-gui-catalog`, `validate-gui-hotpath`, `gui-python` |
+| **TUI** | Go-Framework-Kopien **byte-identisch** (`cmp` gegen das ssh-manager-Set); direkt `createTuiScript` (nicht `createTuiBinary` für Skripte); headless-first (Server-Use-Case); `builtins.pathExists` mit Path-Konkatt (`modulePath + "/ui/tui/model.go"`), **nie** `"${modulePath}/suffix"` (Store-Interferenz → Eval-Fehler). | `validate-gofmt`, volle Suite |
+| **CLI/Doku** | `commands.nix` ↔ `doc/cli.md` synchron; Arguments-Hygiene; CHANGELOG-`[Unreleased]`-Bullet bei Modul-Code. | `validate-module-surfaces`, `validate-cli-manager-args` |
+| **Builder** | `docs/developing/new-module.md`; `template-config.nix` + `ai/manifest` + `doc/{usage,cli}.md`-Skelett; Migrationen nur bei Host-Cleanup (Law 7); Version-Tracks (`currentVersion`/`configVersion` vs. `_module.metadata.version`) getrennt. | `validate-module-shape`, volle Suite |
+
+### Dispatch-Regeln (für den Supervisor)
+
+1. **Backlog hat Items** → alle Slots an Worker; Item-Klasse entscheidet
+   Builder vs. Worker + Addendum. Verschiedene Module pro Welle,
+   deferred-IDs überspringen (bestehend).
+2. **Backlog leer (Plateau)** → Scout-Runde: bis zu `scouts_on_plateau`
+   Scouts mit **disjunkten Messklassen** (z. B. Use-Case-Abdeckung ‖ Doku-Code-
+   Drift ‖ Option-Wiring), nie mehr (Ideen-Qualität kollabiert bei Parallelen
+   ohne Mess-Klasse). Scout-Items landen als frischer Backlog für die nächste
+   Welle.
+3. **Scout findet nichts Messbares** → Plateau bestätigt, `status: idle`
+   (bestehendes Verhalten — „nie Arbeit erfinden").
+4. **Neues Modul aus Scout** nur mit benanntem Use-Case-Loch + Nachweis, dass
+   kein bestehendes Modul (von 26) es abdeckt → geht als normales Item ins
+   Backlog → Builder. Bloat-Regel: granular, opt-in.
+
+Bewusst **KEINE** Rollen (Vermeidung von Bloat/Koordination): Verifier (→
+Supervisor-Verifikation Schritt 4a), Release/Deploy (→ nur Owner, Law 4),
+Test-Autor (→ jeder Worker liefert den Regressionstest mit, Law 8), Doku-Autor
+(→ gated, reitet am Modul-Worker), Migrations-Autor (→ in Builder, Law 7).
+
 ## Supervisor-Prozedur (bei jedem Heartbeat und bei Worker-Fertigmeldung)
 
 1. **STOP-Check:** `docs/roadmap/STOP` existiert → nichts tun, beenden.
@@ -44,17 +94,25 @@ the integrated branch.
      dann nächste Welle starten (Schritt 3), außer STOP.
    - `status: idle` oder Datei fehlt, und keine laufenden Agenten → Welle
      starten (Schritt 3).
-3. **Welle starten:**
+3. **Welle starten** (Dispatch: „Rollen & Dispatch"):
    a. `bash tests/audit/run-audit.sh` auf `agent/auto-improve` (frischer Backlog).
-   b. Bis zu `parallel_workers` Items wählen: Top-Score zuerst, **unterschiedliche
-      Module** (disjunkte Write-Scope), deferred-IDs überspringen. Mehrere Items
-      desselben Moduls gehören an einen Worker.
+   b. **Backlog hat Items** → bis zu `parallel_workers` Items wählen: Top-Score
+      zuerst, **unterschiedliche Module** (disjunkte Write-Scope), deferred-IDs
+      überspringen. Mehrere Items desselben Moduls gehören an einen Worker. Je
+      Item die Rolle/Addendum bestimmen: **Builder** bei neuem Modul/Feature,
+      **Worker** + Surface-Addendum (GUI/TUI/CLI) sonst.
+      **Backlog leer** → **Scout-Runde** (Dispatch-Regel 2): bis zu
+      `scouts_on_plateau` Scouts mit disjunkten Messklassen starten; deren Items
+      werden (nach Integrieren) frischer Backlog für die nächste Welle.
    c. Agenten in **einer Nachricht** starten (parallel), je einer mit:
       `subagent_type: general-purpose` (oder fork mit knappem Fenster, wenn
       Kontext nötig), `isolation: "worktree"`, `run_in_background: true`,
-      Worker-Prompt (siehe contracts unten).
+      Worker-Prompt (siehe contracts unten) **plus das Surface-Addendum der
+      Item-Klasse** (GUI/TUI/CLI/Builder — verbindlich).
    d. `wave-state.json` schreiben: `{status: running, wave: n, started, workers:
-      [{slot, item_ids, scope, agent_description}]}`.
+      [{slot, item_ids, scope, role, agent_description}]}` — `role` ∈
+      `scout` \| `builder` \| `worker-gui` \| `worker-tui` \| `worker-cli` \|
+      `worker`.
 4. **Integrieren** (wenn alle Worker einer Welle gemeldet haben):
    a. Worker-Reports sind **Evidenz, nicht Wahrheit**: Diff jedes Worker-Branches
       selbst prüfen, Akzeptanz des Items nachziehen.
@@ -70,16 +128,18 @@ the integrated branch.
    e. `wave-state.json` → `{status: idle, wave: n, finished, integrated}`.
       Gemergte Worker-Worktrees/Branches aufräumen.
    f. Sofort nächste Welle (Schritt 3) — außer STOP oder Backlog leer.
-   g. Backlog leer → Audit-Erweiterungsrunde statt Weglassen: neue Checks, die
-      echte Lücken messen (Use-Case-Abdeckung, Defaults, Wizard-Tiefe). Nie
-      Arbeit erfinden, die keine Messung trägt.
+   g. Backlog leer → **Scout-Runde** (Dispatch-Regel 2) statt Weglassen: Scouts
+      erzeugen neue Messklassen/Checks, die echte Lücken messen (Use-Case-
+      Abdeckung, Defaults, Wizard-Tiefe). Nie Arbeit erfinden, die keine Messung
+      trägt. Finds nichts Messbares → Plateau bestätigt, `status: idle`.
 
 ## Worker-Vertrag (Prompt-Inhalt je Worker)
 
 Jeder Worker-Prompt ist selbständig (Subagents kennen diese Konversation nicht)
 und enthält: Wellen-/Slot-Nummer, zugewiesene Item(s) mit ID + Befund + Aktion,
 den Schreib-Scope (nur dieses Modul — Rest read-only), schon gewusstes Context-
-Wissen, und:
+Wissen, das **Surface-Addendum** der Item-Klasse (GUI/TUI/CLI/Builder — siehe
+„Rollen & Dispatch"; verbindlich), und:
 
 1. Erst lesen: `AGENTS.md` (Laws), dieser Protocol (Worker-Regeln),
    `.agents/skills/ncc-module-work/SKILL.md`, `docs/developing/new-module.md`,
