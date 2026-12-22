@@ -23,3 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ncc-voice` with absolute tool paths (user units have a minimal PATH).
 - Origin: Owner-Wunsch 2026-12-22, dokumentiert als Idee #10 in
   `docs/roadmap/module-ideas.md`, gebaut nach Owner-Greenlight.
+
+### Fixed
+- `systemd.user.services.ncc-voice`: `Description` → `description` — NixOS
+  user services nehmen die Kleinschreib-Option (Großschreibung war Unit-File-
+  Syntax und crashte die Host-Eval mit „option does not exist"). Gefunden durch
+  die volle Host-Eval (`toplevel.drvPath`), nicht durch den Modul-Harness —
+  Harness stubt die systemd-Optionen.

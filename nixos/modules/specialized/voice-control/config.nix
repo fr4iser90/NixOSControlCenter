@@ -18,7 +18,7 @@ in
     # graphical-session.target. The wrapper bakes absolute tool paths and the
     # session-bus address (user units have a minimal PATH).
     systemd.user.services.ncc-voice = {
-      Description = "NCC voice control daemon";
+      description = "NCC voice control daemon";
       wantedBy = [ "default.target" ];
       after = [ "graphical-session.target" ];
       serviceConfig = {
