@@ -10,13 +10,13 @@
      Eine Idee in dieser Datei ist NICHT beauftragt — gebaut wird erst nach explizitem
      Owner-Greenlight (Vertrag: `autonomous-loop.md`, Scout-Zeile „Harte Grenze"). -->
 
-**Stand:** 2026-12-22 (+1 Owner-Wunsch) · **10 Ideen** · **nichts gebaut — Greenlight steht aus**
+**Stand:** 2026-12-22 (Bau-Welle voice-control) · **10 Ideen — 1 gebaut, 9 offen** · Greenlight für die übrigen steht aus
 
 ## Owner-Entscheidungen
 
 | Idee | Entscheidung | Datum |
 |---|---|---|
-| voice-control | Owner-Wunsch 2026-12-22 — Doku zuerst; Bau-Greenlight steht aus | 2026-12-22 |
+| voice-control | Owner-Wunsch 2026-12-22 → Greenlight „bau voice-control" → **gebaut** | 2026-12-22 |
 | bluetooth | **eigenes Modul** | 2026-12-18 |
 | firmware-manager | **eigenes Modul** | 2026-12-18 |
 | printing | **offen** — keine Bau-Entscheidung („nichts bauen!!!") | 2026-12-18 |
@@ -120,7 +120,12 @@ Supervisor einzeln nachgemessen (Keyword-0-Treffer in `nixos/`, Datei-Exists-Che
     `voice.allowlist`; destruktive Aktionen immer mit Confirm.
 - **Security:** Voice darf **nie** freien Shell-Zugang bekommen — nur Allowlist, sonst ist
   „Jarvis, lösche …" ein Sicherheitsloch.
-- **Status:** open — Owner-Wunsch dokumentiert 2026-12-22; Bau-Greenlight steht aus.
+- **Status:** **gebaut** 2026-12-22 — Owner-Greenlight „bau voice-control". Modul
+  `nixos/modules/specialized/voice-control/` (v1.0.0, opt-in): PTT-Default
+  (Unix-Socket) + openWakeWord-Option (eigenes/trainiertes Modell via
+  `wakeWord.modelFile`), Gateway-STT/TTS erbt Endpoint/Key von ncc-assistant,
+  Action-Allowlist (Voice-Text nie in argv), Built-ins Timer/Volume. Details:
+  `<module>/CHANGELOG.md` + `rounds.md` (Bau-Welle 2026-12-22).
 
 ## D) Geprüft & verworfen (keine Lücke — nicht erneut aufführen)
 

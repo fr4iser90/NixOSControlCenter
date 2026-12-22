@@ -54,6 +54,10 @@ run "system-manager" env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover 
 # packages module guard — plain unittest (stdlib only), no wrapper script.
 # PYTHONDONTWRITEBYTECODE: the suite import-loads intent_store.py out of the nixos/ tree.
 run "packages" env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s "$ROOT/tests/packages" -p "test_*.py"
+# voice-control module guards — plain unittest (stdlib only), no wrapper script.
+# PYTHONDONTWRITEBYTECODE: the suite import-loads voice/*.py out of the nixos/ tree —
+# bytecode written here would be runtime junk riding the next `system-update --local` copy.
+run "voice-control" env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s "$ROOT/tests/voice-control" -p "test_*.py"
 run "stack-health" bash "$ROOT/tests/gates/validate-stack-health.sh"
 
 if [[ "${SKIP_GUI:-}" != "1" ]]; then
