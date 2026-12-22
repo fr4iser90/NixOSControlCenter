@@ -154,7 +154,9 @@ def run_openwakeword(cfg: VoiceConfig, on_detection) -> None:
     ) as stream:
         while True:
             data, _overflowed = stream.read(FRAME_SAMPLES)
-            frame = np.asarray(data, dtype=np.int16)
+            # sounddevice liefert (frames, channels) — Model.predict() erwartet
+            # flache 16-kHz-Samples, sonst crasht onnxruntime mit Invalid input shape.
+            frame = np.asarray(data, dtype=np.int16).flatten()
             scores = model.predict(frame)
             if scores and max(scores.values()) >= cfg.wake_word_sensitivity:
                 model.reset_buffers()

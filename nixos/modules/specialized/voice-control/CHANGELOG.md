@@ -25,6 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `docs/roadmap/module-ideas.md`, gebaut nach Owner-Greenlight.
 
 ### Fixed
+- `voice/wakeword.py` (openWakeWord-Engine): `stream.read()` liefert
+  `(Frames, Kanäle)` — der 2D-Array ging unverändert an `Model.predict()`,
+  das flache 16-kHz-Samples erwartet; onnxruntime crashte mit
+  `Invalid input shape` bei jedem Frame und der Daemon lief in eine
+  Restart-Loop (Live-Smoke `engine = "openwakeword"` auf Gaming 2026-12-23,
+  zweiter Fehler nach dem Feature-Modell-Bake). Fix: `.flatten()` vor
+  `predict()`; verifiziert per 8-s-Loop mit Shape-Spy: Predict erhält
+  `(1280,)`, kein Crash.
 - `package.nix` (openwakewordPkg): ONNX-Feature-Modelle fehlten im Paket —
   `AudioFeatures(onnx)` löst `melspectrogram.onnx` + `embedding_model.onnx`
   paket-relativ auf, doch weder GitHub-Tarball noch PyPI-Wheel (60 KB) shippen
