@@ -14,7 +14,7 @@ from .config import VoiceConfig
 SAMPLE_RATE = 16000
 # webrtcvad frame sizes (samples at 16 kHz): 10/20/30 ms
 _FRAME_MS = 30
-_FRAME_SAMPLES = SAMPLE_RATE * _FRAME_MS // 100  # 480
+_FRAME_SAMPLES = SAMPLE_RATE * _FRAME_MS // 1000  # 480 samples = 30 ms @ 16 kHz
 
 
 def record_until_silence(cfg: VoiceConfig) -> bytes:

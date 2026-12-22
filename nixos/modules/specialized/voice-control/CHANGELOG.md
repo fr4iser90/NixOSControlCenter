@@ -25,6 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `docs/roadmap/module-ideas.md`, gebaut nach Owner-Greenlight.
 
 ### Fixed
+- `voice/audio.py`: VAD-Frame-Größe war 10× zu groß — `// 100` statt
+  `// 1000` ergab 4800 Samples (300 ms) statt 480 Samples (30 ms); webrtcvad
+  lehnt das mit „Error while processing frame" ab, jeder
+  `ncc voice listen`/`transcribe`-Turn scheiterte sofort. Gefunden im ersten
+  Live-Smoke auf Gaming (2026-12-23); der Recording-Pfad hatte bis dahin
+  keine Unit-Tests — Regression witnesses in
+  `tests/voice-control/test_audio.py` (Frame-Mathematik + webrtcvad
+  `valid_rate_and_frame_length`, live verifiziert: RECORD OK).
 - `systemd.user.services.ncc-voice`: `Description` → `description` — NixOS
   user services nehmen die Kleinschreib-Option (Großschreibung war Unit-File-
   Syntax und crashte die Host-Eval mit „option does not exist"). Gefunden durch
