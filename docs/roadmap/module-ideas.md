@@ -10,12 +10,13 @@
      Eine Idee in dieser Datei ist NICHT beauftragt — gebaut wird erst nach explizitem
      Owner-Greenlight (Vertrag: `autonomous-loop.md`, Scout-Zeile „Harte Grenze"). -->
 
-**Stand:** 2026-12-18 (Scout-Runde Welle 19) · **9 Ideen** · **nichts gebaut — Greenlight steht aus**
+**Stand:** 2026-12-22 (+1 Owner-Wunsch) · **10 Ideen** · **nichts gebaut — Greenlight steht aus**
 
 ## Owner-Entscheidungen
 
 | Idee | Entscheidung | Datum |
 |---|---|---|
+| voice-control | Owner-Wunsch 2026-12-22 — Doku zuerst; Bau-Greenlight steht aus | 2026-12-22 |
 | bluetooth | **eigenes Modul** | 2026-12-18 |
 | firmware-manager | **eigenes Modul** | 2026-12-18 |
 | printing | **offen** — keine Bau-Entscheidung („nichts bauen!!!") | 2026-12-18 |
@@ -88,7 +89,40 @@ Supervisor einzeln nachgemessen (Keyword-0-Treffer in `nixos/`, Datei-Exists-Che
 - **Aktion (Worker):** statt `audio` den Key `system` schreiben (oder `audio`-Alias ergänzen); optional audio-Picker im Wizard zeigen. Audio ist „config-only by design" → volle Fläche = Bloat.
 - **Status:** Report-Ebene — kein Audit-Check, nicht grünlicht
 
-## C) Geprüft & verworfen (keine Lücke — nicht erneut aufführen)
+## C) Owner-Wunsch (2026-12-22, kein Scout-Score) — voice-control
+
+### 10. voice-control — Sprachsteuerung des PCs (Wake-Word → STT → Aktion → TTS)
+- **Herkunft:** Owner hat das Feature am 2026-12-22 direkt gewünscht (opt-in, Sprache
+  einstellbar, Default `de`): „Jarvis, bitte starte WoW forever", „Jarvis, stell ein
+  Timer für 1 Stunde" — und per Sprache antworten lassen.
+- **Lücke:** kein Voice-Pfad im Repo. `ncc-assistant` hat zwar einen MCP-Server, aber
+  rein config-skopiert (`core/runtime/mcp_server.py`: apply/validate/preflight/memory/
+  knowledge — **kein Shell-Tool**); „Computer Use" gibt es nur über Agent-Harnesse
+  (`nixos/custom/example_*_harness.nix`).
+- **Beleg (gemessen 2026-12-22):** piper/openwakeword/porcupine/webrtcvad/silero =
+  0 Datei-Treffer in `nixos/`; `whisper` = 1 Treffer, aber nur Doku
+  (`stack-manager/doc/setup-flow.md:76`, compute-llm-x86-Tabellenzeile). Einzige
+  Voice-Spur bisher: `chronicle/doc/roadmap.md:667-669` („Voice control" als
+  Phase-9+-Idee 2027-2028). **Backend existiert bereits out-of-band:** Owner-AI-Layer
+  auf Jarvis betreibt `stt` (whisper.cpp) + `tts` (piper), beide ok (Owner-Live-Status
+  2026-12-22) — es fehlt nur der Client/Orchestrator auf dem PC.
+- **Aktion (Builder, bei Greenlight):** opt-in Modul (oder ncc-assistant-Erweiterung):
+  - **Trigger:** Wake-Word **einstellbar + trainierbar** (Owner-Wunsch) —
+    openWakeWord (eigene Modelle trainierbar) oder Porcupine als Kandidaten;
+    Fallback/ergänzend Push-to-Talk-Hotkey (Wayland-tauglich).
+  - **Pipeline:** VAD (silero/webrtcvad) → Aufnahme → STT via Jarvis-whisper.cpp-HTTP
+    (`voice.language`) → Intent-Mapping via LLM-Tool-Calling → **Action-Allowlist** →
+    TTS-Antwort via Jarvis-piper → lokale Wiedergabe (pw-play).
+  - **Allowlist-Beispiele:** App-Start (`steam steam://run/<appid>`, Non-Steam-Shortcuts;
+    GW2 = AppID 1284210), Timer (`systemd-run --user` + `notify-send`),
+    Volume/Media-Keys.
+  - **Config:** `voice.enable=false` (opt-in), `voice.language="de"`, `voice.wakeWord`,
+    `voice.allowlist`; destruktive Aktionen immer mit Confirm.
+- **Security:** Voice darf **nie** freien Shell-Zugang bekommen — nur Allowlist, sonst ist
+  „Jarvis, lösche …" ein Sicherheitsloch.
+- **Status:** open — Owner-Wunsch dokumentiert 2026-12-22; Bau-Greenlight steht aus.
+
+## D) Geprüft & verworfen (keine Lücke — nicht erneut aufführen)
 
 Aus der breiten Messung von Scout 2 (bottom-up über alle 26 Module):
 - **boot / localization:** config-only **by design** — keine Lücke.
