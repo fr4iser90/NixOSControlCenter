@@ -34,8 +34,24 @@ let
   # openWakeWord is not in nixpkgs (measured 2026-12: openwakeword and
   # tflite-runtime absent); v0.6.0 builds from GitHub with the ONNX inference
   # path — tflite-runtime is sed'd out of setup.py (probe: nix build green).
-  # Models are not shipped upstream; the daemon uses wakeWord.modelFile or
-  # downloads the pretrained model into the user cache on first run.
+  # The ONNX feature models (melspectrogram + embedding) ship in neither the
+  # GitHub tarball nor the 60 KB PyPI wheel, but AudioFeatures(onnx) resolves
+  # them package-relative — and the store is read-only, so the runtime
+  # download_models() cannot fix it there. Bake the official release-v0.5.1
+  # assets in (hash-pinned; Model-init + predict verified 2026-12-23).
+  # Wake-word models still come from wakeWord.modelFile or the runtime
+  # download into the user cache on first run.
+  owwFeatureModels = {
+    melspectrogram = pkgs.fetchurl {
+      url = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/melspectrogram.onnx";
+      hash = "sha256-uisOD4t7h1NposicsTNg/1O6xDbyiVzO2fR5+mXrF28=";
+    };
+    embedding = pkgs.fetchurl {
+      url = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/embedding_model.onnx";
+      hash = "sha256-cNFkKQwdCV0dTuFJvF4AVDJQpzFrWfMdBWz/e9MHXB8=";
+    };
+  };
+
   openwakewordPkg = pythonEnv.pkgs.buildPythonPackage rec {
     pname = "openwakeword";
     version = "0.6.0";
@@ -55,6 +71,17 @@ let
 
     postPatch = ''
       sed -i "/tflite-runtime/d" setup.py
+    '';
+
+    # setuptools wheels only carry .py files (no package_data for .onnx), so
+    # copying into the source tree in postPatch never reaches the install —
+    # the feature models must land in site-packages after the wheel install.
+    postInstall = ''
+      sp=$(find "$out" -maxdepth 5 -type d -path "*site-packages/openwakeword" | head -1)
+      test -n "$sp"
+      mkdir -p "$sp/resources/models"
+      cp ${owwFeatureModels.melspectrogram} "$sp/resources/models/melspectrogram.onnx"
+      cp ${owwFeatureModels.embedding} "$sp/resources/models/embedding_model.onnx"
     '';
 
     propagatedBuildInputs = [

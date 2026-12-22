@@ -25,6 +25,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `docs/roadmap/module-ideas.md`, gebaut nach Owner-Greenlight.
 
 ### Fixed
+- `package.nix` (openwakewordPkg): ONNX-Feature-Modelle fehlten im Paket —
+  `AudioFeatures(onnx)` löst `melspectrogram.onnx` + `embedding_model.onnx`
+  paket-relativ auf, doch weder GitHub-Tarball noch PyPI-Wheel (60 KB) shippen
+  sie, und der Store ist read-only (Laufzeit-`download_models()` kann dort
+  nicht helfen). Der Daemon crashte beim ersten Start mit
+  `wakeWord.engine = "openwakeword"` in einer Restart-Loop (onnxruntime
+  `NoSuchFile`; gefunden im Gaming-Live-Smoke 2026-12-23). Fix:
+  `fetchurl` der offiziellen Release-v0.5.1-Assets (hash-gepinnt) +
+  `postInstall` kopiert sie ins `site-packages` (das Wheel trägt nur `.py`-
+  Dateien — ein `postPatch`-Kopien in den Source-Baum verpufft). Verifiziert:
+  `Model(...)`-Init + `predict()` mit eingebackenem Layout grün. Wake-Word-
+  Modelle kommen weiterhin per `wakeWord.modelFile` oder Runtime-Download in
+  den User-Cache.
 - `voice/audio.py`: VAD-Frame-Größe war 10× zu groß — `// 100` statt
   `// 1000` ergab 4800 Samples (300 ms) statt 480 Samples (30 ms); webrtcvad
   lehnt das mit „Error while processing frame" ab, jeder
