@@ -25,6 +25,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `docs/roadmap/module-ideas.md`, gebaut nach Owner-Greenlight.
 
 ### Fixed
+- `voice/wakeword.py` (openWakeWord-Engine): der Detection-Pfad rief
+  `model.reset_buffers()` auf — diese Methode existiert in openwakeword
+  0.6.0 nicht (echte API: `Model.reset()`), jede Wake-Word-Detection crashte
+  den Daemon mit `AttributeError` (Gaming-Live-Smoke 2026-12-23: nach dem
+  Shape-Fix lief der Daemon 81 s stabil, dann schlug „Hey Jarvis" an →
+  Crash). Fix: `model.reset()`. Regression-Witness in
+  `tests/voice-control/test_wakeword.py` — Fake-`Model` spiegelt die echte
+  0.6.0-API (`predict()` + `reset()`, nichts weiter), dazu Live-Smoke mit
+  dem Daemon-Interpreter: `reset()` OK, `predict()` nach Reset weiter lauffähig.
 - `voice/wakeword.py` (openWakeWord-Engine): `stream.read()` liefert
   `(Frames, Kanäle)` — der 2D-Array ging unverändert an `Model.predict()`,
   das flache 16-kHz-Samples erwartet; onnxruntime crashte mit

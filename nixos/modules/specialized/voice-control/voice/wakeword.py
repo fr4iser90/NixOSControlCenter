@@ -159,5 +159,8 @@ def run_openwakeword(cfg: VoiceConfig, on_detection) -> None:
             frame = np.asarray(data, dtype=np.int16).flatten()
             scores = model.predict(frame)
             if scores and max(scores.values()) >= cfg.wake_word_sensitivity:
-                model.reset_buffers()
+                # Predictions- + Feature-Puffer leeren (openwakeword 0.6.0:
+                # Model.reset()) — sonst kann derselbe Trigger-Laut während
+                # der laufenden Pipeline erneut ausschlagen.
+                model.reset()
                 on_detection()
