@@ -933,6 +933,25 @@ in
               '';
               example = "en";
             };
+            model = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+              description = ''
+                qwen model/provider name for voice turns, exported to the
+                daemon wrapper as NCC_VOICE_AGENT_MODEL and passed to the
+                harness as -m. Point it at a provider entry that runs WITHOUT
+                thinking: measured 2026-12-23 A/B on the same trivial turn —
+                24.5 s wall / 1634 output tokens (thinking on) vs 6.5 s / 51
+                (thinking off). Thinking tokens are the per-round cost driver
+                (~8-20 s per tool round) and a voice turn runs several rounds
+                (measured: agent stage 141.1 s of a 154.8 s turn). The
+                no-thinking provider entry itself lives in the host's qwen
+                settings, outside this repo. null = qwen's configured default
+                (old behaviour). Daemon-only like approvalMode — `ncc ai agent
+                run` is unaffected.
+              '';
+              example = "voice";
+            };
           };
 
           confirm = {

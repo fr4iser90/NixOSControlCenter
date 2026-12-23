@@ -115,6 +115,13 @@ class ParserTests(unittest.TestCase):
         self.assertIsNone(self.p.parse_args(["set-tts", "x"]).voice)
         self.assertIsNone(self.p.parse_args(["set-tts"]).model)
 
+    def test_set_model(self):
+        a = self.p.parse_args(["set-model", "voice"])
+        self.assertEqual(a.command, "set-model")
+        self.assertEqual(a.model, "voice")
+        # model is optional so a bare invocation can report the usage error
+        self.assertIsNone(self.p.parse_args(["set-model"]).model)
+
     def test_disable(self):
         self.assertEqual(self.p.parse_args(["disable"]).command, "disable")
 
@@ -248,6 +255,38 @@ class SetTtsCommandTests(ManagementTestCase):
     def test_set_tts_without_voice_block_fails(self):
         # MONOLITH has no voice block yet → set_voice_subfield raises → rc 1
         rc = cli.cmd_set_tts(cli.build_parser().parse_args(["set-tts", "de_DE-thorsten-high"]))
+        self.assertEqual(rc, 1)
+
+
+class SetModelCommandTests(ManagementTestCase):
+    def test_set_model_updates_agent_model(self):
+        # enable first so the voice block exists; --harness creates the agent sub-block
+        cli.cmd_enable(cli.build_parser().parse_args(
+            ["enable", "--endpoint", "https://ai.example.com", "--harness", "qwen"]))
+        self.calls.clear()
+        rc = cli.cmd_set_model(cli.build_parser().parse_args(["set-model", "voice"]))
+        self.assertEqual(rc, 0)
+        text = self.read()
+        self.assertIn('model = "voice";', text)
+        # siblings are preserved
+        self.assertIn('harness = "qwen";', text)
+        self.assertIn('endpoint = "https://ai.example.com";', text)
+        self.assertEqual(self.calls, ["rebuild", "svc-start"])
+
+    def test_set_model_creates_agent_subblock_when_absent(self):
+        # enable without --harness → no agent sub-block; set-model must create it
+        cli.cmd_enable(cli.build_parser().parse_args(["enable"]))
+        rc = cli.cmd_set_model(cli.build_parser().parse_args(["set-model", "voice"]))
+        self.assertEqual(rc, 0)
+        self.assertIn('model = "voice";', self.read())
+
+    def test_set_model_needs_model(self):
+        rc = cli.cmd_set_model(cli.build_parser().parse_args(["set-model"]))
+        self.assertEqual(rc, 2)
+
+    def test_set_model_without_voice_block_fails(self):
+        # MONOLITH has no voice block yet → set_voice_subfield raises → rc 1
+        rc = cli.cmd_set_model(cli.build_parser().parse_args(["set-model", "voice"]))
         self.assertEqual(rc, 1)
 
 

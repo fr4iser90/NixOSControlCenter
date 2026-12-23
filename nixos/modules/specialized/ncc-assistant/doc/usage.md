@@ -487,6 +487,7 @@ ncc ai voice set-gateway https://audio.example.com  # change only the audio gate
 ncc ai voice set-gateway --reset                    # inherit the assistant endpoint
 ncc ai voice set-wake-word alexa                    # change only the spoken keyword (wakeWord.model)
 ncc ai voice set-tts de_DE-thorsten-high            # change only the voice (tts.model + tts.voice)
+ncc ai voice set-model voice                        # change only the qwen model/provider (agent.model)
 ncc ai voice disable
 ```
 
@@ -502,6 +503,7 @@ systemConfig.modules.specialized.ncc-assistant = {
     agent.harness = "qwen";           # null = assistant default resolution
     agent.approvalMode = "yolo";      # headless-qwen tool approval (see below)
     agent.responseLanguage = "de";    # voice reply language + TTS brevity (see below)
+    agent.model = "voice";            # qwen provider for voice turns, e.g. no-thinking (see below)
     # Piper-backed gateways know the voice name as the model id:
     tts.model = "de_DE-kerstin-low";  # model="tts" would answer 404 there
     # Audio-gateway overrides (null = the assistant's endpoint/key):
@@ -555,6 +557,17 @@ short plain sentences, because the reply is read aloud via TTS (measured
 14-minute English markdown essay that TTS then died on). The transcript itself
 still reaches the harness verbatim — the directive is prompt chrome, not task
 text. Daemon-only like `approvalMode`.
+
+Speed lever: `voice.agent.model` (default `null` = qwen's configured default,
+`ncc ai voice set-model NAME` to change) names a qwen provider entry for
+voice turns — the daemon exports it as `NCC_VOICE_AGENT_MODEL` and the harness
+passes it as `-m`. Point it at a provider that runs WITHOUT thinking: measured
+2026-12-23 A/B on the same trivial turn — 24.5 s wall / 1634 output tokens
+(thinking on) versus 6.5 s / 51 (thinking off). Thinking tokens are the
+per-round cost driver (~8–20 s per tool round) and a voice turn runs several
+rounds (one measured turn spent 141.1 s of 154.8 s in the agent stage). The
+no-thinking provider entry itself lives in the host's qwen settings, outside
+this repo; daemon-only like `approvalMode`.
 
 Two more fixes from the same measurement: the daemon PATH now includes
 `/run/current-system/sw/bin` (user units carry a minimal PATH — the agent's

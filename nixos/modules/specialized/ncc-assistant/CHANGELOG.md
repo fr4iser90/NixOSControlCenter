@@ -74,6 +74,18 @@ predates changelog tracking; no release history is reconstructed here.
   the transcript still reaches the harness verbatim (owner witness).
   Daemon-only like `approvalMode`. Covered by
   `tests/ncc-assistant/test_harness_v1.py` (QwenInvocationTests).
+- `voice.agent.model` (default `null` = qwen's configured default) +
+  `ncc ai voice set-model NAME` — speed lever for voice turns: the name is
+  exported as `NCC_VOICE_AGENT_MODEL` (daemon wrapper only) and the qwen
+  harness passes it as `-m`, selecting a provider entry that runs WITHOUT
+  thinking. Measured 2026-12-23 A/B, same trivial turn: 24.5 s wall / 1634
+  output tokens (thinking on) vs 6.5 s / 51 (thinking off) — thinking tokens
+  are the per-round cost driver (~8-20 s per tool round) and a voice turn runs
+  several rounds (one measured turn spent 141.1 s of 154.8 s in the agent
+  stage). The no-thinking provider entry itself lives in the host's qwen
+  settings, outside this repo. Covered by `tests/ncc-assistant/
+  test_harness_v1.py` (QwenInvocationTests) and `test_cli_management.py`
+  (SetModelCommandTests).
 
 ### Changed
 - GitHub Agent act-safe stubs (`core/workflows/github_agent_stubs.py`): the

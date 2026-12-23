@@ -2,9 +2,9 @@
 
 Runtime: status | say | listen | transcribe.
 Management (host config + rebuild): enable | disable | set-gateway |
-set-wake-word | set-tts — these edit the ``voice`` submodule of the host's
-ncc-assistant block via :mod:`.hostconfig` and trigger ``ncc system update
---local``, so the owner never hand-edits ``systemConfig.nix``.
+set-wake-word | set-tts | set-model — these edit the ``voice`` submodule of
+the host's ncc-assistant block via :mod:`.hostconfig` and trigger ``ncc system
+update --local``, so the owner never hand-edits ``systemConfig.nix``.
 """
 
 from __future__ import annotations
@@ -339,6 +339,31 @@ def cmd_set_tts(args: argparse.Namespace) -> int:
     )
 
 
+def cmd_set_model(args: argparse.Namespace) -> int:
+    """Change only ``voice.agent.model`` — surgical, like ``set-wake-word``.
+
+    The value is the qwen provider/model name the harness passes as ``-m``;
+    point it at a no-thinking provider entry (measured 2026-12-23: trivial
+    voice turn 24.5 s -> 6.5 s wall, output tokens 1634 -> 51).
+    """
+    if not args.model:
+        print(
+            "set-model: Modell-/Provider-Namen angeben (z. B. voice).",
+            file=sys.stderr,
+        )
+        return 2
+    path = hostconfig.host_config_path()
+    try:
+        text = hostconfig.read_config(path)
+        new_text, _created = hostconfig.set_voice_subfield(
+            text, MODULE, "agent", "model", f'"{hostconfig._escape_str(args.model)}"'
+        )
+    except (OSError, ValueError) as exc:
+        print(f"set-model fehlgeschlagen: {exc}", file=sys.stderr)
+        return 1
+    return _apply_and_activate(new_text, path, f"voice.agent.model = {args.model}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ncc ai voice",
@@ -405,6 +430,16 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="?",
         help="Stimmen-ID (Default = model — Piper-Gateways nutzen den Stimmnamen als Modell-ID)",
     )
+
+    sm = sub.add_parser(
+        "set-model",
+        help="Nur agent.model ändern (+ rebuild) — qwen-Modell/Provider für Voice-Turns",
+    )
+    sm.add_argument(
+        "model",
+        nargs="?",
+        help="Modell-/Provider-Name (z. B. voice — ein Thinking-freier Eintrag beschleunigt Voice-Turns)",
+    )
     return parser
 
 
@@ -414,6 +449,7 @@ _MANAGEMENT = {
     "set-gateway": cmd_set_gateway,
     "set-wake-word": cmd_set_wake_word,
     "set-tts": cmd_set_tts,
+    "set-model": cmd_set_model,
 }
 
 

@@ -525,6 +525,11 @@ let
     # this into a prompt directive. Daemon-only, like approvalMode.
     ${lib.optionalString ((cfg.voice.agent.responseLanguage or null) != null)
       ''export NCC_VOICE_AGENT_RESPONSE_LANGUAGE="${cfg.voice.agent.responseLanguage}"''}
+    # Speed lever: qwen provider/model name for voice turns (-m) — point at a
+    # no-thinking entry (measured 2026-12-23: trivial turn 24.5s -> 6.5s).
+    # Daemon-only, like approvalMode.
+    ${lib.optionalString ((cfg.voice.agent.model or null) != null)
+      ''export NCC_VOICE_AGENT_MODEL="${cfg.voice.agent.model}"''}
     # The wake-word loop and agent notifications need the session bus; the
     # user manager exports XDG_RUNTIME_DIR but not always the dbus address.
     export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=''${XDG_RUNTIME_DIR}/bus}"

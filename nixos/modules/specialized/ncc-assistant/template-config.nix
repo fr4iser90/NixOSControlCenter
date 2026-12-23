@@ -71,6 +71,9 @@
       approvalMode = "yolo"; # plan | default | auto-edit | auto | yolo | null (no flag)
       # Voice replies are governed: language + TTS brevity as a prompt directive.
       responseLanguage = "de"; # null = no directive (old behaviour)
+      # Speed lever: qwen provider/model name for -m — point at a no-thinking
+      # entry (measured 2026-12-23: trivial turn 24.5s -> 6.5s, out 1634 -> 51).
+      model = null;            # null = qwen's configured default (old behaviour)
     };
     confirm = {
       enable = true;         # editable confirmation popup before the agent sees the transcript

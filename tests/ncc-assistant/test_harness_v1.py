@@ -216,7 +216,8 @@ class QwenToolEchoGuardTests(unittest.TestCase):
 class QwenInvocationTests(unittest.TestCase):
     """What send() assembles for the qwen binary: the approval flag and the
     voice reply directive (language + TTS brevity) — both env-driven, both
-    daemon-scoped in production (voice.agent.approvalMode / .responseLanguage).
+    daemon-scoped in production (voice.agent.approvalMode / .responseLanguage /
+    .model).
     """
 
     def _capture(self, env: dict) -> tuple[list, str]:
@@ -228,8 +229,12 @@ class QwenInvocationTests(unittest.TestCase):
             captured["prompt"] = cmd[cmd.index("-p") + 1]
             return _FakeProc([json.dumps({"type": "result", "result": "ok"}) + "\n"])
 
-        # "" means "unset" for both env readers in qwen.py
-        base = {"NCC_VOICE_AGENT_RESPONSE_LANGUAGE": "", "NCC_ASSISTANT_QWEN_APPROVAL_MODE": ""}
+        # "" means "unset" for every env reader in qwen.py
+        base = {
+            "NCC_VOICE_AGENT_RESPONSE_LANGUAGE": "",
+            "NCC_ASSISTANT_QWEN_APPROVAL_MODE": "",
+            "NCC_VOICE_AGENT_MODEL": "",
+        }
         base.update(env)
         with (
             patch.object(QwenHarness, "probe", lambda self: info),
@@ -262,6 +267,13 @@ class QwenInvocationTests(unittest.TestCase):
         _, prompt = self._capture({})
         self.assertNotIn("Voice turn:", prompt)
         self.assertNotIn("read aloud via TTS", prompt)
+
+    def test_voice_model_flag_only_when_env_set(self) -> None:
+        cmd, _ = self._capture({"NCC_VOICE_AGENT_MODEL": "voice"})
+        self.assertIn("-m", cmd)
+        self.assertEqual(cmd[cmd.index("-m") + 1], "voice")
+        cmd, _ = self._capture({})
+        self.assertNotIn("-m", cmd)
 
 
 class HarnessModuleAstTests(unittest.TestCase):

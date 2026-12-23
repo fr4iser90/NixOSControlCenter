@@ -294,6 +294,13 @@ class QwenHarness:
         approval = (os.environ.get("NCC_ASSISTANT_QWEN_APPROVAL_MODE") or "").strip()
         if approval:
             cmd += ["--approval-mode", approval]
+        # Speed lever (voice.agent.model → NCC_VOICE_AGENT_MODEL): select a
+        # qwen provider entry by name — typically one that runs WITHOUT
+        # thinking. Measured 2026-12-23 A/B, same trivial turn: 24.5 s wall /
+        # 1634 out tokens (thinking on) vs 6.5 s / 51 (thinking off).
+        voice_model = (os.environ.get("NCC_VOICE_AGENT_MODEL") or "").strip()
+        if voice_model:
+            cmd += ["-m", voice_model]
         yield {"kind": "user", "text": text}
         yield {"kind": "status", "text": "Qwen Code…", "phase": "llm"}
         yield {"kind": "assistant_start"}
