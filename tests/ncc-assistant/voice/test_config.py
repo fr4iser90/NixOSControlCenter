@@ -129,10 +129,12 @@ class FromEnvTests(unittest.TestCase):
 
 
 class ConfirmConfigTests(unittest.TestCase):
-    def test_defaults_enabled_send_3s(self):
+    def test_defaults_enabled_send_5s(self):
         cfg = VoiceConfig.from_env({})
         self.assertTrue(cfg.confirm_enabled)
-        self.assertEqual(cfg.confirm_timeout, 3)
+        # Default raised 3 → 5 (owner, 2026-12-23): the 3 s countdown
+        # auto-sent around a cancel-click — no margin to read/correct.
+        self.assertEqual(cfg.confirm_timeout, 5)
         self.assertEqual(cfg.confirm_on_timeout, "send")
 
     def test_disable_via_env(self):
@@ -156,6 +158,24 @@ class ConfirmConfigTests(unittest.TestCase):
     def test_invalid_on_timeout_rejected(self):
         with self.assertRaises(ValueError):
             VoiceConfig.from_env({"NCC_VOICE_CONFIRM_ON_TIMEOUT": "maybe"})
+
+
+class BusyPolicyTests(unittest.TestCase):
+    def test_default_is_queue(self):
+        cfg = VoiceConfig.from_env({})
+        self.assertEqual(cfg.busy_policy, "queue")
+
+    def test_env_override(self):
+        cfg = VoiceConfig.from_env({"NCC_VOICE_BUSY_POLICY": "feedback"})
+        self.assertEqual(cfg.busy_policy, "feedback")
+
+    def test_case_and_whitespace_normalized(self):
+        cfg = VoiceConfig.from_env({"NCC_VOICE_BUSY_POLICY": " Queue "})
+        self.assertEqual(cfg.busy_policy, "queue")
+
+    def test_invalid_policy_rejected(self):
+        with self.assertRaises(ValueError):
+            VoiceConfig.from_env({"NCC_VOICE_BUSY_POLICY": "retry-later"})
 
 
 if __name__ == "__main__":

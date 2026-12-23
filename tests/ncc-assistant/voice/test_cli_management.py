@@ -122,6 +122,16 @@ class ParserTests(unittest.TestCase):
         # model is optional so a bare invocation can report the usage error
         self.assertIsNone(self.p.parse_args(["set-model"]).model)
 
+    def test_set_busy(self):
+        a = self.p.parse_args(["set-busy", "feedback"])
+        self.assertEqual(a.command, "set-busy")
+        self.assertEqual(a.policy, "feedback")
+        # policy is optional so a bare invocation can report the usage error
+        self.assertIsNone(self.p.parse_args(["set-busy"]).policy)
+        # argparse rejects anything outside queue | feedback | drop
+        with self.assertRaises(SystemExit):
+            self.p.parse_args(["set-busy", "retry-later"])
+
     def test_disable(self):
         self.assertEqual(self.p.parse_args(["disable"]).command, "disable")
 
@@ -287,6 +297,38 @@ class SetModelCommandTests(ManagementTestCase):
     def test_set_model_without_voice_block_fails(self):
         # MONOLITH has no voice block yet → set_voice_subfield raises → rc 1
         rc = cli.cmd_set_model(cli.build_parser().parse_args(["set-model", "voice"]))
+        self.assertEqual(rc, 1)
+
+
+class SetBusyCommandTests(ManagementTestCase):
+    def test_set_busy_updates_field_and_keeps_siblings(self):
+        cli.cmd_enable(cli.build_parser().parse_args(["enable"]))
+        self.calls.clear()
+        rc = cli.cmd_set_busy(cli.build_parser().parse_args(["set-busy", "feedback"]))
+        self.assertEqual(rc, 0)
+        text = self.read()
+        self.assertIn('busyPolicy = "feedback";', text)
+        # sibling is preserved
+        self.assertIn('endpoint = "https://ai.example.com";', text)
+        self.assertEqual(self.calls, ["rebuild", "svc-start"])
+
+    def test_set_busy_replaces_existing_field(self):
+        cli.cmd_enable(cli.build_parser().parse_args(["enable"]))
+        cli.cmd_set_busy(cli.build_parser().parse_args(["set-busy", "feedback"]))
+        rc = cli.cmd_set_busy(cli.build_parser().parse_args(["set-busy", "drop"]))
+        self.assertEqual(rc, 0)
+        text = self.read()
+        self.assertIn('busyPolicy = "drop";', text)
+        self.assertNotIn("feedback", text)
+        self.assertEqual(text.count("busyPolicy"), 1)  # kein Duplikat
+
+    def test_set_busy_needs_policy(self):
+        rc = cli.cmd_set_busy(cli.build_parser().parse_args(["set-busy"]))
+        self.assertEqual(rc, 2)
+
+    def test_set_busy_without_voice_block_fails(self):
+        # MONOLITH has no voice block yet → set_voice_field raises → rc 1
+        rc = cli.cmd_set_busy(cli.build_parser().parse_args(["set-busy", "queue"]))
         self.assertEqual(rc, 1)
 
 

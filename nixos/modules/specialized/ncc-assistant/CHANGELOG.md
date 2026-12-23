@@ -86,6 +86,28 @@ predates changelog tracking; no release history is reconstructed here.
   settings, outside this repo. Covered by `tests/ncc-assistant/
   test_harness_v1.py` (QwenInvocationTests) and `test_cli_management.py`
   (SetModelCommandTests).
+- `voice.busyPolicy` (default `"queue"`) + `ncc ai voice set-busy POLICY` —
+  what a wake word does while a turn is running. `"queue"`: the daemon now
+  runs detection in its own thread and captures the command AT DETECTION
+  TIME, processing it FIFO after the current turn with a journal line
+  (`Busy — Befehl eingereiht (Position n)`); the queued turn logs a `warte`
+  stage. `"feedback"`: speak „Ich bin beschäftigt" and drop; `"drop"`: log
+  only. Measured 2026-12-23 without it: the turn ran synchronously inside
+  the mic loop, so every wake word during a running turn was silently
+  swallowed — two attempts left no trace at all. Pipeline mechanics only:
+  a queued command reaches the harness verbatim like any other turn (no
+  intent/rule engine). Covered by
+  `tests/ncc-assistant/voice/test_daemon_busy.py` (BusyActionTests +
+  WakeWordModeQueueTests) and `test_config.py` (BusyPolicyTests).
+- Pre-roll buffer in the wake-word loop (~1.5 s ring, `wakeword.py`):
+  detection fires mid/after „Hey Jarvis", and a capture starting at the
+  first voice-like frame cut the utterance beginning — a 0.9 s capture made
+  the STT hallucinate „Vielen Dank." (measured 2026-12-23).
+  `record_until_silence` prepends the ring snapshot and counts it as
+  speech, so a wake-word-only utterance yields honest audio (the wake word
+  itself) instead of near-silence; the confirm popup stays the human gate.
+  Covered by `tests/ncc-assistant/voice/test_audio.py`
+  (RecordUntilSilenceTests) and `test_wakeword.py` (pre-roll snapshot).
 
 ### Changed
 - GitHub Agent act-safe stubs (`core/workflows/github_agent_stubs.py`): the
@@ -94,6 +116,9 @@ predates changelog tracking; no release history is reconstructed here.
   documents why — the stubs stay deliberately incomplete for the operator,
   while the product tree stays free of marker tokens. Previously generated
   stub files are left untouched (stubs are only written when missing).
+- `voice.confirm.timeoutSeconds` default 3 → 5 (owner, 2026-12-23): the 3 s
+  countdown auto-sent around a cancel-click, so the popup left no margin to
+  read and correct the transcript. Env default in `voice/config.py` follows.
 
 ### Removed
 - Standalone module `specialized/voice-control` — folded into this module
@@ -167,3 +192,10 @@ predates changelog tracking; no release history is reconstructed here.
   Trade-off: the session file may not flush fully; voice turns are one-shot
   (no --resume). Covered by `tests/ncc-assistant/test_harness_v1.py`
   (QwenTeardownTests).
+- The turn journal is now unambiguous about cancellations: a turn cancelled
+  in the confirm popup logs `Abbruch: vom Nutzer verworfen — kein
+  Agent-Aufruf, keine TTS.` instead of a bare `Antwort: keine` (which on
+  2026-12-23 was read as „he answered although I clicked cancel" — the
+  answer had come from a DIFFERENT, later wake word). Covered by
+  `tests/ncc-assistant/voice/test_daemon_busy.py`
+  (TurnFromWavTimingTests).

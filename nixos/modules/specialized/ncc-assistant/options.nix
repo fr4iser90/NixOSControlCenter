@@ -970,8 +970,13 @@ in
             };
             timeoutSeconds = mkOption {
               type = types.ints.positive;
-              default = 3;
-              description = "Countdown length of the confirmation popup, in seconds.";
+              default = 5;
+              description = ''
+                Countdown length of the confirmation popup, in seconds.
+                Default raised 3 → 5 (owner, 2026-12-23): the 3 s countdown
+                auto-sent before/around a cancel-click, so the popup gave no
+                margin to read and correct the transcript first.
+              '';
             };
             onTimeout = mkOption {
               type = types.enum [ "send" "cancel" ];
@@ -982,6 +987,26 @@ in
                 the turn (no agent call, no TTS).
               '';
             };
+          };
+
+          busyPolicy = mkOption {
+            type = types.enum [ "queue" "feedback" "drop" ];
+            default = "queue";
+            description = ''
+              What a wake word does while a voice turn is still running.
+              "queue" (default): the command is captured AT DETECTION TIME
+              and processed FIFO after the current turn, with a journal line
+              ("Befehl eingereiht, Position n"). "feedback": speak "Ich bin
+              beschäftigt" and drop the command. "drop": log only.
+              Measured 2026-12-23 with the old synchronous loop: every wake
+              word during a running turn was silently swallowed — two
+              attempts left no trace in the journal at all. Pipeline
+              mechanics only: a queued command reaches the agent harness
+              verbatim like any other turn (no intent/rule interpretation).
+              Only meaningful with wakeWord.engine = "openwakeword" — PTT
+              turns queue naturally on the daemon socket.
+            '';
+            example = "feedback";
           };
 
           extraPackages = mkOption {

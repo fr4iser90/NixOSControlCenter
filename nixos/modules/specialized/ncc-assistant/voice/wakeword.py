@@ -15,12 +15,16 @@ from __future__ import annotations
 import os
 import socket
 import tempfile
+from collections import deque
 from pathlib import Path
 
 from .config import VoiceConfig
 
 MODEL_CACHE_DIRNAME = "ncc-voice"
 FRAME_SAMPLES = 1280  # openWakeWord expects 80 ms @ 16 kHz
+# Pre-roll ring: the detection loop keeps the last ~1.5 s of mic audio so the
+# callback can prepend what was said right before/around the wake word.
+PREROLL_SECONDS = 1.5
 
 
 class WakeWordUnavailable(RuntimeError):
@@ -134,7 +138,15 @@ def _resolve_model(cfg: VoiceConfig):
 
 
 def run_openwakeword(cfg: VoiceConfig, on_detection) -> None:
-    """Block forever: stream mic → model → ``on_detection()`` on trigger."""
+    """Block forever: stream mic → model → ``on_detection(preroll)`` on trigger.
+
+    ``on_detection`` receives the pre-roll snapshot: the last ~PREROLL_SECONDS
+    of mic audio as PCM16 frames (``bytes``, 16 kHz mono, trigger frame
+    included). Motivation (measured 2026-12-23): detection fires mid/after
+    "Hey Jarvis", and a capture that starts at the first voice-like frame cut
+    the utterance beginning — a 0.9 s capture made the STT hallucinate
+    "Vielen Dank." out of near-silence.
+    """
     import numpy as np
     import sounddevice as sd
 
@@ -148,19 +160,27 @@ def run_openwakeword(cfg: VoiceConfig, on_detection) -> None:
     model_path, _ = _resolve_model(cfg)
     model = Model(wakeword_models=[model_path], inference_framework="onnx")
 
-    frame_bytes = FRAME_SAMPLES * 2  # int16 mono
+    frame_ms = FRAME_SAMPLES * 1000 // 16000  # 80 ms @ 16 kHz
+    ring: deque[bytes] = deque(
+        maxlen=max(1, int(PREROLL_SECONDS * 1000 // frame_ms))
+    )
+
     with sd.InputStream(
         samplerate=16000, channels=1, dtype="int16", blocksize=FRAME_SAMPLES
     ) as stream:
         while True:
             data, _overflowed = stream.read(FRAME_SAMPLES)
+            arr = np.asarray(data, dtype=np.int16)
+            # Ring VOR predict füllen: der Snapshot beim Trigger enthält dann
+            # auch den Trigger-Frame selbst. (tobytes() auf dem 2-D-Array ist
+            # dasselbe PCM16-Byte-Bild wie die flache Ansicht.)
+            ring.append(arr.tobytes())
             # sounddevice liefert (frames, channels) — Model.predict() erwartet
             # flache 16-kHz-Samples, sonst crasht onnxruntime mit Invalid input shape.
-            frame = np.asarray(data, dtype=np.int16).flatten()
-            scores = model.predict(frame)
+            scores = model.predict(arr.flatten())
             if scores and max(scores.values()) >= cfg.wake_word_sensitivity:
                 # Predictions- + Feature-Puffer leeren (openwakeword 0.6.0:
                 # Model.reset()) — sonst kann derselbe Trigger-Laut während
                 # der laufenden Pipeline erneut ausschlagen.
                 model.reset()
-                on_detection()
+                on_detection(list(ring))

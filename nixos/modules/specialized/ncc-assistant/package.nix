@@ -469,6 +469,7 @@ let
           ''export NCC_VOICE_CONFIRM_ENABLE="${if cfg.voice.confirm.enable then "true" else "false"}"''
           ''export NCC_VOICE_CONFIRM_TIMEOUT_SECONDS="${toString cfg.voice.confirm.timeoutSeconds}"''
           ''export NCC_VOICE_CONFIRM_ON_TIMEOUT="${cfg.voice.confirm.onTimeout}"''
+          ''export NCC_VOICE_BUSY_POLICY="${cfg.voice.busyPolicy}"''
           ''export NCC_VOICE_BIN_PW_PLAY="${lib.getExe' pkgs.pipewire "pw-play"}"''
           # /run/current-system/sw/bin is deliberately NOT in this PATH: these
           # lines also ride in the ncc-assistant wrapper for every `ncc ai …`

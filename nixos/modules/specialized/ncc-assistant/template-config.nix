@@ -77,9 +77,14 @@
     };
     confirm = {
       enable = true;         # editable confirmation popup before the agent sees the transcript
-      timeoutSeconds = 3;    # countdown length (seconds)
+      timeoutSeconds = 5;    # countdown (s) — 3 s auto-sent around a cancel-click (measured 2026-12-23)
       onTimeout = "send";    # send | cancel — action when the countdown expires
     };
+    # Wake word while a turn runs: queue (capture at detection time + FIFO,
+    # journal line) | feedback (say "busy", drop) | drop (log only). The old
+    # synchronous loop silently swallowed busy wake words — two attempts left
+    # no trace (measured 2026-12-23).
+    busyPolicy = "queue";    # queue | feedback | drop — `ncc ai voice set-busy`
     extraPackages = [ ];     # extra bin/ joined into the daemon PATH
   };
 

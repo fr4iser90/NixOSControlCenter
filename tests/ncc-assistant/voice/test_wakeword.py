@@ -12,6 +12,7 @@ sounddevice does, witnessing the ``.flatten()`` contract before predict().
 
 from __future__ import annotations
 
+import struct
 import sys
 import tempfile
 import types
@@ -37,7 +38,8 @@ class StreamDone(Exception):
 
 
 class _FakeNdarray:
-    """Keeps the 2-D structure; only ``.flatten()`` may hand it to predict()."""
+    """Keeps the 2-D structure; ``.flatten()``/``.tobytes()`` mirror the real
+    ndarray surface the wake loop uses (predict() input + pre-roll ring)."""
 
     def __init__(self, data):
         self.data = data
@@ -50,6 +52,12 @@ class _FakeNdarray:
             else:
                 flat.append(item)
         return flat
+
+    def tobytes(self):
+        # Real ndarray: int16 little-endian — audio.py records the same
+        # encoding, so pre-roll frames and VAD frames concat cleanly.
+        flat = self.flatten()
+        return struct.pack("<%dh" % len(flat), *flat)
 
 
 class _FakeModel:
@@ -94,7 +102,8 @@ class _FakeInputStream:
         if self.reads > _FakeInputStream.frames_to_serve:
             raise StreamDone()
         # sounddevice liefert 2-D-Daten (frames, channels) — hier (n, 1).
-        return (tuple((0,) for _ in range(n)), False)
+        # Fill = Read-Index: Frames sind unterscheidbar (Pre-Roll-Snapshot-Tests).
+        return (tuple((self.reads,) for _ in range(n)), False)
 
 
 def _make_cfg(model_file: Path, sensitivity: float = 0.5) -> VoiceConfig:
@@ -172,7 +181,7 @@ class WakeWordDetectionTest(unittest.TestCase):
         cfg = _make_cfg(self.model_file, sensitivity=0.5)
 
         with self.assertRaises(StreamDone):
-            wakeword.run_openwakeword(cfg, lambda: events.append("detect"))
+            wakeword.run_openwakeword(cfg, lambda preroll: events.append("detect"))
 
         self.assertEqual(events, ["model.reset", "detect"])
         model = _FakeModel.instances[-1]
@@ -191,7 +200,7 @@ class WakeWordDetectionTest(unittest.TestCase):
         cfg = _make_cfg(self.model_file, sensitivity=0.5)
 
         with self.assertRaises(StreamDone):
-            wakeword.run_openwakeword(cfg, lambda: events.append("detect"))
+            wakeword.run_openwakeword(cfg, lambda preroll: events.append("detect"))
 
         self.assertEqual(events, [])
         self.assertEqual(_FakeModel.instances[-1].reset_calls, 0)
@@ -199,7 +208,67 @@ class WakeWordDetectionTest(unittest.TestCase):
     def test_missing_model_file_raises_unavailable(self):
         cfg = _make_cfg(Path(self._tmp.name) / "gibt-es-nicht.onnx")
         with self.assertRaises(wakeword.WakeWordUnavailable):
-            wakeword.run_openwakeword(cfg, lambda: None)
+            wakeword.run_openwakeword(cfg, lambda preroll: None)
+
+    def test_detection_passes_preroll_snapshot(self):
+        # Pre-Roll-Vertrag: der Callback bekommt die Ring-Frames als bytes —
+        # inklusive Trigger-Frame — damit die Aufnahme den Äußerungsanfang
+        # nach "Hey Jarvis" nicht mehr abschneidet (0.9-s-"Vielen Dank."-
+        # Halluzination, gemessen 2026-12-23).
+        _FakeModel.score_script = [
+            {"hey_jarvis": 0.01},
+            {"hey_jarvis": 0.02},
+            {"hey_jarvis": 0.90},  # Trigger beim 3. Read
+            {"hey_jarvis": 0.01},
+        ]
+        received: list = []
+        cfg = _make_cfg(self.model_file, sensitivity=0.5)
+
+        with self.assertRaises(StreamDone):
+            wakeword.run_openwakeword(cfg, lambda preroll: received.append(preroll))
+
+        self.assertEqual(len(received), 1)
+        frames = received[0]
+        # Alle bisher gelesenen Frames liegen im Ring (unterhalb maxlen).
+        self.assertEqual(len(frames), 3)
+        for frame in frames:
+            self.assertIsInstance(frame, bytes)
+            self.assertEqual(len(frame), wakeword.FRAME_SAMPLES * 2)
+        # Der letzte Frame ist der Trigger-Frame (Fill = Read-Index 3).
+        self.assertEqual(
+            frames[-1],
+            struct.pack(
+                "<%dh" % wakeword.FRAME_SAMPLES, *([3] * wakeword.FRAME_SAMPLES)
+            ),
+        )
+
+    def test_preroll_ring_is_bounded(self):
+        # Der Ring kippt bei maxlen (~1.5 s) — ältere Frames fallen raus, der
+        # Snapshot bleibt konstant groß (kein unbundelter Speicher im Daemon).
+        _FakeInputStream.frames_to_serve = 30
+        self.addCleanup(setattr, _FakeInputStream, "frames_to_serve", 4)
+        _FakeModel.score_script = (
+            [{"hey_jarvis": 0.01}] * 24
+            + [{"hey_jarvis": 0.90}]  # Trigger beim 25. Read
+            + [{"hey_jarvis": 0.01}] * 5
+        )
+        received: list = []
+        cfg = _make_cfg(self.model_file, sensitivity=0.5)
+
+        with self.assertRaises(StreamDone):
+            wakeword.run_openwakeword(cfg, lambda preroll: received.append(preroll))
+
+        maxlen = max(1, int(wakeword.PREROLL_SECONDS * 1000 // 80))
+        self.assertEqual(len(received), 1)
+        frames = received[0]
+        self.assertEqual(len(frames), maxlen)
+        # Neuester Frame = Trigger-Frame (Fill = Read-Index 25).
+        self.assertEqual(
+            frames[-1],
+            struct.pack(
+                "<%dh" % wakeword.FRAME_SAMPLES, *([25] * wakeword.FRAME_SAMPLES)
+            ),
+        )
 
 
 if __name__ == "__main__":

@@ -109,8 +109,12 @@ class VoiceConfig:
     #: Confirmation popup — the transcript is shown editable before the agent
     #: sees it, so an STT mishearing can be corrected instead of run verbatim.
     confirm_enabled: bool = True
-    confirm_timeout: int = 3
+    confirm_timeout: int = 5
     confirm_on_timeout: str = "send"  # send | cancel
+    #: What a wake word does while a turn is running: queue (default — capture
+    #: the command at detection time and process it FIFO after the current
+    #: turn), feedback (say "busy", drop the command), drop (log only).
+    busy_policy: str = "queue"
     socket_path: str = ""
     #: Agent harness for voice turns (native/qwen/dsh); None = assistant default.
     agent_harness: str | None = None
@@ -172,13 +176,19 @@ class VoiceConfig:
         confirm_enabled = (
             _first_env(env, "NCC_VOICE_CONFIRM_ENABLE") or "true"
         ).strip().lower() not in ("false", "0", "no")
-        confirm_timeout = int(_first_env(env, "NCC_VOICE_CONFIRM_TIMEOUT_SECONDS") or "3")
+        confirm_timeout = int(_first_env(env, "NCC_VOICE_CONFIRM_TIMEOUT_SECONDS") or "5")
         confirm_on_timeout = (
             _first_env(env, "NCC_VOICE_CONFIRM_ON_TIMEOUT") or "send"
         ).strip().lower()
         if confirm_on_timeout not in ("send", "cancel"):
             raise ValueError(
                 f"NCC_VOICE_CONFIRM_ON_TIMEOUT: {confirm_on_timeout!r} — erlaubt: send, cancel"
+            )
+
+        busy_policy = (_first_env(env, "NCC_VOICE_BUSY_POLICY") or "queue").strip().lower()
+        if busy_policy not in ("queue", "feedback", "drop"):
+            raise ValueError(
+                f"NCC_VOICE_BUSY_POLICY: {busy_policy!r} — erlaubt: queue, feedback, drop"
             )
 
         return cls(
@@ -206,6 +216,7 @@ class VoiceConfig:
             confirm_enabled=confirm_enabled,
             confirm_timeout=confirm_timeout,
             confirm_on_timeout=confirm_on_timeout,
+            busy_policy=busy_policy,
             socket_path=socket_path,
             agent_harness=_first_env(env, "NCC_VOICE_AGENT_HARNESS"),
             bins=bins,

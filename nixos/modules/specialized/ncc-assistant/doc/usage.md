@@ -488,6 +488,7 @@ ncc ai voice set-gateway --reset                    # inherit the assistant endp
 ncc ai voice set-wake-word alexa                    # change only the spoken keyword (wakeWord.model)
 ncc ai voice set-tts de_DE-thorsten-high            # change only the voice (tts.model + tts.voice)
 ncc ai voice set-model voice                        # change only the qwen model/provider (agent.model)
+ncc ai voice set-busy feedback                      # change only the busy behaviour (busyPolicy)
 ncc ai voice disable
 ```
 
@@ -504,6 +505,7 @@ systemConfig.modules.specialized.ncc-assistant = {
     agent.approvalMode = "yolo";      # headless-qwen tool approval (see below)
     agent.responseLanguage = "de";    # voice reply language + TTS brevity (see below)
     agent.model = "voice";            # qwen provider for voice turns, e.g. no-thinking (see below)
+    busyPolicy = "queue";             # wake word during a running turn (see below)
     # Piper-backed gateways know the voice name as the model id:
     tts.model = "de_DE-kerstin-low";  # model="tts" would answer 404 there
     # Audio-gateway overrides (null = the assistant's endpoint/key):
@@ -522,16 +524,19 @@ differs from the chat one (different address, header or key file), set
 
 After STT the transcript appears in a small **editable confirmation popup**
 before it goes to the agent — so a mishearing can be corrected instead of
-reaching the agent verbatim. The popup shows a countdown (default 3 s) and then
-sends automatically; **Enter** sends at once, **Esc**/Cancel discards the turn
-(no agent, no TTS). Edited text reaches the harness verbatim. If the daemon
-cannot reach a display, the transcript is sent directly — the voice flow never
-blocks on a missing GUI. Configure with:
+reaching the agent verbatim. The popup shows a countdown (default 5 s —
+raised from 3 s on 2026-12-23: the old countdown auto-sent around a
+cancel-click, leaving no margin to read and correct) and then sends
+automatically; **Enter** sends at once, **Esc**/Cancel discards the turn
+(no agent, no TTS — the journal logs an explicit
+`Abbruch: vom Nutzer verworfen` line). Edited text reaches the harness
+verbatim. If the daemon cannot reach a display, the transcript is sent
+directly — the voice flow never blocks on a missing GUI. Configure with:
 
 ```nix
 voice.confirm = {
   enable = true;          # false = direct send (pre-confirmation behaviour)
-  timeoutSeconds = 3;     # countdown length (seconds)
+  timeoutSeconds = 5;     # countdown length (seconds)
   onTimeout = "send";     # send | cancel — action when the countdown expires
 };
 ```
@@ -569,6 +574,25 @@ rounds (one measured turn spent 141.1 s of 154.8 s in the agent stage). The
 no-thinking provider entry itself lives in the host's qwen settings, outside
 this repo; daemon-only like `approvalMode`.
 
+A wake word spoken while a turn is still running follows `voice.busyPolicy`
+(default `"queue"`, `ncc ai voice set-busy POLICY` to change): the command is
+captured **at detection time** and processed FIFO after the current turn, with
+a journal line (`Busy — Befehl eingereiht (Position n, busyPolicy=queue)`).
+`"feedback"` speaks „Ich bin beschäftigt" and drops the command, `"drop"`
+only logs. Measured 2026-12-23 without it: the turn ran synchronously inside
+the mic loop, so every wake word during a running turn was silently swallowed
+— two attempts left no trace in the journal at all. Pipeline mechanics only:
+a queued command reaches the harness verbatim like any other turn (no intent
+engine), and the queued turn logs a `warte` stage showing its queue wait.
+
+The wake-word loop also keeps a ~1.5 s **pre-roll buffer**: detection fires
+mid/after „Hey Jarvis", and a capture that starts at the first voice-like
+frame cut the utterance beginning — a 0.9 s capture made the STT hallucinate
+„Vielen Dank." (measured 2026-12-23). The pre-roll is prepended and counts as
+speech, so a wake-word-only utterance yields honest audio (the wake word
+itself) instead of near-silence, and the confirmation popup stays the human
+gate for whether a turn proceeds at all.
+
 Two more fixes from the same measurement: the daemon PATH now includes
 `/run/current-system/sw/bin` (**daemon wrapper only** — user units carry a
 minimal PATH, so the agent's shell tool died with `spawn bash ENOENT` on every
@@ -578,8 +602,9 @@ sudo binary is mode 555 by design — breaking the management commands), and the
 TTS playback timeout scales with the audio length instead of a hard 120 s.
 
 Every turn logs per-stage timings — `Zeiten: aufnahme 2.1s · stt 1.4s ·
-confirm 3.0s · agent 42.0s · tts 1.2s · gesamt 49.7s` — so a slow turn says
-at a glance whether mic, gateway, popup or harness ate the time.
+confirm 5.0s · agent 42.0s · tts 1.2s · gesamt 49.7s` — so a slow turn says
+at a glance whether mic, gateway, popup or harness ate the time. A turn that
+waited in the busy queue adds a `warte` stage (queue wait before processing).
 
 ```bash
 ncc ai voice status      # daemon, gateway and agent-harness availability

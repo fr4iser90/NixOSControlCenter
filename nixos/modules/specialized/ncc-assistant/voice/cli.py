@@ -2,9 +2,10 @@
 
 Runtime: status | say | listen | transcribe.
 Management (host config + rebuild): enable | disable | set-gateway |
-set-wake-word | set-tts | set-model — these edit the ``voice`` submodule of
-the host's ncc-assistant block via :mod:`.hostconfig` and trigger ``ncc system
-update --local``, so the owner never hand-edits ``systemConfig.nix``.
+set-wake-word | set-tts | set-model | set-busy — these edit the ``voice``
+submodule of the host's ncc-assistant block via :mod:`.hostconfig` and
+trigger ``ncc system update --local``, so the owner never hand-edits
+``systemConfig.nix``.
 """
 
 from __future__ import annotations
@@ -69,6 +70,7 @@ def cmd_status(cfg: VoiceConfig) -> int:
         else "aus (direkt senden)"
     )
     print(f"  Confirm           : {confirm_state}")
+    print(f"  Busy-Policy       : {cfg.busy_policy}")
     return 0
 
 
@@ -364,6 +366,32 @@ def cmd_set_model(args: argparse.Namespace) -> int:
     return _apply_and_activate(new_text, path, f"voice.agent.model = {args.model}")
 
 
+def cmd_set_busy(args: argparse.Namespace) -> int:
+    """Change only ``voice.busyPolicy`` — surgical, like ``set-wake-word``.
+
+    What a wake word does while a turn is running: queue (capture at
+    detection time + FIFO, the default), feedback (say "busy", drop the
+    command) or drop (log only).
+    """
+    policy = (args.policy or "").strip().lower()
+    if policy not in ("queue", "feedback", "drop"):
+        print(
+            "set-busy: Policy angeben — queue | feedback | drop.",
+            file=sys.stderr,
+        )
+        return 2
+    path = hostconfig.host_config_path()
+    try:
+        text = hostconfig.read_config(path)
+        new_text, _created = hostconfig.set_voice_field(
+            text, MODULE, "busyPolicy", f'"{policy}"'
+        )
+    except (OSError, ValueError) as exc:
+        print(f"set-busy fehlgeschlagen: {exc}", file=sys.stderr)
+        return 1
+    return _apply_and_activate(new_text, path, f"voice.busyPolicy = {policy}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ncc ai voice",
@@ -440,6 +468,17 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="?",
         help="Modell-/Provider-Name (z. B. voice — ein Thinking-freier Eintrag beschleunigt Voice-Turns)",
     )
+
+    sb = sub.add_parser(
+        "set-busy",
+        help="Nur busyPolicy ändern (+ rebuild) — Wake-Word während eines laufenden Turns",
+    )
+    sb.add_argument(
+        "policy",
+        nargs="?",
+        choices=["queue", "feedback", "drop"],
+        help="queue (Default: Befehl eingereiht) | feedback (durchsagen, verwerfen) | drop (nur loggen)",
+    )
     return parser
 
 
@@ -450,6 +489,7 @@ _MANAGEMENT = {
     "set-wake-word": cmd_set_wake_word,
     "set-tts": cmd_set_tts,
     "set-model": cmd_set_model,
+    "set-busy": cmd_set_busy,
 }
 
 
