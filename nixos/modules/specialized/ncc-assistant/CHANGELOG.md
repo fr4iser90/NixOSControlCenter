@@ -126,3 +126,12 @@ predates changelog tracking; no release history is reconstructed here.
   after 120 seconds"). The cap scales with the audio length (16 kHz mono
   16-bit ≈ 32000 bytes/s, +60 s margin, 120 s floor). Covered by
   `tests/ncc-assistant/voice/test_stt_tts.py` (PlayTimeoutTests).
+- `ncc ai voice` management commands no longer run `systemctl --user enable
+  ncc-voice`. Empirically verified 2026-12-23: enable re-creates
+  `~/.config/systemd/user/ncc-voice.service` (+ `default.target.wants/`)
+  pinned to the unit of that moment, and the user dir wins over
+  `/etc/systemd/user/` in systemd's search order — so the NEXT deploy's fresh
+  unit got shadowed and the daemon kept running old code/env (bit twice the
+  same day: confirm-popup and responseLanguage deploys). Boot enablement is
+  already NixOS's job: `voice.nix`'s `wantedBy` creates the system-side wants
+  symlink. `_start_voice_service` now only daemon-reloads + restarts.

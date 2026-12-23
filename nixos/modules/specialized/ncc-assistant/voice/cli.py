@@ -155,8 +155,15 @@ def _systemctl(*args: str) -> None:
 
 
 def _start_voice_service() -> None:
+    # No `systemctl --user enable` here: measured 2026-12-23, enable re-creates
+    # ~/.config/systemd/user/ncc-voice.service (+ default.target.wants/) pinned
+    # to the unit of that moment — and the user dir WINS over /etc/systemd/user
+    # in systemd's search order, so the next deploy's fresh unit got shadowed
+    # and the daemon kept running old code/env (bit twice the same day: the
+    # confirm-popup and the responseLanguage deploy). Boot enablement is
+    # NixOS's job: voice.nix's wantedBy already creates the system-side wants
+    # symlink. daemon-reload + restart are all this needs.
     _systemctl("daemon-reload")
-    _systemctl("enable", "ncc-voice")
     _systemctl("restart", "ncc-voice")
 
 
