@@ -471,7 +471,24 @@ Aliases: `cautious` → config-writer, `autonomous` → ops
 
 Voice is a feature of this module — the agent runtime is the brain, there is
 no separate intent engine (the standalone `voice-control` module was folded
-in 2026-12-23; its rule engine/allowlist is deleted). Enable + wire:
+in 2026-12-23; its rule engine/allowlist is deleted).
+
+**Activate via CLI (recommended)** — these write the `voice` submodule into the
+host monolith (timestamped backup first), run `ncc system update --local`, and
+start/stop the `ncc-voice` user service, so `systemConfig.nix` is never edited
+by hand:
+
+```bash
+ncc ai voice enable --engine openwakeword --wake-word-model hey_jarvis \
+  --harness qwen --tts-model de_DE-kerstin-low \
+  --endpoint https://audio.example.com \
+  --api-key-file ~/.config/ncc/voice-api-key --api-header-name X-API-KEY
+ncc ai voice set-gateway https://audio.example.com  # change only the audio gateway
+ncc ai voice set-gateway --reset                    # inherit the assistant endpoint
+ncc ai voice disable
+```
+
+The equivalent declarative form (what `enable` produces):
 
 ```nix
 systemConfig.modules.specialized.ncc-assistant = {

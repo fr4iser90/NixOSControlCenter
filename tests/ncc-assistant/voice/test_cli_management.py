@@ -1,0 +1,192 @@
+"""Unit tests for the `ncc ai voice enable|disable|set-gateway` management commands.
+
+Side effects are neutralised: the host config is a writable temp file (so
+``write_config`` takes the direct-write branch, no sudo) and the rebuild /
+service helpers are replaced by call-recording stubs. Nothing here rebuilds a
+system, talks to systemd, or touches /etc/nixos.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+MODULE_ROOT = (
+    Path(__file__).resolve().parents[3] / "nixos/modules/specialized/ncc-assistant"
+)
+sys.path.insert(0, str(MODULE_ROOT))
+
+from voice import cli  # noqa: E402
+
+MONOLITH = """{
+  modules = {
+    specialized = {
+      "ncc-assistant" = {
+        allowRebuild = true;
+        enable = true;
+        endpoint = "https://ai.example.com";
+      };
+      nixify = {
+        enable = false;
+      };
+    };
+  };
+}
+"""
+
+
+class ManagementTestCase(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.host = str(Path(self._tmp.name) / "systemConfig.nix")
+        Path(self.host).write_text(MONOLITH, encoding="utf-8")
+        self._saved_env = os.environ.get("NCC_VOICE_HOST_CONFIG")
+        os.environ["NCC_VOICE_HOST_CONFIG"] = self.host
+        # neutralise side effects
+        self.calls: list[str] = []
+        self._orig = (cli._run_rebuild, cli._start_voice_service, cli._stop_voice_service)
+        cli._run_rebuild = lambda: (self.calls.append("rebuild"), 0)[1]
+        cli._start_voice_service = lambda: self.calls.append("svc-start")
+        cli._stop_voice_service = lambda: self.calls.append("svc-stop")
+
+    def tearDown(self):
+        cli._run_rebuild, cli._start_voice_service, cli._stop_voice_service = self._orig
+        if self._saved_env is None:
+            os.environ.pop("NCC_VOICE_HOST_CONFIG", None)
+        else:
+            os.environ["NCC_VOICE_HOST_CONFIG"] = self._saved_env
+        self._tmp.cleanup()
+
+    def read(self):
+        return Path(self.host).read_text(encoding="utf-8")
+
+
+class ParserTests(unittest.TestCase):
+    def setUp(self):
+        self.p = cli.build_parser()
+
+    def test_enable_flags(self):
+        a = self.p.parse_args(
+            [
+                "enable",
+                "--endpoint", "https://ai.example.com",
+                "--engine", "openwakeword",
+                "--wake-word-model", "hey_jarvis",
+                "--harness", "qwen",
+                "--tts-model", "de_DE-kerstin-low",
+                "--tts-voice", "de_DE-kerstin-low",
+                "--api-key-file", "/home/x/.config/ncc/voice-api-key",
+                "--api-header-name", "X-API-KEY",
+            ]
+        )
+        self.assertEqual(a.command, "enable")
+        self.assertEqual(a.engine, "openwakeword")
+        self.assertEqual(a.harness, "qwen")
+        self.assertEqual(a.tts_model, "de_DE-kerstin-low")
+
+    def test_enable_minimal(self):
+        a = self.p.parse_args(["enable"])
+        self.assertTrue(a.command == "enable")
+        self.assertIsNone(a.endpoint)
+        self.assertIsNone(a.engine)
+
+    def test_set_gateway_url_and_reset(self):
+        self.assertEqual(self.p.parse_args(["set-gateway", "https://x.example.com"]).url,
+                         "https://x.example.com")
+        self.assertTrue(self.p.parse_args(["set-gateway", "--reset"]).reset)
+
+    def test_disable(self):
+        self.assertEqual(self.p.parse_args(["disable"]).command, "disable")
+
+    def test_runtime_commands_still_parse(self):
+        self.assertEqual(self.p.parse_args(["status"]).command, "status")
+        self.assertEqual(self.p.parse_args(["say", "hi", "there"]).text, ["hi", "there"])
+
+
+class EnableCommandTests(ManagementTestCase):
+    def test_enable_writes_block_and_activates(self):
+        args = cli.build_parser().parse_args(
+            ["enable", "--endpoint", "https://ai.example.com",
+             "--engine", "openwakeword", "--harness", "qwen"]
+        )
+        rc = cli.cmd_enable(args)
+        self.assertEqual(rc, 0)
+        text = self.read()
+        self.assertIn("voice = {", text)
+        self.assertIn("enable = true;", text)
+        self.assertIn('endpoint = "https://ai.example.com";', text)
+        self.assertIn("engine = \"openwakeword\";", text)
+        self.assertIn('harness = "qwen";', text)
+        # nixify untouched
+        self.assertIn("nixify", text)
+        self.assertEqual(self.calls, ["rebuild", "svc-start"])
+
+    def test_enable_backup_created(self):
+        args = cli.build_parser().parse_args(["enable"])
+        cli.cmd_enable(args)
+        backups = list(Path(self.host).parent.glob("*.bak-*-voice-cmd"))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_text(encoding="utf-8"), MONOLITH)
+
+    def test_enable_missing_module_raises_clean(self):
+        Path(self.host).write_text("{ modules = { specialized = { }; }; }", encoding="utf-8")
+        args = cli.build_parser().parse_args(["enable"])
+        self.assertEqual(cli.cmd_enable(args), 1)
+
+    def test_enable_rebuild_failure_propagates(self):
+        cli._run_rebuild = lambda: 7
+        args = cli.build_parser().parse_args(["enable"])
+        self.assertEqual(cli.cmd_enable(args), 7)
+        # config was still written even though the rebuild failed
+        self.assertIn("voice = {", self.read())
+
+
+class SetGatewayCommandTests(ManagementTestCase):
+    def test_set_gateway_updates_endpoint(self):
+        # voice block must exist first
+        cli.cmd_enable(cli.build_parser().parse_args(["enable"]))
+        self.calls.clear()
+        rc = cli.cmd_set_gateway(cli.build_parser().parse_args(
+            ["set-gateway", "https://gw.example.com"]))
+        self.assertEqual(rc, 0)
+        self.assertIn('endpoint = "https://gw.example.com";', self.read())
+        self.assertEqual(self.calls, ["rebuild", "svc-start"])
+
+    def test_set_gateway_reset(self):
+        cli.cmd_enable(cli.build_parser().parse_args(["enable", "--endpoint", "https://a.example.com"]))
+        rc = cli.cmd_set_gateway(cli.build_parser().parse_args(["set-gateway", "--reset"]))
+        self.assertEqual(rc, 0)
+        self.assertIn("endpoint = null;", self.read())
+
+    def test_set_gateway_without_voice_block_fails(self):
+        rc = cli.cmd_set_gateway(cli.build_parser().parse_args(
+            ["set-gateway", "https://x.example.com"]))
+        self.assertEqual(rc, 1)
+
+    def test_set_gateway_needs_url_or_reset(self):
+        rc = cli.cmd_set_gateway(cli.build_parser().parse_args(["set-gateway"]))
+        self.assertEqual(rc, 2)
+
+
+class DisableCommandTests(ManagementTestCase):
+    def test_disable_sets_false_and_stops(self):
+        cli.cmd_enable(cli.build_parser().parse_args(["enable"]))
+        self.calls.clear()
+        rc = cli.cmd_disable(cli.build_parser().parse_args(["disable"]))
+        self.assertEqual(rc, 0)
+        self.assertIn("enable = false;", self.read())
+        self.assertEqual(self.calls, ["svc-stop", "rebuild"])
+
+    def test_disable_without_block_is_noop(self):
+        rc = cli.cmd_disable(cli.build_parser().parse_args(["disable"]))
+        self.assertEqual(rc, 0)
+        self.assertNotIn("voice = {", self.read())
+        self.assertEqual(self.calls, [])  # nothing written, no rebuild
+
+
+if __name__ == "__main__":
+    unittest.main()

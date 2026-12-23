@@ -1,4 +1,11 @@
-"""``ncc ai voice`` CLI — status | say | listen | transcribe. Stdlib only."""
+"""``ncc ai voice`` CLI. Stdlib only.
+
+Runtime: status | say | listen | transcribe.
+Management (host config + rebuild): enable | disable | set-gateway — these edit
+the ``voice`` submodule of the host's ncc-assistant block via :mod:`.hostconfig`
+and trigger ``ncc system update --local``, so the owner never hand-edits
+``systemConfig.nix``.
+"""
 
 from __future__ import annotations
 
@@ -6,9 +13,12 @@ import argparse
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
-from . import tts, wakeword
+from . import hostconfig, tts, wakeword
 from .config import VoiceConfig, mask_key
+
+MODULE = hostconfig.MODULE_NAME
 
 
 def _service_active() -> str | None:
@@ -93,6 +103,171 @@ def cmd_transcribe(cfg: VoiceConfig) -> int:
     return _run_turn(cfg, "transcribe", with_agent=False)
 
 
+# --------------------------------------------------------------------------
+# management: enable / disable / set-gateway (host config + rebuild)
+# --------------------------------------------------------------------------
+
+
+def _run_rebuild() -> int:
+    """``ncc system update --local`` — syncs the repo modules and switches.
+    Streams output to the terminal; returns the command's exit code."""
+    ncc = shutil.which("ncc")
+    if not ncc:
+        print(
+            "'ncc' nicht im PATH — Rebuild übersprungen.\n"
+            "Manuell ausführen: ncc system update --local",
+            file=sys.stderr,
+        )
+        return 127
+    # Run in the NCC root (the monolith's directory) — where `ncc system update`
+    # expects to operate, regardless of the caller's cwd.
+    cwd = str(Path(hostconfig.host_config_path()).parent)
+    try:
+        return subprocess.run([ncc, "system", "update", "--local"], cwd=cwd).returncode
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"Rebuild-Fehler: {exc}", file=sys.stderr)
+        return 1
+
+
+def _systemctl(*args: str) -> None:
+    """Best-effort ``systemctl --user …`` (user service — no sudo)."""
+    systemctl = shutil.which("systemctl")
+    if not systemctl:
+        return
+    try:
+        subprocess.run(
+            [systemctl, "--user", *args],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def _start_voice_service() -> None:
+    _systemctl("daemon-reload")
+    _systemctl("enable", "ncc-voice")
+    _systemctl("restart", "ncc-voice")
+
+
+def _stop_voice_service() -> None:
+    _systemctl("stop", "ncc-voice")
+    _systemctl("disable", "ncc-voice")
+
+
+def _apply_and_activate(new_text: str, path: str, what: str) -> int:
+    """Write the config, rebuild, (re)start the user service."""
+    try:
+        backup = hostconfig.write_config(new_text, path)
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"Config nicht schreibbar: {exc}", file=sys.stderr)
+        return 1
+    print(f"{what}  (Backup: {backup})")
+    rc = _run_rebuild()
+    if rc != 0:
+        print(
+            f"Rebuild fehlgeschlagen (exit {rc}) — geschrieben, aber nicht aktiv.\n"
+            "Manuell: ncc system update --local",
+            file=sys.stderr,
+        )
+        return rc
+    _start_voice_service()
+    print("Aktiv. Status prüfen: ncc ai voice status")
+    return 0
+
+
+def _build_voice_fields(args: argparse.Namespace) -> dict:
+    """Ordered voice-block fields from the enable flags (only what was given)."""
+    fields: dict = {"enable": True}
+    if args.endpoint:
+        fields["endpoint"] = args.endpoint
+    if args.api_key_file:
+        fields["apiKeyFile"] = args.api_key_file
+    if args.api_header_name:
+        fields["apiHeaderName"] = args.api_header_name
+    wake: dict = {}
+    if args.engine:
+        wake["engine"] = args.engine
+    if args.wake_word_model:
+        wake["model"] = args.wake_word_model
+    if wake:
+        fields["wakeWord"] = wake
+    tts_fields: dict = {}
+    if args.tts_model:
+        tts_fields["model"] = args.tts_model
+    if args.tts_voice:
+        tts_fields["voice"] = args.tts_voice
+    if tts_fields:
+        fields["tts"] = tts_fields
+    if args.harness:
+        fields["agent"] = {"harness": args.harness}
+    return fields
+
+
+def cmd_enable(args: argparse.Namespace) -> int:
+    path = hostconfig.host_config_path()
+    try:
+        text = hostconfig.read_config(path)
+        _ls, open_idx, close_idx, key_indent = hostconfig.find_module_block(
+            text, MODULE
+        )
+        block = hostconfig.render_voice_block(
+            _build_voice_fields(args), key_indent + "  "
+        )
+        new_text = hostconfig.set_voice_block(text, MODULE, block)
+    except (OSError, ValueError) as exc:
+        print(f"Enable fehlgeschlagen: {exc}", file=sys.stderr)
+        return 1
+    return _apply_and_activate(new_text, path, "Voice-Konfig geschrieben")
+
+
+def cmd_disable(args: argparse.Namespace) -> int:
+    path = hostconfig.host_config_path()
+    try:
+        text = hostconfig.read_config(path)
+        new_text, note = hostconfig.disable_voice_block(text, MODULE)
+    except (OSError, ValueError) as exc:
+        print(f"Disable fehlgeschlagen: {exc}", file=sys.stderr)
+        return 1
+    if note.startswith("no voice block"):
+        print("Voice ist bereits aus (kein voice-Block).")
+        return 0
+    try:
+        backup = hostconfig.write_config(new_text, path)
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"Config nicht schreibbar: {exc}", file=sys.stderr)
+        return 1
+    print(f"Voice deaktiviert  (Backup: {backup})")
+    _stop_voice_service()
+    rc = _run_rebuild()
+    if rc != 0:
+        print(f"Rebuild fehlgeschlagen (exit {rc}).", file=sys.stderr)
+        return rc
+    print("Status prüfen: ncc ai voice status")
+    return 0
+
+
+def cmd_set_gateway(args: argparse.Namespace) -> int:
+    if not args.reset and not args.url:
+        print("set-gateway: URL angeben oder --reset verwenden.", file=sys.stderr)
+        return 2
+    path = hostconfig.host_config_path()
+    try:
+        text = hostconfig.read_config(path)
+        if args.reset:
+            value, what = "null", "voice.endpoint = null (erbt den Assistent-Endpoint)"
+        else:
+            value = f'"{hostconfig._escape_str(args.url)}"'
+            what = f"voice.endpoint = {args.url}"
+        new_text, _created = hostconfig.set_voice_field(text, MODULE, "endpoint", value)
+    except (OSError, ValueError) as exc:
+        print(f"set-gateway fehlgeschlagen: {exc}", file=sys.stderr)
+        return 1
+    return _apply_and_activate(new_text, path, what)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ncc ai voice",
@@ -104,11 +279,48 @@ def build_parser() -> argparse.ArgumentParser:
     say.add_argument("text", nargs="+", help="Zu sprechender Text")
     sub.add_parser("listen", help="Aufnahme → Transkript → Agent-Ausführung → Antwort")
     sub.add_parser("transcribe", help="Aufnahme → Transkript (ohne Agent)")
+
+    en = sub.add_parser(
+        "enable",
+        help="Voice aktivieren — schreibt den voice-Block, rebuildet, startet den Service",
+    )
+    en.add_argument("--endpoint", help="Audio-Gateway-Base-URL (weglassen = Assistent-Endpoint erben)")
+    en.add_argument("--engine", choices=["ptt", "openwakeword"], help="Wake-Word-Engine")
+    en.add_argument("--wake-word-model", help="openWakeWord-Modellname (z. B. hey_jarvis)")
+    en.add_argument(
+        "--harness",
+        choices=["native", "qwen", "dsh", "auto"],
+        help="Agent-Harness für Voice-Turns",
+    )
+    en.add_argument("--tts-model", help="TTS-Modell-ID (piper-Gateways: Stimmname)")
+    en.add_argument("--tts-voice", help="TTS-Stimmen-ID")
+    en.add_argument("--api-key-file", help="Datei mit dem Audio-Gateway-Key")
+    en.add_argument("--api-header-name", help="Header, aus dem das Gateway den Key liest")
+
+    sub.add_parser(
+        "disable",
+        help="Voice deaktivieren — enable=false, rebuild, Service stoppen",
+    )
+
+    sg = sub.add_parser("set-gateway", help="Nur voice.endpoint ändern (+ rebuild)")
+    sg.add_argument("url", nargs="?", help="neue Audio-Gateway-Base-URL")
+    sg.add_argument(
+        "--reset",
+        action="store_true",
+        help="Endpoint auf null setzen (Assistent-Endpoint erben)",
+    )
     return parser
+
+
+_MANAGEMENT = {"enable": cmd_enable, "disable": cmd_disable, "set-gateway": cmd_set_gateway}
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+
+    if args.command in _MANAGEMENT:
+        return _MANAGEMENT[args.command](args)
+
     try:
         cfg = VoiceConfig.from_env()
     except ValueError as exc:

@@ -25,6 +25,51 @@
   # agent.harness = "native";        # native | qwen | dsh
   # agent.codingHarness = "auto";    # auto | native | qwen | dsh (git/coding templates)
 
+  # Voice (feature: wake word / PTT → gateway STT → assistant agent → TTS).
+  # These are the EFFECTIVE defaults: getModuleConfig merges template-config.nix
+  # under the host config (it does NOT apply the mkOption defaults from
+  # options.nix), and package.nix reads language/stt/vad/extraPackages unguarded.
+  # A host only overrides what differs — e.g. via `ncc ai voice enable`.
+  voice = {
+    enable = false;
+    # Audio gateway override — null = inherit the assistant's endpoint/key chain.
+    # A host whose audio gateway differs sets e.g. endpoint = "https://audio.example.com".
+    endpoint = null;
+    apiKeyFile = null;       # file holding the audio gateway key (mode 600)
+    apiHeaderName = null;    # header the gateway reads the key from (null = Bearer)
+    language = "de";         # STT language hint (whisper code)
+    stt = {
+      model = "stt";
+      path = "/audio/transcriptions";
+      timeout = 30;
+    };
+    tts = {
+      # A piper-backed gateway may know the VOICE NAME as the model id —
+      # `model = "tts"` then answers 404 unknown_model. See `ncc ai voice status`.
+      model = "tts";
+      voice = "de_DE-kerstin-low";
+      path = "/audio/speech";
+      responseFormat = null; # wav | pcm | mp3 | opus | flac | null = gateway default
+      playback = "pw-play";
+    };
+    wakeWord = {
+      engine = "ptt";        # ptt | openwakeword (always-on "Hey …" detection)
+      model = "hey_jarvis";  # pretrained openWakeWord model name (first-run cache)
+      modelFile = null;      # own .onnx model path (reproducible) — null = cache download
+      sensitivity = 0.5;     # 0..1, lower fires more easily
+    };
+    vad = {
+      aggressiveness = 2;    # webrtcvad 0 (permissive) .. 3 (strict)
+      silenceMs = 800;       # stop recording after this much trailing silence
+      maxSeconds = 15;       # hard cap for one recording
+    };
+    agent = {
+      harness = null;        # null = assistant default | native | qwen | dsh | auto
+      qwenBin = null;        # absolute qwen path for the user unit (minimal PATH)
+    };
+    extraPackages = [ ];     # extra bin/ joined into the daemon PATH
+  };
+
   # Always-on domain sinkhole (Windows hosts equivalent via networking.extraHosts).
   # Domains only — cannot block URL path /shorts/. Timed blocks use Settings 4f + nft.
   # focus.hostsBlock.enable = true;

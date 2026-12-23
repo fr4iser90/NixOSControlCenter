@@ -29,6 +29,13 @@ predates changelog tracking; no release history is reconstructed here.
 - Repo hygiene (Owner rule 2026-12-23): voice docs, option descriptions and
   examples are host-agnostic — private gateway addresses never ship in the
   repo; examples use placeholder domains instead.
+- `ncc ai voice enable | disable | set-gateway` — management commands that
+  write the `voice` submodule into the host monolith (timestamped backup +
+  sudo), run `ncc system update --local`, and start/stop the `ncc-voice` user
+  service. Voice can be activated and the audio gateway changed without ever
+  hand-editing `systemConfig.nix`. The Nix surgery is pure and
+  string/comment-aware (`voice/hostconfig.py`); covered by
+  `tests/ncc-assistant/voice/test_hostconfig.py` and `test_cli_management.py`.
 
 ### Changed
 - GitHub Agent act-safe stubs (`core/workflows/github_agent_stubs.py`): the
@@ -46,3 +53,12 @@ predates changelog tracking; no release history is reconstructed here.
   `systemConfig.modules.specialized.voice-control` must switch to
   `systemConfig.modules.specialized.ncc-assistant.voice` (gateway
   endpoint/key resolve natively from `NCC_ASSISTANT_*` now).
+
+### Fixed
+- `template-config.nix` now carries the `voice` submodule defaults.
+  `getModuleConfig` merges the template under the host config — it does *not*
+  apply the `mkOption` defaults from `options.nix` — and `package.nix` reads
+  `voice.language` / `stt.*` / `vad.*` / `extraPackages` unguarded, so a host
+  with `voice.enable = true` failed to build with `attribute 'language'
+  missing`. The gates stayed green because the test stubs keep voice disabled
+  (lazy evaluation never forced the voice wrappers); a host-side deploy did.
