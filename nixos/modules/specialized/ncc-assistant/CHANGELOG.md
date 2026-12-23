@@ -157,3 +157,13 @@ predates changelog tracking; no release history is reconstructed here.
   twice while a direct shell `sudo` worked (the shell PATH resolves the
   wrappers first). sw/bin is now exported by the **daemon wrapper only** —
   where the minimal-PATH problem (`spawn bash ENOENT`) actually is.
+- The qwen harness no longer waits for the qwen process to exit after its
+  `result` event — it terminates it instead. Measured 2026-12-23: qwen
+  delivered a voice turn's answer, then hung in teardown (epoll spin, stdout
+  never closed) for 460+ s; the daemon blocked on that read, so the turn sat
+  at `agent 465.2s` and every later wake word was swallowed for ~8 minutes —
+  the answer had been ready long before, only the process exit was awaited.
+  Healthy teardowns still cost 2-11 s per turn, so this also shaves that off.
+  Trade-off: the session file may not flush fully; voice turns are one-shot
+  (no --resume). Covered by `tests/ncc-assistant/test_harness_v1.py`
+  (QwenTeardownTests).

@@ -324,6 +324,8 @@ class QwenHarness:
         echo_bits: list[str] = []
         emitted_reply = False
         last_reply = ""
+        result_seen = False
+        rc = 0
         try:
             for line in proc.stdout:
                 if cancel_event is not None and cancel_event.is_set():
@@ -368,7 +370,25 @@ class QwenHarness:
                         emitted_reply = True
                         last_reply = text
                     yield ev
-            rc = proc.wait(timeout=5)
+                if str(obj.get("type") or "") == "result":
+                    result_seen = True
+                    break
+            if result_seen:
+                # The answer is complete — do NOT wait for the process to exit.
+                # Measured 2026-12-23: qwen delivered its result, then hung in
+                # teardown (epoll spin, stdout never closed) for 460+ s while
+                # the voice daemon blocked on this very read — every later wake
+                # word was swallowed. terminate() also saves the 2-11 s teardown
+                # healthy runs still spend after the result. Trade-off: the
+                # session file may not flush fully; voice turns are one-shot
+                # (no --resume), so that is acceptable.
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except Exception:  # noqa: BLE001
+                    proc.kill()
+            else:
+                rc = proc.wait(timeout=5)
         except Exception as exc:  # noqa: BLE001
             proc.kill()
             yield {"kind": "error", "text": str(exc)}

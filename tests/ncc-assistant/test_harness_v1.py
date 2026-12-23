@@ -276,6 +276,77 @@ class QwenInvocationTests(unittest.TestCase):
         self.assertNotIn("-m", cmd)
 
 
+class _TerminateSpyProc:
+    """stdout feed + terminate()/wait() spy for the post-result teardown tests."""
+
+    def __init__(self, lines: list[str]) -> None:
+        self.stdout = iter(lines)
+        self.stderr = io.StringIO("")
+        self.terminated = False
+
+    def terminate(self) -> None:
+        self.terminated = True
+
+    def kill(self) -> None:
+        self.terminated = True
+
+    def wait(self, timeout: float | None = None) -> int:
+        del timeout
+        return -15
+
+
+class QwenTeardownTests(unittest.TestCase):
+    """Regression (measured 2026-12-23): qwen delivered its result and then hung
+    in teardown — stdout never closed, epoll spin for 460+ s. The voice daemon
+    blocked on that read, so every later wake word was swallowed. send() must
+    end the turn at the result event and terminate the process instead of
+    waiting for a natural exit."""
+
+    def _drive(self, proc: _TerminateSpyProc) -> list[dict]:
+        info = HarnessInfo(name="qwen", label="Qwen Code", available=True, detail="test")
+        with (
+            patch.object(QwenHarness, "probe", lambda self: info),
+            patch(
+                "harness.mcp_inject.ensure_qwen_ncc_mcp",
+                lambda: {"status": "unchanged", "detail": ""},
+            ),
+            patch.object(qwen_mod.subprocess, "Popen", lambda *a, **kw: proc),
+        ):
+            return list(QwenHarness().send("goal"))
+
+    def test_result_event_ends_stream_and_terminates_process(self) -> None:
+        lines = [
+            json.dumps({"type": "system", "subtype": "init"}),
+            json.dumps(
+                {"type": "assistant", "message": {"content": [{"type": "text", "text": "Fertig."}]}}
+            ),
+            json.dumps({"type": "result", "result": "Fertig."}),
+            json.dumps(
+                {"type": "assistant", "message": {"content": [{"type": "text", "text": "MUST-NOT-APPEAR"}]}}
+            ),
+        ]
+        proc = _TerminateSpyProc(lines)
+        events = self._drive(proc)
+        self.assertTrue(proc.terminated, "process must be terminated after the result event")
+        self.assertEqual(events[-1]["kind"], "done")
+        kinds = [e["kind"] for e in events]
+        self.assertIn("assistant", kinds)
+        texts = [str(e.get("text") or "") for e in events]
+        self.assertTrue(any("Fertig." in t for t in texts))
+        self.assertFalse(
+            any("MUST-NOT-APPEAR" in t for t in texts),
+            "events after the result must not be consumed",
+        )
+
+    def test_stream_without_result_keeps_wait_for_exit(self) -> None:
+        # plain-text fallback (no stream-json result) must keep the old
+        # wait-for-exit behaviour — no early terminate
+        proc = _TerminateSpyProc(["Fertig.\n"])
+        events = self._drive(proc)
+        self.assertFalse(proc.terminated, "no result event → no early terminate")
+        self.assertEqual(events[-1]["kind"], "done")
+
+
 class HarnessModuleAstTests(unittest.TestCase):
     def test_package_exports(self) -> None:
         path = ROOT / "harness" / "__init__.py"
