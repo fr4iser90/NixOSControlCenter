@@ -66,6 +66,9 @@
     agent = {
       harness = null;        # null = assistant default | native | qwen | dsh | auto
       qwenBin = null;        # absolute qwen path for the user unit (minimal PATH)
+      # Headless qwen cannot prompt — without an approval mode every tool call
+      # is declined and voice commands can only be talked about, not executed.
+      approvalMode = "yolo"; # plan | default | auto-edit | auto | yolo | null (no flag)
     };
     confirm = {
       enable = true;         # editable confirmation popup before the agent sees the transcript

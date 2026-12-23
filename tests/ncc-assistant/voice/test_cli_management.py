@@ -106,6 +106,15 @@ class ParserTests(unittest.TestCase):
         # model is optional so a bare invocation can report the usage error
         self.assertIsNone(self.p.parse_args(["set-wake-word"]).model)
 
+    def test_set_tts(self):
+        a = self.p.parse_args(["set-tts", "de_DE-thorsten-high"])
+        self.assertEqual(a.command, "set-tts")
+        self.assertEqual(a.model, "de_DE-thorsten-high")
+        self.assertIsNone(a.voice)
+        # voice is optional (defaults to model); model optional for the usage error
+        self.assertIsNone(self.p.parse_args(["set-tts", "x"]).voice)
+        self.assertIsNone(self.p.parse_args(["set-tts"]).model)
+
     def test_disable(self):
         self.assertEqual(self.p.parse_args(["disable"]).command, "disable")
 
@@ -203,6 +212,42 @@ class SetWakeWordCommandTests(ManagementTestCase):
     def test_set_wake_word_without_voice_block_fails(self):
         # MONOLITH has no voice block yet → set_voice_subfield raises → rc 1
         rc = cli.cmd_set_wake_word(cli.build_parser().parse_args(["set-wake-word", "alexa"]))
+        self.assertEqual(rc, 1)
+
+
+class SetTtsCommandTests(ManagementTestCase):
+    def test_set_tts_updates_model_and_voice(self):
+        # enable first so the voice block + tts sub-block exist
+        cli.cmd_enable(cli.build_parser().parse_args(
+            ["enable", "--endpoint", "https://ai.example.com",
+             "--tts-model", "de_DE-kerstin-low", "--tts-voice", "de_DE-kerstin-low"]))
+        self.calls.clear()
+        rc = cli.cmd_set_tts(cli.build_parser().parse_args(["set-tts", "de_DE-thorsten-high"]))
+        self.assertEqual(rc, 0)
+        text = self.read()
+        # voice defaults to model (piper gateways use the voice name as model ID)
+        self.assertIn('model = "de_DE-thorsten-high";', text)
+        self.assertIn('voice = "de_DE-thorsten-high";', text)
+        self.assertNotIn("kerstin", text)
+        # siblings outside the tts sub-block are preserved
+        self.assertIn('endpoint = "https://ai.example.com";', text)
+        self.assertEqual(self.calls, ["rebuild", "svc-start"])
+
+    def test_set_tts_explicit_voice(self):
+        cli.cmd_enable(cli.build_parser().parse_args(["enable", "--tts-model", "a-low"]))
+        rc = cli.cmd_set_tts(cli.build_parser().parse_args(["set-tts", "b-high", "b-voice"]))
+        self.assertEqual(rc, 0)
+        text = self.read()
+        self.assertIn('model = "b-high";', text)
+        self.assertIn('voice = "b-voice";', text)
+
+    def test_set_tts_needs_model(self):
+        rc = cli.cmd_set_tts(cli.build_parser().parse_args(["set-tts"]))
+        self.assertEqual(rc, 2)
+
+    def test_set_tts_without_voice_block_fails(self):
+        # MONOLITH has no voice block yet → set_voice_subfield raises → rc 1
+        rc = cli.cmd_set_tts(cli.build_parser().parse_args(["set-tts", "de_DE-thorsten-high"]))
         self.assertEqual(rc, 1)
 
 

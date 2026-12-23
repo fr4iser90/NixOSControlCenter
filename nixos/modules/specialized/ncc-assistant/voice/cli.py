@@ -1,10 +1,10 @@
 """``ncc ai voice`` CLI. Stdlib only.
 
 Runtime: status | say | listen | transcribe.
-Management (host config + rebuild): enable | disable | set-gateway — these edit
-the ``voice`` submodule of the host's ncc-assistant block via :mod:`.hostconfig`
-and trigger ``ncc system update --local``, so the owner never hand-edits
-``systemConfig.nix``.
+Management (host config + rebuild): enable | disable | set-gateway |
+set-wake-word | set-tts — these edit the ``voice`` submodule of the host's
+ncc-assistant block via :mod:`.hostconfig` and trigger ``ncc system update
+--local``, so the owner never hand-edits ``systemConfig.nix``.
 """
 
 from __future__ import annotations
@@ -302,6 +302,36 @@ def cmd_set_wake_word(args: argparse.Namespace) -> int:
     return _apply_and_activate(new_text, path, f"voice.wakeWord.model = {args.model}")
 
 
+def cmd_set_tts(args: argparse.Namespace) -> int:
+    """Change only ``voice.tts.model``/``voice.tts.voice`` — surgical, like ``set-wake-word``.
+
+    Piper gateways use the voice name as the model ID; ``VOICE`` therefore
+    defaults to ``MODEL`` so one argument switches both fields consistently.
+    """
+    if not args.model:
+        print(
+            "set-tts: Stimm-/Modellname angeben (z. B. de_DE-thorsten-high).",
+            file=sys.stderr,
+        )
+        return 2
+    path = hostconfig.host_config_path()
+    try:
+        text = hostconfig.read_config(path)
+        new_text, _created = hostconfig.set_voice_subfield(
+            text, MODULE, "tts", "model", f'"{hostconfig._escape_str(args.model)}"'
+        )
+        voice = args.voice or args.model
+        new_text, _created = hostconfig.set_voice_subfield(
+            new_text, MODULE, "tts", "voice", f'"{hostconfig._escape_str(voice)}"'
+        )
+    except (OSError, ValueError) as exc:
+        print(f"set-tts fehlgeschlagen: {exc}", file=sys.stderr)
+        return 1
+    return _apply_and_activate(
+        new_text, path, f"voice.tts.model = {args.model} (Stimme: {args.voice or args.model})"
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ncc ai voice",
@@ -353,6 +383,21 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="?",
         help="neues Wake-Word-Modell (z. B. hey_jarvis, alexa)",
     )
+
+    st = sub.add_parser(
+        "set-tts",
+        help="Nur tts.model/tts.voice ändern (+ rebuild) — die TTS-Stimme",
+    )
+    st.add_argument(
+        "model",
+        nargs="?",
+        help="neue Stimm-/Modell-ID (z. B. de_DE-thorsten-high, de_DE-kerstin-low)",
+    )
+    st.add_argument(
+        "voice",
+        nargs="?",
+        help="Stimmen-ID (Default = model — Piper-Gateways nutzen den Stimmnamen als Modell-ID)",
+    )
     return parser
 
 
@@ -361,6 +406,7 @@ _MANAGEMENT = {
     "disable": cmd_disable,
     "set-gateway": cmd_set_gateway,
     "set-wake-word": cmd_set_wake_word,
+    "set-tts": cmd_set_tts,
 }
 
 

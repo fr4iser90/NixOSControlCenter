@@ -57,6 +57,15 @@ predates changelog tracking; no release history is reconstructed here.
   environment. `voice status` reports the active confirm state. Covered by
   `tests/ncc-assistant/voice/test_confirm.py` (popup contract + run_turn
   integration) and `test_config.py` (env parsing).
+- `ncc ai voice set-tts MODEL [VOICE]` — change only the TTS voice
+  (`voice.tts.model` + `voice.tts.voice`), surgical like `set-wake-word`;
+  `VOICE` defaults to `MODEL` because Piper-backed gateways use the voice
+  name as the model ID. Covered by `tests/ncc-assistant/voice/test_cli_management.py`.
+- Per-stage turn timings in the `ncc-voice` log: every turn now prints
+  `Zeiten: aufnahme … · stt … · confirm … · agent … · tts … · gesamt …`
+  (`PipelineResult.timings`), so a slow turn says at a glance whether mic,
+  gateway, popup or harness ate the time. Covered by
+  `tests/ncc-assistant/voice/test_daemon_timing.py`.
 
 ### Changed
 - GitHub Agent act-safe stubs (`core/workflows/github_agent_stubs.py`): the
@@ -90,3 +99,12 @@ predates changelog tracking; no release history is reconstructed here.
   with `voice.enable = true` failed to build with `attribute 'language'
   missing`. The gates stayed green because the test stubs keep voice disabled
   (lazy evaluation never forced the voice wrappers); a host-side deploy did.
+- The qwen harness now passes `--approval-mode` (`NCC_ASSISTANT_QWEN_APPROVAL_MODE`,
+  from `voice.agent.approvalMode`, default `"yolo"`, exported by the **daemon
+  wrapper only**). Headless `qwen -p` cannot prompt, so without it every tool
+  call was declined and voice commands could only be talked about — measured
+  live 2026-12-23: „Öffne Firefox" ended in „kein Kommando-Ausführungswerkzeug"
+  plus a permission-declined wall of text. Tighten with `"auto"` / `"auto-edit"`
+  / `"default"`; `null` omits the flag (old behaviour). The transcript
+  confirmation popup stays the human gate; `ncc ai agent run --harness qwen`
+  keeps its own grant/confirm semantics.

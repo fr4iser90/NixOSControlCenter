@@ -511,6 +511,12 @@ let
     set -euo pipefail
     ${envExports}
     ${voiceEnvLines}
+    # Headless `qwen -p` cannot prompt: without an approval mode every tool
+    # call is declined and the agent can only talk ("shell fehlt"). Daemon-only
+    # on purpose — `ncc ai agent run --harness qwen` keeps its own grant/confirm
+    # semantics (voice.agent.approvalMode = null omits the flag entirely).
+    ${lib.optionalString ((cfg.voice.agent.approvalMode or null) != null)
+      ''export NCC_ASSISTANT_QWEN_APPROVAL_MODE="${cfg.voice.agent.approvalMode}"''}
     # The wake-word loop and agent notifications need the session bus; the
     # user manager exports XDG_RUNTIME_DIR but not always the dbus address.
     export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=''${XDG_RUNTIME_DIR}/bus}"

@@ -273,6 +273,13 @@ class QwenHarness:
             "stream-json",
             "--include-partial-messages",
         ]
+        # Headless (-p) cannot prompt: without an approval mode every tool call
+        # is declined and the harness can only talk. The voice daemon exports
+        # NCC_ASSISTANT_QWEN_APPROVAL_MODE (voice.agent.approvalMode); unset =
+        # qwen's own default, i.e. tools declined in non-interactive mode.
+        approval = (os.environ.get("NCC_ASSISTANT_QWEN_APPROVAL_MODE") or "").strip()
+        if approval:
+            cmd += ["--approval-mode", approval]
         yield {"kind": "user", "text": text}
         yield {"kind": "status", "text": "Qwen Code…", "phase": "llm"}
         yield {"kind": "assistant_start"}

@@ -897,6 +897,25 @@ in
                 here (or baked into the system via the harness nix file).
               '';
             };
+            approvalMode = mkOption {
+              type = types.nullOr (types.enum [ "plan" "default" "auto-edit" "auto" "yolo" ]);
+              default = "yolo";
+              description = ''
+                qwen approval mode for voice turns, exported to the daemon
+                wrapper as NCC_ASSISTANT_QWEN_APPROVAL_MODE and passed to the
+                harness as --approval-mode. Headless `qwen -p` cannot prompt,
+                so without an approval mode EVERY tool call is declined and
+                the agent can only talk ("shell fehlt" — measured 2026-12-23:
+                "Öffne Firefox" ended in a permission-declined wall of text).
+                "yolo" (default) lets voice commands actually execute; tighten
+                to "auto" / "auto-edit" / "default" to restrict. null = do not
+                pass the flag (old behaviour: tools declined headless). The
+                transcript confirmation popup (voice.confirm) stays the human
+                gate for what the agent receives. Daemon-only: `ncc ai agent
+                run --harness qwen` keeps its own grant/confirm semantics.
+              '';
+              example = "auto";
+            };
           };
 
           confirm = {

@@ -486,6 +486,7 @@ ncc ai voice enable --engine openwakeword --wake-word-model hey_jarvis \
 ncc ai voice set-gateway https://audio.example.com  # change only the audio gateway
 ncc ai voice set-gateway --reset                    # inherit the assistant endpoint
 ncc ai voice set-wake-word alexa                    # change only the spoken keyword (wakeWord.model)
+ncc ai voice set-tts de_DE-thorsten-high            # change only the voice (tts.model + tts.voice)
 ncc ai voice disable
 ```
 
@@ -499,6 +500,7 @@ systemConfig.modules.specialized.ncc-assistant = {
     wakeWord.engine = "openwakeword"; # or "ptt" (socket-only trigger)
     wakeWord.model = "hey_jarvis";    # cached under ~/.cache/ncc-voice/models/
     agent.harness = "qwen";           # null = assistant default resolution
+    agent.approvalMode = "yolo";      # headless-qwen tool approval (see below)
     # Piper-backed gateways know the voice name as the model id:
     tts.model = "de_DE-kerstin-low";  # model="tts" would answer 404 there
     # Audio-gateway overrides (null = the assistant's endpoint/key):
@@ -530,6 +532,23 @@ voice.confirm = {
   onTimeout = "send";     # send | cancel — action when the countdown expires
 };
 ```
+
+Headless qwen (`qwen -p`) cannot show a prompt, so **without** an approval
+mode every tool call is declined and the agent only talks about commands
+instead of running them (measured live 2026-12-23: „Öffne Firefox" ended in a
+permission-declined wall of text). The voice daemon therefore exports
+`NCC_ASSISTANT_QWEN_APPROVAL_MODE` (from `voice.agent.approvalMode`, default
+`"yolo"`) and the qwen harness passes it as `--approval-mode`. Tighten to
+`"auto"` / `"auto-edit"` / `"default"` to restrict tool execution; `null`
+omits the flag (old behaviour: tools declined headless). The transcript
+confirmation popup stays the human gate for what the agent receives. The
+native permission ladder (`agent.confirm`, grants) still governs the native
+runtime; for external harnesses tool approval is this mode. The export is
+**daemon-only** — `ncc ai agent run --harness qwen` keeps its own semantics.
+
+Every turn logs per-stage timings — `Zeiten: aufnahme 2.1s · stt 1.4s ·
+confirm 3.0s · agent 42.0s · tts 1.2s · gesamt 49.7s` — so a slow turn says
+at a glance whether mic, gateway, popup or harness ate the time.
 
 ```bash
 ncc ai voice status      # daemon, gateway and agent-harness availability
