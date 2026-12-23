@@ -485,6 +485,7 @@ ncc ai voice enable --engine openwakeword --wake-word-model hey_jarvis \
   --api-key-file ~/.config/ncc/voice-api-key --api-header-name X-API-KEY
 ncc ai voice set-gateway https://audio.example.com  # change only the audio gateway
 ncc ai voice set-gateway --reset                    # inherit the assistant endpoint
+ncc ai voice set-wake-word alexa                    # change only the spoken keyword (wakeWord.model)
 ncc ai voice disable
 ```
 

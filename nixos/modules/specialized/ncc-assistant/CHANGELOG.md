@@ -36,6 +36,13 @@ predates changelog tracking; no release history is reconstructed here.
   hand-editing `systemConfig.nix`. The Nix surgery is pure and
   string/comment-aware (`voice/hostconfig.py`); covered by
   `tests/ncc-assistant/voice/test_hostconfig.py` and `test_cli_management.py`.
+- `ncc ai voice set-wake-word NAME` — change only the spoken keyword
+  (`voice.wakeWord.model`) without touching endpoint/key/tts/harness. Unlike
+  `enable --wake-word-model` (which rewrites the whole voice block and would
+  drop the siblings if not re-passed), this patches the single nested field via
+  the new `hostconfig.set_voice_subfield` (string/comment-aware, creates the
+  `wakeWord` sub-block or field when absent) and rebuilds. `voice status` now
+  also prints the active wake-word model when the engine is `openwakeword`.
 
 ### Changed
 - GitHub Agent act-safe stubs (`core/workflows/github_agent_stubs.py`): the

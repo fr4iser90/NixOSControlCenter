@@ -176,6 +176,82 @@ class SetVoiceFieldTests(unittest.TestCase):
         self.assertIn('endpoint = "https://new.example.com";', new)  # voice level set
 
 
+class SetVoiceSubfieldTests(unittest.TestCase):
+    def _with_wake(self):
+        # voice block with a wakeWord sub-block plus siblings that must survive
+        return hc.set_voice_block(
+            MONOLITH,
+            "ncc-assistant",
+            hc.render_voice_block(
+                {
+                    "enable": True,
+                    "endpoint": "https://ai.example.com",
+                    "wakeWord": {"engine": "openwakeword", "model": "hey_jarvis"},
+                    "tts": {"model": "de_DE-kerstin-low", "voice": "de_DE-kerstin-low"},
+                },
+                "        ",
+            ),
+        )
+
+    def test_replace_existing_nested_field(self):
+        new, created = hc.set_voice_subfield(
+            self._with_wake(), "ncc-assistant", "wakeWord", "model", '"alexa"'
+        )
+        self.assertFalse(created)
+        self.assertIn('model = "alexa";', new)
+        self.assertNotIn("hey_jarvis", new)
+        # engine is a sibling inside the same sub-block — preserved
+        self.assertIn('engine = "openwakeword";', new)
+
+    def test_other_subblocks_and_siblings_untouched(self):
+        new, _ = hc.set_voice_subfield(
+            self._with_wake(), "ncc-assistant", "wakeWord", "model", '"alexa"'
+        )
+        self.assertIn('endpoint = "https://ai.example.com";', new)  # voice.endpoint
+        self.assertIn('model = "de_DE-kerstin-low";', new)  # tts.model untouched
+        self.assertIn('voice = "de_DE-kerstin-low";', new)  # tts.voice untouched
+
+    def test_insert_missing_field_into_existing_subblock(self):
+        text = hc.set_voice_block(
+            MONOLITH,
+            "ncc-assistant",
+            hc.render_voice_block(
+                {"enable": True, "wakeWord": {"engine": "ptt"}}, "        "
+            ),
+        )
+        new, created = hc.set_voice_subfield(
+            text, "ncc-assistant", "wakeWord", "model", '"hey_jarvis"'
+        )
+        self.assertTrue(created)
+        self.assertIn('model = "hey_jarvis";', new)
+        self.assertIn('engine = "ptt";', new)
+
+    def test_create_missing_subblock(self):
+        text = hc.set_voice_block(
+            MONOLITH,
+            "ncc-assistant",
+            hc.render_voice_block({"enable": True}, "        "),
+        )
+        new, created = hc.set_voice_subfield(
+            text, "ncc-assistant", "wakeWord", "model", '"hey_jarvis"'
+        )
+        self.assertTrue(created)
+        self.assertIn("wakeWord = {", new)
+        self.assertIn('model = "hey_jarvis";', new)
+        self.assertIn("enable = true;", new)  # untouched
+
+    def test_no_voice_block_raises(self):
+        with self.assertRaises(ValueError):
+            hc.set_voice_subfield(MONOLITH, "ncc-assistant", "wakeWord", "model", '"x"')
+
+    def test_does_not_touch_module_level_endpoint(self):
+        new, _ = hc.set_voice_subfield(
+            self._with_wake(), "ncc-assistant", "wakeWord", "model", '"alexa"'
+        )
+        # the module block's own top-level endpoint stays; only wakeWord.model changed
+        self.assertEqual(new.count('endpoint = "https://ai.example.com";'), 2)
+
+
 class DisableVoiceBlockTests(unittest.TestCase):
     def test_sets_enable_false(self):
         with_block = hc.set_voice_block(

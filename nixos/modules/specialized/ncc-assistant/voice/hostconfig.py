@@ -295,6 +295,61 @@ def set_voice_field(
     return text[:insert_at] + new_line + "\n" + text[insert_at:], True
 
 
+def set_voice_subfield(
+    text: str, module_name: str, sub: str, field: str, value_nix: str
+) -> tuple[str, bool]:
+    """Patch ``field`` inside a nested ``sub = { … };`` block of the voice block.
+
+    Unlike :func:`set_voice_field` (single-line scalars directly under
+    ``voice = {``), this descends one level: it locates ``sub`` within the voice
+    block and patches ``field`` inside it, leaving every sibling (``endpoint``,
+    ``tts``, ``agent``, …) byte-for-byte intact — which is exactly what a
+    ``set-wake-word`` needs (change ``wakeWord.model`` without touching the rest).
+
+    * sub-block exists, field exists  → replace that line only.
+    * sub-block exists, field missing → insert the field as the sub-block's first entry.
+    * sub-block missing               → create ``sub = { field = value; };`` right
+      after ``voice = {``.
+
+    Returns ``(new_text, created)``; ``created`` is True when the sub-block or the
+    field had to be added. Raises ``ValueError`` when there is no voice block
+    (run ``enable`` first).
+    """
+    _ls, open_idx, close_idx, _ki = find_module_block(text, module_name)
+    vb = find_voice_block(text, open_idx, close_idx)
+    if vb is None:
+        raise ValueError("no voice block yet — run `ncc ai voice enable` first")
+    v_ls, v_open, v_close, v_indent = vb
+    inner = v_indent + "  "
+
+    sub_pat = re.compile(r"^[ \t]*%s\s*=\s*\{" % re.escape(sub), re.MULTILINE)
+    m = sub_pat.search(text, v_open, v_close)
+    if m is not None:
+        sub_open = m.end() - 1
+        sub_close = match_brace(text, sub_open)
+        sub_key_indent = text[_line_start(text, m.start()) : m.start()]
+        sub_inner = sub_key_indent + "  "
+        fpat = re.compile(r"^[ \t]*%s\s*=[^\n]*;" % re.escape(field), re.MULTILINE)
+        fm = fpat.search(text, sub_open, sub_close)
+        if fm is not None:
+            line_end = text.find("\n", fm.start())
+            if line_end == -1:
+                line_end = len(text)
+            new_line = f"{sub_inner}{field} = {value_nix};"
+            return text[: fm.start()] + new_line + text[line_end:], False
+        # field absent inside the sub-block → insert after its opening line
+        nl = text.find("\n", sub_open)
+        insert_at = (nl + 1) if (nl != -1 and nl < sub_close) else (sub_open + 1)
+        new_line = f"{sub_inner}{field} = {value_nix};"
+        return text[:insert_at] + new_line + "\n" + text[insert_at:], True
+
+    # sub-block absent → create it right after the `voice = {` opening line
+    nl = text.find("\n", v_open)
+    insert_at = (nl + 1) if (nl != -1 and nl < v_close) else (v_open + 1)
+    sub_block = f"{inner}{sub} = {{\n{inner}  {field} = {value_nix};\n{inner}}};"
+    return text[:insert_at] + sub_block + "\n" + text[insert_at:], True
+
+
 def disable_voice_block(text: str, module_name: str) -> tuple[str, str]:
     """Set ``enable = false`` inside the existing voice block. Returns
     ``(new_text, note)``; when there is no voice block the text is unchanged

@@ -50,6 +50,8 @@ def cmd_status(cfg: VoiceConfig) -> int:
     print("NCC Voice-Status (Feature von ncc-assistant)")
     print(f"  Service ncc-voice : {active or '(systemctl nicht verfügbar)'}")
     print(f"  Engine            : {cfg.wake_word_engine}")
+    if cfg.wake_word_engine == "openwakeword":
+        print(f"  Wake-Word         : {cfg.wake_word_model}")
     print(
         f"  Socket            : {cfg.socket_path} "
         f"({'vorhanden' if socket_ok else 'nicht vorhanden'})"
@@ -268,6 +270,32 @@ def cmd_set_gateway(args: argparse.Namespace) -> int:
     return _apply_and_activate(new_text, path, what)
 
 
+def cmd_set_wake_word(args: argparse.Namespace) -> int:
+    """Change only ``voice.wakeWord.model`` — surgical, like ``set-gateway``.
+
+    ``enable --wake-word-model`` rewrites the whole voice block (and would drop
+    endpoint/key/tts/harness if not re-passed); this patches the single nested
+    field and leaves every sibling intact.
+    """
+    if not args.model:
+        print(
+            "set-wake-word: Modellname angeben (z. B. hey_jarvis, alexa).",
+            file=sys.stderr,
+        )
+        return 2
+    path = hostconfig.host_config_path()
+    try:
+        text = hostconfig.read_config(path)
+        value = f'"{hostconfig._escape_str(args.model)}"'
+        new_text, _created = hostconfig.set_voice_subfield(
+            text, MODULE, "wakeWord", "model", value
+        )
+    except (OSError, ValueError) as exc:
+        print(f"set-wake-word fehlgeschlagen: {exc}", file=sys.stderr)
+        return 1
+    return _apply_and_activate(new_text, path, f"voice.wakeWord.model = {args.model}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ncc ai voice",
@@ -309,10 +337,25 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Endpoint auf null setzen (Assistent-Endpoint erben)",
     )
+
+    sw = sub.add_parser(
+        "set-wake-word",
+        help="Nur wakeWord.model ändern (+ rebuild) — das gesprochene Keyword",
+    )
+    sw.add_argument(
+        "model",
+        nargs="?",
+        help="neues Wake-Word-Modell (z. B. hey_jarvis, alexa)",
+    )
     return parser
 
 
-_MANAGEMENT = {"enable": cmd_enable, "disable": cmd_disable, "set-gateway": cmd_set_gateway}
+_MANAGEMENT = {
+    "enable": cmd_enable,
+    "disable": cmd_disable,
+    "set-gateway": cmd_set_gateway,
+    "set-wake-word": cmd_set_wake_word,
+}
 
 
 def main(argv: list[str] | None = None) -> int:

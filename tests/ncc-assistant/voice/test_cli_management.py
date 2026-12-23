@@ -99,6 +99,13 @@ class ParserTests(unittest.TestCase):
                          "https://x.example.com")
         self.assertTrue(self.p.parse_args(["set-gateway", "--reset"]).reset)
 
+    def test_set_wake_word(self):
+        a = self.p.parse_args(["set-wake-word", "alexa"])
+        self.assertEqual(a.command, "set-wake-word")
+        self.assertEqual(a.model, "alexa")
+        # model is optional so a bare invocation can report the usage error
+        self.assertIsNone(self.p.parse_args(["set-wake-word"]).model)
+
     def test_disable(self):
         self.assertEqual(self.p.parse_args(["disable"]).command, "disable")
 
@@ -170,6 +177,33 @@ class SetGatewayCommandTests(ManagementTestCase):
     def test_set_gateway_needs_url_or_reset(self):
         rc = cli.cmd_set_gateway(cli.build_parser().parse_args(["set-gateway"]))
         self.assertEqual(rc, 2)
+
+
+class SetWakeWordCommandTests(ManagementTestCase):
+    def test_set_wake_word_updates_model_only(self):
+        # enable first so the voice block + wakeWord sub-block exist
+        cli.cmd_enable(cli.build_parser().parse_args(
+            ["enable", "--engine", "openwakeword", "--wake-word-model", "hey_jarvis",
+             "--endpoint", "https://ai.example.com"]))
+        self.calls.clear()
+        rc = cli.cmd_set_wake_word(cli.build_parser().parse_args(["set-wake-word", "alexa"]))
+        self.assertEqual(rc, 0)
+        text = self.read()
+        self.assertIn('model = "alexa";', text)
+        self.assertNotIn("hey_jarvis", text)
+        # siblings inside and outside the wakeWord sub-block are preserved
+        self.assertIn('engine = "openwakeword";', text)
+        self.assertIn('endpoint = "https://ai.example.com";', text)
+        self.assertEqual(self.calls, ["rebuild", "svc-start"])
+
+    def test_set_wake_word_needs_model(self):
+        rc = cli.cmd_set_wake_word(cli.build_parser().parse_args(["set-wake-word"]))
+        self.assertEqual(rc, 2)
+
+    def test_set_wake_word_without_voice_block_fails(self):
+        # MONOLITH has no voice block yet → set_voice_subfield raises → rc 1
+        rc = cli.cmd_set_wake_word(cli.build_parser().parse_args(["set-wake-word", "alexa"]))
+        self.assertEqual(rc, 1)
 
 
 class DisableCommandTests(ManagementTestCase):
