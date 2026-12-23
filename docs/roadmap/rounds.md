@@ -13,6 +13,20 @@ Format:
 - Follow-up: new items discovered / deferred with question
 ```
 
+## 2026-12-23 00:36 UTC — `voice/fold-into-assistant` — BAU-WELLE: Voice in ncc-assistant integriert (Owner-Direktive; Agent-Hirn statt Allowlist)
+- Role: builder
+- Anlass: Owner-Direktive 2026-12-23 (nach Crash-Loop-Fix `aa2ccf6b` + „Befehl nicht verstanden" auf Multi-Aktion-Kommando): „das sollte kein eigenes Modul sein sondern das sollte in ncc-assistant … und ist ncc-assistant welche harness nutzt der qwen code sollte der nutzen, der soll doch mein computer steuern via voice". Idee #10 („Intent-Mapping via LLM-Tool-Calling") war die Original-Spezifikation — Wave 1 hatte sie bewusst nicht gebaut.
+- Change: Modul `specialized/voice-control` **entfernt** (`git rm`), Voice als Feature `voice/` in `specialized/ncc-assistant`:
+  - **Agent-Bridge** `voice/agent_bridge.py`: Transkript → `run_agent` (native) bzw. `get_harness(name).send()` (qwen/dsh) — Harness-Wahl via `voice.agent.harness` (null = Assistant-Default); letztes Assistant-Event = Antwort, Error-Events bleiben erhalten; Capacity-/Ausnahme-Fehler werden Text (ein kaputter Turn killt den Daemon nicht).
+  - **Regel-Engine gelöscht** (`intents`/`allowlist`/`actions`/`duration` + Tests): kein „Befehl nicht verstanden" mehr — Multi-Aktionen gehen 1:1 an den Agenten; Grant-/Confirm-Decken gelten unverändert (die Agent-Laufzeit ist die Security-Grenze, nicht mehr eine Allowlist).
+  - **Optionen** `voice.*` (options.nix): enable/language/stt/tts/wakeWord/vad/agent.{harness,qwenBin}; Key-/Endpoint-Ketten nativ (`NCC_VOICE_*` → `NCC_ASSISTANT_*` → `OPENAI_API_KEY` inkl. Key-File).
+  - **Package** (package.nix): `voiceEnabled`-Gates (sounddevice/webrtcvad/openwakewordPkg), `voice/`-Staging + pyc-strip, Wrapper `nccVoice`/`nccVoiceDaemon` (Env-Zeilen + absolute Pfade + DBUS-Fallback).
+  - **Surfaces:** `ncc ai voice status|say|listen|transcribe` (cli-registry „ai"-Domain + cli.py-Dispatch), User-Service `ncc-voice` (voice.nix; default.target/graphical-session, Restart=on-failure), Doku usage/cli/architecture/surfaces.
+  - **Tests:** `tests/ncc-assistant/voice/` — Bridge-Routing/-Fehlercontainment (Owner-Kommando wörtlich beim Harness), Wakeword-`Model.reset()`-Regression, Audio-Geometrie, Config-Ketten, STT/TTS-Builders; die alte `voice-control`-Gate-Zeile in run-gates.sh entfällt (pytest-Gate `ncc-assistant-python` deckt den Unterordner ab).
+- Gate: tests/run-gates.sh → exit 0 (dieser Commit). Host-Monolith: `systemConfig.modules.specialized.voice-control` → `ncc-assistant.voice` (Snippet beim Owner; ohne Patch bleibt das alte Modul inert).
+- Manual test (owner): Deploy + `ncc ai voice status` (Harness qwen verfügbar) → „Hey Jarvis" → „machen Terminal bitte Sleep 20M und Systemctl suspend danach" muss über den Qwen-Harness ausgeführt + vorgelesen werden.
+- Follow-up: Host-Desktop-Prüfen, ob noch Hotkey/Binder auf die alte `ncc voice`-CLI zeigen; GUI-/Companion-Eintrag für Voice optional; openwakeword-Trainings-UX.
+
 ## 2026-12-22 21:11 UTC — `voice-control/owner-wunsch` — BAU-WELLE: Modul voice-control (Idee #10, Owner-Greenlight „bau voice-control")
 - Role: builder
 - Anlass: Owner-Greenlight 2026-12-22 auf Idee #10 in `module-ideas.md` (Owner-Wunsch-Sektion C, weiter oben am selben Tag dokumentiert: Wake-Word einstellbar/trainierbar, DE, Aktion-Beispiele „starte WoW", „Timer 1 Stunde").

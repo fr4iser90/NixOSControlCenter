@@ -28,7 +28,7 @@ in
             category = "specialized";
             script = "${pkg.nccAssistant}/bin/ncc-assistant";
             arguments = [
-              "gui" "chat" "cli" "mcp"
+              "gui" "chat" "cli" "mcp" "voice"
               "tool" "tools"
               "agent" "jobs"
               "presence"
@@ -65,6 +65,12 @@ in
               Tools:
                 ncc ai tools
                 ncc ai tool NAME
+
+              Voice:
+                ncc ai voice status                 Daemon-, Gateway- und Agent-Status
+                ncc ai voice say TEXT               Text per TTS vorlesen
+                ncc ai voice listen                 Aufnahme → Transkript → Agent → Antwort
+                ncc ai voice transcribe             nur Aufnahme → Transkript
 
               Other:
                 ncc ai presence status|pause|resume

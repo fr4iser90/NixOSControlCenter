@@ -1,8 +1,10 @@
 """Runtime configuration for the voice daemon/CLI — resolved from environment.
 
-The Nix wrappers inject ``NCC_VOICE_*`` variables (endpoint, key file, actions
-JSON, …). Gateway endpoint/key defaults fall back to the ncc-assistant module
-values (``NCC_ASSISTANT_*``), so the ai.fr4iser.com gateway is configured once.
+The NCC wrappers inject ``NCC_VOICE_*`` variables (mic/VAD/wake-word, STT/TTS,
+agent harness). Voice is a feature of ncc-assistant: gateway endpoint/key fall
+back to the assistant's own ``NCC_ASSISTANT_*`` values (same wrapper bakes
+both), so the ai.fr4iser.com gateway is configured exactly once.
+
 Key resolution mirrors ncc-assistant ``core/store/config.py``:
 
     NCC_VOICE_API_KEY → NCC_ASSISTANT_API_KEY → OPENAI_API_KEY
@@ -13,26 +15,18 @@ Stdlib only.
 
 from __future__ import annotations
 
-import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
 
-# OpenWakeWord detection threshold default; option wakeWord.sensitivity.
+# OpenWakeWord detection threshold default; option voice.wakeWord.sensitivity.
 DEFAULT_SENSITIVITY = 0.5
 
-# Hard cap for parsed timer durations (30 days) — a voice typo must not be able
-# to schedule a unit for a year.
-MAX_TIMER_SECONDS = 30 * 24 * 3600
-
-# Default paths for built-in action binaries; the Nix wrapper bakes absolute
-# store paths (user units have a minimal PATH — no relying on lookup).
+# The one binary the voice front-end itself needs (TTS playback). Everything
+# else is the agent harness's domain. The Nix wrapper bakes an absolute store
+# path (user units have a minimal PATH — no relying on lookup).
 DEFAULT_BIN_DIRS = {
-    "notify_send": "notify-send",
-    "wpctl": "wpctl",
-    "systemd_run": "systemd-run",
-    "systemctl": "systemctl",
     "pw_play": "pw-play",
 }
 
@@ -85,34 +79,10 @@ def _load_api_key(environ: dict[str, str]) -> str | None:
     )
     if key:
         return key
-    key_file = _first_env(environ, "NCC_VOICE_API_KEY_FILE", "NCC_ASSISTANT_API_KEY_FILE")
+    key_file = _first_env(
+        environ, "NCC_VOICE_API_KEY_FILE", "NCC_ASSISTANT_API_KEY_FILE"
+    )
     return _read_key_file(key_file)
-
-
-@dataclass(frozen=True)
-class Action:
-    """One allowlisted voice action — argv is declarative, voice text never enters it."""
-
-    name: str
-    phrases: list[str]
-    argv: list[str]
-    description: str = ""
-
-    @classmethod
-    def from_dict(cls, raw: dict) -> "Action":
-        name = str(raw.get("name") or "").strip()
-        phrases = [str(p) for p in (raw.get("phrases") or []) if str(p).strip()]
-        argv = [str(a) for a in (raw.get("argv") or [])]
-        if not name or not phrases or not argv:
-            raise ValueError(
-                f"action {name or '(unnamed)'}: name, phrases (non-empty) and argv (non-empty) required"
-            )
-        return cls(
-            name=name,
-            phrases=phrases,
-            argv=argv,
-            description=str(raw.get("description") or ""),
-        )
 
 
 @dataclass(frozen=True)
@@ -129,8 +99,6 @@ class VoiceConfig:
     tts_path: str
     tts_response_format: str | None
     tts_playback: str
-    actions_file: str | None
-    actions: list[Action] = field(default_factory=list)
     wake_word_engine: str = "ptt"
     wake_word_model: str = "hey_jarvis"
     wake_word_model_file: str | None = None
@@ -139,6 +107,8 @@ class VoiceConfig:
     vad_silence_ms: int = 800
     vad_max_seconds: int = 15
     socket_path: str = ""
+    #: Agent harness for voice turns (native/qwen/dsh); None = assistant default.
+    agent_harness: str | None = None
     bins: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_BIN_DIRS))
 
     @property
@@ -162,7 +132,10 @@ class VoiceConfig:
     def from_env(cls, environ: dict[str, str] | None = None) -> "VoiceConfig":
         env = environ if environ is not None else dict(os.environ)
 
-        endpoint_raw = _first_env(env, "NCC_VOICE_ENDPOINT") or "http://localhost:11434/v1"
+        endpoint_raw = (
+            _first_env(env, "NCC_VOICE_ENDPOINT", "NCC_ASSISTANT_ENDPOINT")
+            or "http://localhost:11434/v1"
+        )
         endpoint = normalize_endpoint(endpoint_raw)
 
         language = _first_env(env, "NCC_VOICE_LANGUAGE") or "de"
@@ -177,11 +150,12 @@ class VoiceConfig:
 
         engine = (_first_env(env, "NCC_VOICE_WAKEWORD_ENGINE") or "ptt").lower()
         if engine not in ("ptt", "openwakeword"):
-            raise ValueError(f"NCC_VOICE_WAKEWORD_ENGINE: {engine!r} — erlaubt: ptt, openwakeword")
-        sensitivity = float(_first_env(env, "NCC_VOICE_WAKEWORD_SENSITIVITY") or str(DEFAULT_SENSITIVITY))
-
-        actions_file = _first_env(env, "NCC_VOICE_ACTIONS_FILE")
-        actions = load_actions(actions_file) if actions_file else []
+            raise ValueError(
+                f"NCC_VOICE_WAKEWORD_ENGINE: {engine!r} — erlaubt: ptt, openwakeword"
+            )
+        sensitivity = float(
+            _first_env(env, "NCC_VOICE_WAKEWORD_SENSITIVITY") or str(DEFAULT_SENSITIVITY)
+        )
 
         bins = {}
         for name, default in DEFAULT_BIN_DIRS.items():
@@ -193,7 +167,9 @@ class VoiceConfig:
         return cls(
             endpoint=endpoint,
             api_key=_load_api_key(env),
-            api_header_name=_first_env(env, "NCC_VOICE_API_HEADER_NAME", "NCC_ASSISTANT_API_HEADER_NAME"),
+            api_header_name=_first_env(
+                env, "NCC_VOICE_API_HEADER_NAME", "NCC_ASSISTANT_API_HEADER_NAME"
+            ),
             language=language,
             stt_model=stt_model,
             stt_path=stt_path,
@@ -203,8 +179,6 @@ class VoiceConfig:
             tts_path=tts_path,
             tts_response_format=tts_response_format,
             tts_playback=tts_playback,
-            actions_file=actions_file,
-            actions=actions,
             wake_word_engine=engine,
             wake_word_model=_first_env(env, "NCC_VOICE_WAKEWORD_MODEL") or "hey_jarvis",
             wake_word_model_file=_first_env(env, "NCC_VOICE_WAKEWORD_MODEL_FILE"),
@@ -213,6 +187,7 @@ class VoiceConfig:
             vad_silence_ms=int(_first_env(env, "NCC_VOICE_VAD_SILENCE_MS") or "800"),
             vad_max_seconds=int(_first_env(env, "NCC_VOICE_VAD_MAX_SECONDS") or "15"),
             socket_path=socket_path,
+            agent_harness=_first_env(env, "NCC_VOICE_AGENT_HARNESS"),
             bins=bins,
         )
 
@@ -222,17 +197,3 @@ def _default_socket_path() -> str:
     if xdg:
         return str(Path(xdg) / "ncc-voice.sock")
     return f"/run/user/{os.getuid()}/ncc-voice.sock"
-
-
-def load_actions(path: str) -> list[Action]:
-    """Read + validate the declarative actions JSON baked by the Nix module."""
-    p = Path(path)
-    if not p.is_file():
-        return []
-    try:
-        raw = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError(f"actions file {path} unreadable: {exc}") from exc
-    if not isinstance(raw, list):
-        raise ValueError(f"actions file {path}: expected a JSON list")
-    return [Action.from_dict(item) for item in raw if isinstance(item, dict)]

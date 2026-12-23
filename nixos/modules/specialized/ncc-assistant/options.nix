@@ -738,6 +738,165 @@ in
       };
     };
 
+    # Voice control — the voice feature lives in the assistant: mic/wake-word →
+    # STT → agent runtime (harness) → TTS. The agent IS the brain; there is no
+    # separate intent engine (the standalone voice-control module was folded in
+    # here 2026-12-23, Owner directive). Gateway endpoint/key are the assistant's
+    # own (endpoint/apiKeyFile/apiHeaderName) — nothing to inherit.
+    voice = mkOption {
+      type = types.submodule {
+        options = {
+          enable = mkEnableOption "NCC voice control (wake word / push-to-talk → STT → assistant agent → TTS)";
+
+          language = mkOption {
+            type = types.str;
+            default = "de";
+            description = "STT language hint sent to the gateway (whisper language code).";
+            example = "de";
+          };
+
+          stt = {
+            model = mkOption {
+              type = types.str;
+              default = "stt";
+              description = "Gateway model id for transcription (the ai.fr4iser.com key mirrors 'stt').";
+            };
+            path = mkOption {
+              type = types.str;
+              default = "/audio/transcriptions";
+              description = "Path appended to the endpoint base for the transcription request.";
+            };
+            timeout = mkOption {
+              type = types.ints.positive;
+              default = 30;
+              description = "Request timeout in seconds (also used for TTS).";
+            };
+          };
+
+          tts = {
+            model = mkOption {
+              type = types.str;
+              default = "tts";
+              description = "Gateway model id for speech synthesis.";
+              # Measured against ai.fr4iser.com 2026-12-23: a piper-backed
+              # gateway knows the VOICE NAME as the model id — `model=tts`
+              # answers 404 unknown_model, `model=de_DE-kerstin-low` 200.
+              example = "de_DE-kerstin-low";
+            };
+            voice = mkOption {
+              type = types.str;
+              default = "de_DE-kerstin-low";
+              description = "Voice id passed to the gateway (piper voices are mirrored by the key).";
+              example = "de_DE-thorsten-high";
+            };
+            path = mkOption {
+              type = types.str;
+              default = "/audio/speech";
+              description = "Path appended to the endpoint base for the speech request.";
+            };
+            responseFormat = mkOption {
+              type = types.nullOr (types.enum [ "wav" "pcm" "mp3" "opus" "flac" ]);
+              default = null;
+              description = "Optional response_format for the speech request (null = gateway default).";
+            };
+            playback = mkOption {
+              type = types.str;
+              default = "pw-play";
+              description = "Player used for local audio output (argv, no shell).";
+            };
+          };
+
+          wakeWord = {
+            engine = mkOption {
+              type = types.enum [ "ptt" "openwakeword" ];
+              default = "ptt";
+              description = ''
+                Trigger engine. ptt: the daemon serves a Unix socket that
+                `ncc ai voice listen` (or any hotkey bound to it) triggers —
+                reliable, zero always-on listening. openwakeword: always-on
+                microphone detection (needs the model file or a first-run
+                download of the pretrained model).
+              '';
+            };
+            model = mkOption {
+              type = types.str;
+              default = "hey_jarvis";
+              description = "Pretrained openWakeWord model name used for the first-run cache download.";
+            };
+            modelFile = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+              description = ''
+                Path to a .onnx wake-word model (own trained model or a manual
+                download). Upstream ships no models in the package, so this is
+                the reproducible way; null falls back to the pretrained cache
+                download.
+              '';
+            };
+            sensitivity = mkOption {
+              type = types.float;
+              default = 0.5;
+              description = "Detection threshold (0..1); lower fires more easily.";
+            };
+          };
+
+          vad = {
+            aggressiveness = mkOption {
+              type = types.ints.between 0 3;
+              default = 2;
+              description = "webrtcvad aggressiveness (0 = permissive, 3 = strict).";
+            };
+            silenceMs = mkOption {
+              type = types.ints.positive;
+              default = 800;
+              description = "Recording stops after this much trailing silence.";
+            };
+            maxSeconds = mkOption {
+              type = types.ints.positive;
+              default = 15;
+              description = "Hard cap for one recording.";
+            };
+          };
+
+          agent = {
+            harness = mkOption {
+              type = types.nullOr (types.enum [ "native" "qwen" "dsh" "auto" ]);
+              default = null;
+              description = ''
+                Harness for voice turns. null = the assistant default
+                (agent.harness / coding auto). "qwen" = Qwen Code drives the
+                computer for every voice command.
+              '';
+              example = "qwen";
+            };
+            qwenBin = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+              description = ''
+                Path to the qwen binary for the voice service (exported as
+                NCC_ASSISTANT_QWEN_BIN). User units have a minimal PATH, so a
+                user-installed qwen is invisible to the daemon unless given
+                here (or baked into the system via the harness nix file).
+              '';
+            };
+          };
+
+          extraPackages = mkOption {
+            type = types.listOf types.package;
+            default = [ ];
+            description = "Extra packages whose bin/ joins the daemon PATH.";
+          };
+        };
+      };
+      default = { };
+      description = ''
+        Voice control feature — wake word / push-to-talk → gateway STT →
+        assistant agent runtime (harness) → gateway TTS. Folded in from the
+        former standalone voice-control module (2026-12-23, Owner directive:
+        voice belongs to ncc-assistant, the Qwen Code harness steers).
+      '';
+    };
+
     # Multi-host profiles
     profiles = mkOption {
       type = types.attrsOf profileModule;

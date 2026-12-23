@@ -33,11 +33,13 @@ FAIL=0
 # Importable packages of the assistant (Soll-Baum, doc/layout.md). ncc_gui is staged into the
 # same site root by package.nix, so it belongs to the collision surface even though the
 # gui-engine owns it.
-IMPORTABLE=$'cli\ncompanion\ncore\nharness\nplugins\ntray\nwidgets\nwindow'
+# `voice` is a planned package since 2026-12-23: voice control folded into
+# ncc-assistant (Owner directive) — the wrappers reach it via `python -m cli voice`.
+IMPORTABLE=$'cli\ncompanion\ncore\nharness\nplugins\ntray\nvoice\nwidgets\nwindow'
 SITE_SUBPATH="lib/ncc-assistant"
 # `$out` top level: the site root plus the three data/doc payloads.
 EXPECTED_STAGED=$'AI_KNOWLEDGE.md\ndata\nknowledge\nlib'
-EXPECTED_SITE=$'cli\ncompanion\ncore\nharness\nncc_gui\nplugins\ntray\nwidgets\nwindow'
+EXPECTED_SITE=$'cli\ncompanion\ncore\nharness\nncc_gui\nplugins\ntray\nvoice\nwidgets\nwindow'
 EXPECTED_DATA=$'agents\neval\nmcp\nprompts'
 
 pass() { echo "  PASS: $*"; }

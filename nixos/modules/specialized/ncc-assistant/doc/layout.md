@@ -27,6 +27,7 @@ this file is about where their **code** lives.
 | `cli/` | the single entrypoint (`python -m cli`) | yes |
 | `harness/` | coding-harness adapters (native / qwen / dsh) | yes |
 | `plugins/` | feature plugins (`doomscroll/`, `morning_brief/`) | yes |
+| `voice/` | voice front-end: wake word/PTT → STT → agent bridge → TTS (`ncc ai voice`, service `ncc-voice`; folded in from the former `specialized/voice-control` module, 2026-12-23) | yes |
 
 Four Qt surfaces, not one. That split is **measured, not stylistic**: `pages`, `templates`,
 and `providers` hang off both the window and the companion at the same time, so `widgets/` is
@@ -95,7 +96,7 @@ witness tests exist for (`tests/ncc-assistant/test_catalog_loaders_v1.py`).
 `package.nix` builds `appRoot` (`ncc-assistant-src`) as the only PYTHONPATH entry:
 
 ```
-$out/lib/ncc-assistant/{cli,companion,core,harness,plugins,tray,widgets,window}
+$out/lib/ncc-assistant/{cli,companion,core,harness,plugins,tray,voice,widgets,window}
 $out/lib/ncc-assistant/ncc_gui        # from gui-engine.src
 $out/data                             # catalogs, NOT on PYTHONPATH
 $out/knowledge                        # built from <module>/ai/ packs — see below
@@ -108,7 +109,8 @@ time from the discovered `ai/` packs of every module
 `ai/skills/` here and `data/prompts/skills/` at runtime.
 
 Every wrapper binds the same entrypoint — `python -m cli` (+ `mcp` / `tray` / `companion` for
-the dedicated binaries).
+the dedicated binaries; voice: `python -m cli voice …` and `python -m cli voice daemon` for
+the `ncc-voice` service).
 
 ### GUI payload contract
 

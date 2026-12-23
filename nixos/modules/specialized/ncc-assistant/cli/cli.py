@@ -1633,6 +1633,13 @@ def main(argv: list[str] | None = None) -> int:
     harness_probe = harness_sub.add_parser("probe", help="Probe one harness")
     harness_probe.add_argument("name", choices=["native", "qwen", "dsh"])
 
+    voice_p = sub.add_parser("voice", help="Voice control (wake word → STT → agent → TTS)")
+    voice_p.add_argument(
+        "voice_args",
+        nargs=argparse.REMAINDER,
+        help="status | say TEXT | listen | transcribe",
+    )
+
     jobs_p = sub.add_parser("jobs", help="Job management")
     jobs_sub = jobs_p.add_subparsers(dest="jobs_cmd")
     jobs_list = jobs_sub.add_parser("list", help="List jobs")
@@ -2249,6 +2256,19 @@ def main(argv: list[str] | None = None) -> int:
             mark = "OK" if info.available else "--"
             print_info(f"[{mark}] {info.name:8}  {info.detail}")
         return 0
+
+    if command == "voice":
+        rest = [a for a in (args.voice_args or []) if a != "--"]
+        if rest and rest[0] == "daemon":
+            # Service entrypoint (ncc-voice-daemon wrapper → systemd user unit).
+            # The layout gate requires every wrapper to bind the one entrypoint
+            # (`python -m cli`), so the daemon is reachable as `voice daemon`.
+            from voice.daemon import main as daemon_main
+
+            return daemon_main()
+        from voice.cli import main as voice_main
+
+        return voice_main(rest)
 
     if command == "watchdog":
         return _cmd_watchdog(args)

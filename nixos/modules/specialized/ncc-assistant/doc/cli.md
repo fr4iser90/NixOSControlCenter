@@ -9,6 +9,7 @@
 | Command | Purpose | Dry-run | Needs root |
 |---------|---------|---------|------------|
 | `ncc ai` | GUI / chat / MCP / agent / tools (Nix wrapper → Python) | agent `--dry-run` | no |
+| `ncc ai voice` | Voice control: `status` / `say TEXT` / `listen` / `transcribe` | — | no |
 | `ncc-assistant-config` | Read/write/validate module config fragments | N/A | write: elevates |
 
 ## Output contract

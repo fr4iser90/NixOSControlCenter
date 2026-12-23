@@ -36,6 +36,10 @@ let
     cp -r ${./tray} $out/lib/ncc-assistant/tray
     cp -r ${./widgets} $out/lib/ncc-assistant/widgets
     cp -r ${./window} $out/lib/ncc-assistant/window
+    cp -r ${./voice} $out/lib/ncc-assistant/voice
+    # __pycache__/*.pyc never ride into the store (a path value copies
+    # everything; .gitignore is not consulted).
+    find $out/lib/ncc-assistant/voice \( -name '__pycache__' -o -name '*.pyc' \) -exec rm -rf {} + 2>/dev/null || true
     cp -r ${guiEngine.src}/ncc_gui $out/lib/ncc-assistant/ncc_gui
     cp -r ${./data} $out/data
     # Knowledge = ONLY discovered <module>/ai/ packs. Module inventory is live via ncc.
@@ -51,11 +55,92 @@ let
     } > $out/AI_KNOWLEDGE.md
   '';
 
-  pythonEnv = pkgs.python3.withPackages (ps: with ps; [
-    mcp
-    httpx
-    pyside6
-  ]);
+  # Voice front-end (voice feature): mic/VAD/wake-word deps join the assistant
+  # env when the feature is on. openwakeword is not in nixpkgs (measured
+  # 2026-12) — v0.6.0 builds from GitHub with the ONNX inference path
+  # (tflite-runtime sed'd out of setup.py). The ONNX feature models ship in
+  # neither the GitHub tarball nor the 60 KB PyPI wheel, but AudioFeatures(onnx)
+  # resolves them package-relative — and the store is read-only, so the runtime
+  # download_models() cannot fix it there. Bake the official release-v0.5.1
+  # assets in (hash-pinned; Model-init + predict verified 2026-12-23). Wake-word
+  # models still come from voice.wakeWord.modelFile or the runtime download
+  # into the user cache on first run.
+  voiceEnabled = cfg.voice.enable or false;
+  voiceOnnxEngine =
+    voiceEnabled && ((cfg.voice.wakeWord.engine or "ptt") == "openwakeword");
+
+  owwFeatureModels = {
+    melspectrogram = pkgs.fetchurl {
+      url = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/melspectrogram.onnx";
+      hash = "sha256-uisOD4t7h1NposicsTNg/1O6xDbyiVzO2fR5+mXrF28=";
+    };
+    embedding = pkgs.fetchurl {
+      url = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/embedding_model.onnx";
+      hash = "sha256-cNFkKQwdCV0dTuFJvF4AVDJQpzFrWfMdBWz/e9MHXB8=";
+    };
+  };
+
+  openwakewordPkg = pythonEnv.pkgs.buildPythonPackage rec {
+    pname = "openwakeword";
+    version = "0.6.0";
+    format = "pyproject";
+
+    src = pkgs.fetchFromGitHub {
+      owner = "dscripka";
+      repo = "openWakeWord";
+      rev = "v0.6.0";
+      hash = "sha256-QsXV9REAHdP0Y0fVZuU+Gt9+gcPMB60bc3DOMDYuaDM=";
+    };
+
+    nativeBuildInputs = [
+      pythonEnv.pkgs.setuptools
+      pythonEnv.pkgs.wheel
+    ];
+
+    postPatch = ''
+      sed -i "/tflite-runtime/d" setup.py
+    '';
+
+    # setuptools wheels only carry .py files (no package_data for .onnx), so
+    # copying into the source tree in postPatch never reaches the install —
+    # the feature models must land in site-packages after the wheel install.
+    postInstall = ''
+      sp=$(find "$out" -maxdepth 5 -type d -path "*site-packages/openwakeword" | head -1)
+      test -n "$sp"
+      mkdir -p "$sp/resources/models"
+      cp ${owwFeatureModels.melspectrogram} "$sp/resources/models/melspectrogram.onnx"
+      cp ${owwFeatureModels.embedding} "$sp/resources/models/embedding_model.onnx"
+    '';
+
+    propagatedBuildInputs = [
+      pythonEnv.pkgs.onnxruntime
+      pythonEnv.pkgs.numpy
+      pythonEnv.pkgs.scipy
+      pythonEnv.pkgs.scikit-learn
+      pythonEnv.pkgs.requests
+      pythonEnv.pkgs.tqdm
+    ];
+
+    doCheck = false;
+    pythonImportsCheck = [ "openwakeword" ];
+
+    meta = {
+      description = "openWakeWord wake-word detection (ONNX path)";
+      license = pkgs.lib.licenses.asl20;
+      platforms = pkgs.lib.platforms.linux;
+    };
+  };
+
+  pythonEnv = pkgs.python3.withPackages (ps:
+    with ps;
+    [
+      mcp
+      httpx
+      pyside6
+    ]
+    ++ lib.optionals voiceEnabled [ sounddevice webrtcvad ]
+    ++ lib.optionals voiceOnnxEngine [ openwakewordPkg ]
+  );
 
   configHelper = pkgs.writeShellScriptBin "ncc-assistant-config" ''
     set -euo pipefail
@@ -352,6 +437,68 @@ let
     exec ${pythonEnv}/bin/python -m cli companion
   '';
 
+  # Voice front-end wrappers — envExports already provides the assistant env
+  # (gateway endpoint/key, harness selection, PYTHONPATH to the staged tree);
+  # the voice lines add the front-end config and absolute tool paths (user
+  # units have a minimal PATH). The gateway endpoint/key are native here: no
+  # getModuleConfig inheritance, voice IS part of the assistant.
+  voiceToolPath = lib.makeBinPath ([ pkgs.pipewire ] ++ cfg.voice.extraPackages);
+
+  voiceEnvLines =
+    lib.concatStringsSep "\n"
+      (
+        [
+          ''export NCC_VOICE_LANGUAGE="${cfg.voice.language}"''
+          ''export NCC_VOICE_STT_MODEL="${cfg.voice.stt.model}"''
+          ''export NCC_VOICE_STT_PATH="${cfg.voice.stt.path}"''
+          ''export NCC_VOICE_STT_TIMEOUT="${toString cfg.voice.stt.timeout}"''
+          ''export NCC_VOICE_TTS_MODEL="${cfg.voice.tts.model}"''
+          ''export NCC_VOICE_TTS_VOICE="${cfg.voice.tts.voice}"''
+          ''export NCC_VOICE_TTS_PATH="${cfg.voice.tts.path}"''
+          ''export NCC_VOICE_TTS_PLAYBACK="${cfg.voice.tts.playback}"''
+          ''export NCC_VOICE_WAKEWORD_ENGINE="${cfg.voice.wakeWord.engine}"''
+          ''export NCC_VOICE_WAKEWORD_MODEL="${cfg.voice.wakeWord.model}"''
+          ''export NCC_VOICE_WAKEWORD_SENSITIVITY="${toString cfg.voice.wakeWord.sensitivity}"''
+          ''export NCC_VOICE_VAD_AGGRESSIVENESS="${toString cfg.voice.vad.aggressiveness}"''
+          ''export NCC_VOICE_VAD_SILENCE_MS="${toString cfg.voice.vad.silenceMs}"''
+          ''export NCC_VOICE_VAD_MAX_SECONDS="${toString cfg.voice.vad.maxSeconds}"''
+          ''export NCC_VOICE_BIN_PW_PLAY="${lib.getExe' pkgs.pipewire "pw-play"}"''
+          ''export PATH="${voiceToolPath}:''${PATH}"''
+        ]
+        ++ lib.optionals ((cfg.voice.agent.harness or null) != null) [
+          ''export NCC_VOICE_AGENT_HARNESS="${cfg.voice.agent.harness}"''
+        ]
+        ++ lib.optionals ((cfg.voice.agent.qwenBin or null) != null) [
+          ''export NCC_ASSISTANT_QWEN_BIN="${cfg.voice.agent.qwenBin}"''
+        ]
+        ++ lib.optionals ((cfg.voice.wakeWord.modelFile or null) != null) [
+          ''export NCC_VOICE_WAKEWORD_MODEL_FILE="${cfg.voice.wakeWord.modelFile}"''
+        ]
+        ++ lib.optionals ((cfg.voice.tts.responseFormat or null) != null) [
+          ''export NCC_VOICE_TTS_RESPONSE_FORMAT="${cfg.voice.tts.responseFormat}"''
+        ]
+      );
+
+  # Both wrappers bind the ONE entrypoint (`python -m cli`, layout gate check 7):
+  # `cli` dispatches `voice` into voice/cli.py, and `voice daemon` is the
+  # systemd service entry into voice/daemon.py.
+  nccVoice = pkgs.writeShellScriptBin "ncc-voice" ''
+    set -euo pipefail
+    ${envExports}
+    ${voiceEnvLines}
+    exec ${pythonEnv}/bin/python -m cli voice "$@"
+  '';
+
+  nccVoiceDaemon = pkgs.writeShellScriptBin "ncc-voice-daemon" ''
+    set -euo pipefail
+    ${envExports}
+    ${voiceEnvLines}
+    # The wake-word loop and agent notifications need the session bus; the
+    # user manager exports XDG_RUNTIME_DIR but not always the dbus address.
+    export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=''${XDG_RUNTIME_DIR}/bus}"
+    exec ${pythonEnv}/bin/python -m cli voice daemon
+  '';
+
   # Timed domain sinkhole (nft). Needs root (pkexec/sudo). Domains only — not /shorts/ paths.
   nccFocusNetblock = pkgs.writeShellScriptBin "ncc-focus-netblock" ''
     set -euo pipefail
@@ -569,8 +716,10 @@ let
   };
 in
 {
-  inherit appRoot configHelper nccAssistant nccAssistantMcp nccAssistantTray nccAssistantCompanion nccFocusNetblock nccFocusNetblockPolkitPolicy pythonEnv desktopItem envExports envFile;
-  packages = [ nccAssistant nccAssistantMcp nccAssistantTray nccAssistantCompanion nccFocusNetblock configHelper desktopItem ];
+  inherit appRoot configHelper nccAssistant nccAssistantMcp nccAssistantTray nccAssistantCompanion nccVoice nccVoiceDaemon nccFocusNetblock nccFocusNetblockPolkitPolicy pythonEnv desktopItem envExports envFile;
+  packages =
+    [ nccAssistant nccAssistantMcp nccAssistantTray nccAssistantCompanion nccFocusNetblock configHelper desktopItem ]
+    ++ lib.optionals voiceEnabled [ nccVoice nccVoiceDaemon ];
 
   # Python payload the `ai` GUI page needs (cli-registry registerGuiPython). gui-engine
   # stages this directory's children and exports guiEnv — it must never learn that the

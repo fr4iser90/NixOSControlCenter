@@ -464,8 +464,46 @@ ncc-assistant agent run --goal "Check system health" --dry-run
 ncc-assistant agent run --workflow health-report
 ```
 
-Profiles: `read-only` (default), `config-writer`, `ops`  
+Profiles: `read-only` (default), `config-writer`, `ops`
 Aliases: `cautious` → config-writer, `autonomous` → ops
+
+## Voice (wake word → agent → TTS)
+
+Voice is a feature of this module — the agent runtime is the brain, there is
+no separate intent engine (the standalone `voice-control` module was folded
+in 2026-12-23; its rule engine/allowlist is deleted). Enable + wire:
+
+```nix
+systemConfig.modules.specialized.ncc-assistant = {
+  enable = true;
+  voice = {
+    enable = true;
+    wakeWord.engine = "openwakeword"; # or "ptt" (socket-only trigger)
+    wakeWord.model = "hey_jarvis";    # cached under ~/.cache/ncc-voice/models/
+    agent.harness = "qwen";           # null = assistant default resolution
+    # Piper-backed gateways know the voice name as the model id:
+    tts.model = "de_DE-kerstin-low";  # model="tts" would answer 404 there
+  };
+};
+```
+
+Gateway STT/TTS use the assistant's own endpoint/key (env chain
+`NCC_VOICE_*` → `NCC_ASSISTANT_*` → `OPENAI_API_KEY`, key file included) —
+the gateway is configured exactly once for chat, agent and voice.
+
+```bash
+ncc ai voice status      # daemon, gateway and agent-harness availability
+ncc ai voice say TEXT    # read text aloud via TTS
+ncc ai voice listen      # record → transcript → agent → spoken reply
+ncc ai voice transcribe  # record → transcript only (no agent)
+```
+
+The user service `ncc-voice` (wanted by `default.target`, after
+graphical-session) runs the wake-word/PTT daemon. A spoken multi-action
+command like „machen Terminal bitte Sleep 20M und Systemctl suspend danach"
+reaches the harness verbatim and executes like
+`ncc ai agent run --harness qwen` — the host's grant/confirm ceilings apply
+unchanged (see „Permission ladder"); voice never gets a path around them.
 
 ## Templates / secrets / workspaces
 

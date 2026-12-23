@@ -16,6 +16,7 @@ If a label conflicts with this file, **this file wins**.
 | **Workspace** | Local git root (★ active scopes digests / defaults) | Registry under Settings / Companion |
 | **Secret** | Named credential (token) | Bound into MCP / params — never into prompts |
 | **GitHub Agent** | Fleet board + multi-day campaign (act-safe stubs, autopilot) | Companion **GitHub** → Start / Act / Tick / Rights; CLI `ncc ai github-agent` |
+| **Voice** | Wake word / PTT → STT → agent → TTS (module feature, not a separate module) | `ncc ai voice status\|say\|listen\|transcribe`; user service `ncc-voice` |
 
 There is **no Daily board**. Status briefing is the workflow **`workspace-brief`**, run once or via Cron.  
 **GitHub Agent** is a separate rail board (`github-agent/snapshot.json`), not a Daily board.

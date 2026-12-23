@@ -20,8 +20,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 MODULE_ROOT = (
-    Path(__file__).resolve().parents[2]
-    / "nixos/modules/specialized/voice-control"
+    Path(__file__).resolve().parents[3]
+    / "nixos/modules/specialized/ncc-assistant"
 )
 if str(MODULE_ROOT) not in sys.path:
     sys.path.insert(0, str(MODULE_ROOT))
@@ -111,7 +111,6 @@ def _make_cfg(model_file: Path, sensitivity: float = 0.5) -> VoiceConfig:
         tts_path="/audio/speech",
         tts_response_format=None,
         tts_playback="pw-play",
-        actions_file=None,
         wake_word_engine="openwakeword",
         wake_word_model="hey_jarvis",
         wake_word_model_file=str(model_file),

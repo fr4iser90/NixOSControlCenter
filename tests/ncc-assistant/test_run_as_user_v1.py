@@ -244,6 +244,9 @@ def host(run_as_user: str = "null", schedules: str = "{ nightly = %s; }" % sched
     runAsUser = {run_as_user};
     schedules = {schedules};
   }};
+  # package.nix reads cfg.voice unguarded (voiceEnabled = cfg.voice.enable or false),
+  # so the stub carries the submodule default like sched() carries the schedule ones.
+  voice = {{ enable = false; }};
 }}"""
 
 

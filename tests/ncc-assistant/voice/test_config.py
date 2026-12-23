@@ -1,8 +1,7 @@
-"""Unit tests for voice-control config resolution (env chain, actions JSON)."""
+"""Unit tests for voice config resolution (env chain, key fallback, agent harness)."""
 
 from __future__ import annotations
 
-import json
 import os
 import sys
 import tempfile
@@ -11,14 +10,13 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 MODULE_ROOT = (
-    Path(__file__).resolve().parents[2]
-    / "nixos/modules/specialized/voice-control"
+    Path(__file__).resolve().parents[3]
+    / "nixos/modules/specialized/ncc-assistant"
 )
 sys.path.insert(0, str(MODULE_ROOT))
 
 from voice.config import (  # noqa: E402
     VoiceConfig,
-    load_actions,
     mask_key,
     normalize_endpoint,
 )
@@ -47,6 +45,10 @@ class EndpointTests(unittest.TestCase):
             "https://example.com/gateway",
         )
 
+    def test_falls_back_to_assistant_endpoint(self):
+        cfg = VoiceConfig.from_env({"NCC_ASSISTANT_ENDPOINT": "https://gw.example.com"})
+        self.assertEqual(cfg.endpoint, "https://gw.example.com/v1")
+
 
 class MaskTests(unittest.TestCase):
     def test_long_key_masked(self):
@@ -65,9 +67,9 @@ class FromEnvTests(unittest.TestCase):
         self.assertEqual(cfg.endpoint, "http://localhost:11434/v1")
         self.assertEqual(cfg.language, "de")
         self.assertEqual(cfg.wake_word_engine, "ptt")
+        self.assertIsNone(cfg.agent_harness)
         self.assertEqual(cfg.stt_url, "http://localhost:11434/v1/audio/transcriptions")
         self.assertEqual(cfg.tts_url, "http://localhost:11434/v1/audio/speech")
-        self.assertEqual(cfg.actions, [])
 
     def test_key_chain_priority(self):
         cfg = VoiceConfig.from_env(
@@ -121,57 +123,9 @@ class FromEnvTests(unittest.TestCase):
         cfg = VoiceConfig.from_env({"NCC_ASSISTANT_API_HEADER_NAME": "X-Gateway-Key"})
         self.assertEqual(cfg.api_header_name, "X-Gateway-Key")
 
-
-class ActionsFileTests(unittest.TestCase):
-    def _write(self, payload) -> str:
-        handle = tempfile.NamedTemporaryFile(
-            "w", suffix=".json", delete=False
-        )
-        if isinstance(payload, str):
-            handle.write(payload)
-        else:
-            json.dump(payload, handle)
-        handle.close()
-        return handle.name
-
-    def test_load_valid(self):
-        path = self._write(
-            [{"name": "wow", "phrases": ["wow"], "argv": ["steam", "x"], "description": ""}]
-        )
-        try:
-            actions = load_actions(path)
-            self.assertEqual(len(actions), 1)
-            self.assertEqual(actions[0].name, "wow")
-            self.assertEqual(actions[0].argv, ["steam", "x"])
-        finally:
-            os.unlink(path)
-
-    def test_missing_file_is_empty(self):
-        self.assertEqual(load_actions("/nonexistent/ncc-voice-actions.json"), [])
-
-    def test_invalid_json_rejected(self):
-        path = self._write("{not json")
-        try:
-            with self.assertRaises(ValueError):
-                load_actions(path)
-        finally:
-            os.unlink(path)
-
-    def test_non_list_rejected(self):
-        path = self._write({"name": "wow"})
-        try:
-            with self.assertRaises(ValueError):
-                load_actions(path)
-        finally:
-            os.unlink(path)
-
-    def test_incomplete_action_rejected(self):
-        path = self._write([{"name": "x", "phrases": [], "argv": ["y"]}])
-        try:
-            with self.assertRaises(ValueError):
-                load_actions(path)
-        finally:
-            os.unlink(path)
+    def test_agent_harness_env(self):
+        cfg = VoiceConfig.from_env({"NCC_VOICE_AGENT_HARNESS": "qwen"})
+        self.assertEqual(cfg.agent_harness, "qwen")
 
 
 if __name__ == "__main__":

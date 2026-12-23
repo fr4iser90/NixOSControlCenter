@@ -13,8 +13,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 MODULE_ROOT = (
-    Path(__file__).resolve().parents[2]
-    / "nixos/modules/specialized/voice-control"
+    Path(__file__).resolve().parents[3]
+    / "nixos/modules/specialized/ncc-assistant"
 )
 sys.path.insert(0, str(MODULE_ROOT))
 

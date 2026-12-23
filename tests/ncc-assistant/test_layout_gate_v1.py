@@ -36,7 +36,7 @@ REPO = Path(__file__).resolve().parents[2]
 GATE = REPO / "tests/gates/validate-assistant-layout.sh"
 MODULE = REPO / "nixos/modules/specialized/ncc-assistant"
 
-PACKAGES = ("cli", "companion", "core", "harness", "plugins", "tray", "widgets", "window")
+PACKAGES = ("cli", "companion", "core", "harness", "plugins", "tray", "voice", "widgets", "window")
 
 PKG_ANCHOR_SITE = "cp -r ${guiEngine.src}/ncc_gui $out/lib/ncc-assistant/ncc_gui"
 PKG_ANCHOR_MCP = "    exec ${pythonEnv}/bin/python -m cli mcp"

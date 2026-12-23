@@ -114,6 +114,7 @@ All surfaces are thin over `core/`:
 | Companion | `companion/` | Avatar overlay with the left-rail shell (see surfaces.md) |
 | Tray | `tray/` | Tray daemon |
 | GUI page | `ui/gui/page.py` | Control-Center shell page (registered via cli-registry) |
+| Voice | `voice/` (via `python -m cli voice …`) | Wake word/PTT → STT → agent → TTS; `ncc ai voice …`, service `ncc-voice` |
 
 `plugins/` (doomscroll, morning_brief) are desktop host features hosted by
 companion/GUI ticks — not agent jobs (see surfaces.md).
@@ -129,6 +130,11 @@ companion/GUI ticks — not agent jobs (see surfaces.md).
    job store; transcripts via `core/render/`.
 3. **Scheduled run**: systemd timer (`schedules.nix`) → wrapper checks
    `DISABLE` + presence → `ncc ai agent run` / workflow → same pipeline as 2.
+4. **Voice turn**: wake word/PTT → VAD recording → gateway STT →
+   `voice/agent_bridge.py` → harness per `voice.agent.harness` (`qwen`/`dsh`
+   via `get_harness().send()`) or native `run_agent` → last assistant event →
+   gateway TTS → `pw-play`. The agent's grant/confirm ceilings apply
+   unchanged — the transcript is the prompt, nothing else translates it.
 
 ## Tests and gates
 

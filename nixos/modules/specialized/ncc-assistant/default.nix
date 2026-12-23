@@ -21,5 +21,6 @@ in
     ./commands.nix
     ./schedules.nix
     ./focus-block.nix
+    ./voice.nix
   ];
 }
