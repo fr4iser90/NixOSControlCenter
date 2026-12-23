@@ -501,6 +501,7 @@ systemConfig.modules.specialized.ncc-assistant = {
     wakeWord.model = "hey_jarvis";    # cached under ~/.cache/ncc-voice/models/
     agent.harness = "qwen";           # null = assistant default resolution
     agent.approvalMode = "yolo";      # headless-qwen tool approval (see below)
+    agent.responseLanguage = "de";    # voice reply language + TTS brevity (see below)
     # Piper-backed gateways know the voice name as the model id:
     tts.model = "de_DE-kerstin-low";  # model="tts" would answer 404 there
     # Audio-gateway overrides (null = the assistant's endpoint/key):
@@ -545,6 +546,21 @@ confirmation popup stays the human gate for what the agent receives. The
 native permission ladder (`agent.confirm`, grants) still governs the native
 runtime; for external harnesses tool approval is this mode. The export is
 **daemon-only** — `ncc ai agent run --harness qwen` keeps its own semantics.
+
+Voice replies are governed by `voice.agent.responseLanguage` (default `"de"`,
+`null` = no directive) the same way: the daemon exports it and the qwen harness
+weaves it into the prompt as a directive — reply ONLY in that language, in 1–3
+short plain sentences, because the reply is read aloud via TTS (measured
+2026-12-23: an ungoverned turn answered the single word „Firefox." with a
+14-minute English markdown essay that TTS then died on). The transcript itself
+still reaches the harness verbatim — the directive is prompt chrome, not task
+text. Daemon-only like `approvalMode`.
+
+Two more fixes from the same measurement: the daemon PATH now includes
+`/run/current-system/sw/bin` (user units carry a minimal PATH — the agent's
+shell tool died with `spawn bash ENOENT` on every invocation and `firefox` &
+co. were unreachable), and the TTS playback timeout scales with the audio
+length instead of a hard 120 s.
 
 Every turn logs per-stage timings — `Zeiten: aufnahme 2.1s · stt 1.4s ·
 confirm 3.0s · agent 42.0s · tts 1.2s · gesamt 49.7s` — so a slow turn says

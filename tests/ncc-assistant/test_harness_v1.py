@@ -213,6 +213,57 @@ class QwenToolEchoGuardTests(unittest.TestCase):
         self.assertNotIn("protocol_error", kinds)
 
 
+class QwenInvocationTests(unittest.TestCase):
+    """What send() assembles for the qwen binary: the approval flag and the
+    voice reply directive (language + TTS brevity) — both env-driven, both
+    daemon-scoped in production (voice.agent.approvalMode / .responseLanguage).
+    """
+
+    def _capture(self, env: dict) -> tuple[list, str]:
+        info = HarnessInfo(name="qwen", label="Qwen Code", available=True, detail="test")
+        captured: dict = {}
+
+        def _popen(cmd, *a, **kw):
+            captured["cmd"] = cmd
+            captured["prompt"] = cmd[cmd.index("-p") + 1]
+            return _FakeProc([json.dumps({"type": "result", "result": "ok"}) + "\n"])
+
+        # "" means "unset" for both env readers in qwen.py
+        base = {"NCC_VOICE_AGENT_RESPONSE_LANGUAGE": "", "NCC_ASSISTANT_QWEN_APPROVAL_MODE": ""}
+        base.update(env)
+        with (
+            patch.object(QwenHarness, "probe", lambda self: info),
+            patch(
+                "harness.mcp_inject.ensure_qwen_ncc_mcp",
+                lambda: {"status": "unchanged", "detail": ""},
+            ),
+            patch.object(qwen_mod.subprocess, "Popen", _popen),
+            patch.dict(os.environ, base, clear=False),
+        ):
+            list(QwenHarness().send("goal"))
+        return captured["cmd"], captured["prompt"]
+
+    def test_approval_mode_flag_only_when_env_set(self) -> None:
+        cmd, _ = self._capture({"NCC_ASSISTANT_QWEN_APPROVAL_MODE": "yolo"})
+        self.assertIn("--approval-mode", cmd)
+        self.assertEqual(cmd[cmd.index("--approval-mode") + 1], "yolo")
+        cmd, _ = self._capture({})
+        self.assertNotIn("--approval-mode", cmd)
+
+    def test_response_language_adds_directive_and_keeps_task_verbatim(self) -> None:
+        _, prompt = self._capture({"NCC_VOICE_AGENT_RESPONSE_LANGUAGE": "de"})
+        self.assertIn("respond ONLY in 'de'", prompt)
+        self.assertIn("read aloud via TTS", prompt)
+        # The directive is prompt chrome — the task itself still arrives verbatim
+        # (owner witness: no rule engine between transcript and harness).
+        self.assertTrue(prompt.endswith("Current task:\ngoal"))
+
+    def test_no_response_language_no_directive(self) -> None:
+        _, prompt = self._capture({})
+        self.assertNotIn("Voice turn:", prompt)
+        self.assertNotIn("read aloud via TTS", prompt)
+
+
 class HarnessModuleAstTests(unittest.TestCase):
     def test_package_exports(self) -> None:
         path = ROOT / "harness" / "__init__.py"

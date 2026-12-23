@@ -470,7 +470,11 @@ let
           ''export NCC_VOICE_CONFIRM_TIMEOUT_SECONDS="${toString cfg.voice.confirm.timeoutSeconds}"''
           ''export NCC_VOICE_CONFIRM_ON_TIMEOUT="${cfg.voice.confirm.onTimeout}"''
           ''export NCC_VOICE_BIN_PW_PLAY="${lib.getExe' pkgs.pipewire "pw-play"}"''
-          ''export PATH="${voiceToolPath}:''${PATH}"''
+          # /run/current-system/sw/bin: user units carry a minimal PATH — the
+          # agent's shell tool died with "spawn bash ENOENT" and voice commands
+          # could not reach firefox & co. (measured 2026-12-23). sw/bin gives
+          # the daemon the full system toolchain at runtime.
+          ''export PATH="${voiceToolPath}:/run/current-system/sw/bin:''${PATH}"''
         ]
         # Audio-gateway overrides — null keeps the native assistant chain
         # (NCC_ASSISTANT_ENDPOINT / _API_KEY_FILE / _API_HEADER_NAME).
@@ -517,6 +521,10 @@ let
     # semantics (voice.agent.approvalMode = null omits the flag entirely).
     ${lib.optionalString ((cfg.voice.agent.approvalMode or null) != null)
       ''export NCC_ASSISTANT_QWEN_APPROVAL_MODE="${cfg.voice.agent.approvalMode}"''}
+    # Voice reply governance (language + TTS brevity) — the qwen harness turns
+    # this into a prompt directive. Daemon-only, like approvalMode.
+    ${lib.optionalString ((cfg.voice.agent.responseLanguage or null) != null)
+      ''export NCC_VOICE_AGENT_RESPONSE_LANGUAGE="${cfg.voice.agent.responseLanguage}"''}
     # The wake-word loop and agent notifications need the session bus; the
     # user manager exports XDG_RUNTIME_DIR but not always the dbus address.
     export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=''${XDG_RUNTIME_DIR}/bus}"

@@ -916,6 +916,23 @@ in
               '';
               example = "auto";
             };
+            responseLanguage = mkOption {
+              type = types.nullOr types.str;
+              default = "de";
+              description = ''
+                Language the voice agent must reply in, exported to the daemon
+                wrapper as NCC_VOICE_AGENT_RESPONSE_LANGUAGE. The qwen harness
+                turns it into a prompt directive: reply ONLY in this language,
+                kept to 1-3 short plain sentences because the reply is read
+                aloud via TTS. Measured 2026-12-23 without it: an ungoverned
+                turn replied in English with a 14-minute markdown essay that
+                TTS then died on mid-sentence. null = no directive (old
+                behaviour). Daemon-only like approvalMode — `ncc ai agent run`
+                is unaffected. The transcript itself still reaches the harness
+                verbatim; the directive is prompt chrome, not task text.
+              '';
+              example = "en";
+            };
           };
 
           confirm = {

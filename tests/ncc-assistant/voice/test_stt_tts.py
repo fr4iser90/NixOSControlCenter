@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import json
 import sys
+import types
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 MODULE_ROOT = (
@@ -104,6 +106,33 @@ class TtsTests(unittest.TestCase):
         body = json.loads(request.data.decode("utf-8"))
         self.assertEqual(body["input"], "hallo")
         self.assertEqual(body["voice"], "de_DE-kerstin-low")
+
+
+class PlayTimeoutTests(unittest.TestCase):
+    """pw-play gets a proportional cap — a fixed 120 s killed a verbose reply
+    mid-sentence (measured 2026-12-23: tts stage 145.7 s → "timed out after
+    120 seconds", owner heard only the first ~2 minutes of an English essay)."""
+
+    def _play_and_capture_timeout(self, audio: bytes):
+        captured = {}
+
+        def _fake_run(cmd, **kw):
+            captured["timeout"] = kw.get("timeout")
+            return types.SimpleNamespace(returncode=0, stderr=b"")
+
+        cfg = VoiceConfig.from_env({"NCC_VOICE_TTS_PLAYBACK": "true"})
+        with patch.object(tts.subprocess, "run", _fake_run):
+            tts.play(audio, cfg)
+        return captured["timeout"]
+
+    def test_short_audio_keeps_120s_floor(self):
+        # 10 s of audio (16 kHz mono 16-bit ≈ 32000 bytes/s → 320000 bytes):
+        # est 10 + 60 margin < 120 → the floor still applies
+        self.assertEqual(self._play_and_capture_timeout(b"x" * 320000), 120)
+
+    def test_long_audio_scales(self):
+        # 200 s of audio (6.4M bytes): est 200 + 60 margin, above the floor
+        self.assertEqual(self._play_and_capture_timeout(b"x" * 6400000), 260)
 
 
 if __name__ == "__main__":

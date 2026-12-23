@@ -69,6 +69,8 @@
       # Headless qwen cannot prompt — without an approval mode every tool call
       # is declined and voice commands can only be talked about, not executed.
       approvalMode = "yolo"; # plan | default | auto-edit | auto | yolo | null (no flag)
+      # Voice replies are governed: language + TTS brevity as a prompt directive.
+      responseLanguage = "de"; # null = no directive (old behaviour)
     };
     confirm = {
       enable = true;         # editable confirmation popup before the agent sees the transcript

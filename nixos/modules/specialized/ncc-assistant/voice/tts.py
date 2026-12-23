@@ -68,10 +68,15 @@ def play(audio: bytes, cfg: VoiceConfig) -> None:
         handle.write(audio)
         path = handle.name
     try:
+        # pw-play runs in real time: cap proportionally to the audio length
+        # (gateway voices are 16 kHz mono 16-bit ≈ 32000 bytes/s) with margin.
+        # A fixed 120 s killed a verbose reply mid-sentence (measured
+        # 2026-12-23: tts stage 145.7 s → "timed out after 120 seconds").
+        est_seconds = len(audio) / 32000.0
         result = subprocess.run(
             [resolved, path],
             check=False,
-            timeout=120,
+            timeout=max(120, int(est_seconds) + 60),
             capture_output=True,
         )
         if result.returncode != 0:

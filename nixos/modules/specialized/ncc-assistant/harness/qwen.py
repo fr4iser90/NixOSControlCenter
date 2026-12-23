@@ -252,6 +252,20 @@ class QwenHarness:
             "When NixOS/NCC config tools are needed, prefer MCP server `ncc-assistant` "
             "if configured.\n\n"
         )
+        # Voice reply governance (the daemon exports NCC_VOICE_AGENT_RESPONSE_LANGUAGE
+        # from voice.agent.responseLanguage): language + TTS brevity as prompt chrome.
+        # The transcript itself stays verbatim (owner directive) — measured
+        # 2026-12-23 without this: an English 14-minute markdown essay for the
+        # single word "Firefox.", which TTS then died on mid-sentence.
+        reply_lang = (os.environ.get("NCC_VOICE_AGENT_RESPONSE_LANGUAGE") or "").strip()
+        reply_hint = ""
+        if reply_lang:
+            reply_hint = (
+                f"Voice turn: the user speaks '{reply_lang}' — respond ONLY in "
+                f"'{reply_lang}'. Your reply is read aloud via TTS: 1-3 short "
+                "sentences of plain spoken language, no markdown, no lists, no "
+                "headings, no preamble.\n\n"
+            )
         hist_bits: list[str] = []
         for turn in (history or [])[-12:]:
             if not isinstance(turn, dict):
@@ -264,7 +278,7 @@ class QwenHarness:
         hist_block = ""
         if hist_bits:
             hist_block = "Prior conversation:\n" + "\n".join(hist_bits) + "\n\n"
-        prompt = ncc_hint + hist_block + "Current task:\n" + text
+        prompt = ncc_hint + reply_hint + hist_block + "Current task:\n" + text
         cmd = [
             bin_path,
             "-p",

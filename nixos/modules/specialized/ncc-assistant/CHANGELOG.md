@@ -66,6 +66,14 @@ predates changelog tracking; no release history is reconstructed here.
   (`PipelineResult.timings`), so a slow turn says at a glance whether mic,
   gateway, popup or harness ate the time. Covered by
   `tests/ncc-assistant/voice/test_daemon_timing.py`.
+- `voice.agent.responseLanguage` (default `"de"`, `null` = no directive) —
+  voice reply governance: the daemon wrapper exports
+  `NCC_VOICE_AGENT_RESPONSE_LANGUAGE` and the qwen harness weaves it into the
+  prompt as a directive: reply ONLY in that language, 1–3 short plain
+  sentences, because the reply is read aloud via TTS. Prompt chrome only —
+  the transcript still reaches the harness verbatim (owner witness).
+  Daemon-only like `approvalMode`. Covered by
+  `tests/ncc-assistant/test_harness_v1.py` (QwenInvocationTests).
 
 ### Changed
 - GitHub Agent act-safe stubs (`core/workflows/github_agent_stubs.py`): the
@@ -108,3 +116,13 @@ predates changelog tracking; no release history is reconstructed here.
   / `"default"`; `null` omits the flag (old behaviour). The transcript
   confirmation popup stays the human gate; `ncc ai agent run --harness qwen`
   keeps its own grant/confirm semantics.
+- The daemon PATH now includes `/run/current-system/sw/bin`. User units carry
+  a minimal PATH: the qwen agent's shell tool failed with `spawn bash ENOENT`
+  on every invocation (measured 2026-12-23 — the agent investigated 359
+  Firefox crash reports from files but could not run a single command) and
+  voice commands could not reach `firefox` & co.
+- TTS playback no longer uses a hard 120 s pw-play timeout — a verbose reply
+  died mid-sentence (measured 2026-12-23: tts stage 145.7 s → „timed out
+  after 120 seconds"). The cap scales with the audio length (16 kHz mono
+  16-bit ≈ 32000 bytes/s, +60 s margin, 120 s floor). Covered by
+  `tests/ncc-assistant/voice/test_stt_tts.py` (PlayTimeoutTests).
