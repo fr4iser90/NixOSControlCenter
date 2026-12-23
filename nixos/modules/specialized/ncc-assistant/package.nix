@@ -371,6 +371,10 @@ let
   nccAssistant = pkgs.writeShellScriptBin "ncc-assistant" ''
     set -euo pipefail
     ${envExports}
+    # `ncc ai voice …` runs through THIS wrapper (cli-registry "ai" → ncc-assistant),
+    # so it must carry the voice front-end config too — otherwise `voice status`
+    # falls back to env defaults (ptt/native) while the daemon runs openwakeword/qwen.
+    ${voiceEnvLines}
 
     # Nix-facing entry owns §3 skeleton. Python (chat/agent/tools) prints plain;
     # see CLI.md — secondary surface.

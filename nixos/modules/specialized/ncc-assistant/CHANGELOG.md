@@ -55,6 +55,13 @@ predates changelog tracking; no release history is reconstructed here.
   endpoint/key resolve natively from `NCC_ASSISTANT_*` now).
 
 ### Fixed
+- The `ncc-assistant` wrapper now bakes in the `voice` front-end env lines.
+  `ncc ai voice …` is dispatched through this wrapper (cli-registry `ai` →
+  `ncc-assistant`), but it only carried `envExports` (assistant env) — not
+  `voiceEnvLines` — so `ncc ai voice status` fell back to env defaults
+  (`ptt`/`native`/`tts`/no key) while the `ncc-voice` daemon (its own wrapper,
+  with `voiceEnvLines`) correctly ran `openwakeword`/`qwen`. Status, `say`,
+  `listen` and `transcribe` now see the same voice config as the daemon.
 - `template-config.nix` now carries the `voice` submodule defaults.
   `getModuleConfig` merges the template under the host config — it does *not*
   apply the `mkOption` defaults from `options.nix` — and `package.nix` reads
