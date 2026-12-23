@@ -483,13 +483,19 @@ systemConfig.modules.specialized.ncc-assistant = {
     agent.harness = "qwen";           # null = assistant default resolution
     # Piper-backed gateways know the voice name as the model id:
     tts.model = "de_DE-kerstin-low";  # model="tts" would answer 404 there
+    # Audio-gateway overrides (null = the assistant's endpoint/key):
+    # endpoint = "https://audio.example.com";
+    # apiKeyFile = "/home/you/.config/ncc/voice-api-key";
+    # apiHeaderName = "X-API-KEY";
   };
 };
 ```
 
-Gateway STT/TTS use the assistant's own endpoint/key (env chain
+Gateway STT/TTS default to the assistant's own endpoint/key (env chain
 `NCC_VOICE_*` → `NCC_ASSISTANT_*` → `OPENAI_API_KEY`, key file included) —
-the gateway is configured exactly once for chat, agent and voice.
+one gateway config for chat, agent and voice. Where the audio gateway
+differs from the chat one (different address, header or key file), set
+`voice.endpoint`, `voice.apiKeyFile` and `voice.apiHeaderName`.
 
 ```bash
 ncc ai voice status      # daemon, gateway and agent-harness availability

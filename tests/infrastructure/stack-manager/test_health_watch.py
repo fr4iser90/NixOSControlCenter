@@ -343,8 +343,8 @@ def test_parse_inspect_lines_reads_stack_labels():
     labels = json.dumps(
         {
             "com.docker.compose.project": "onprem",
-            "traefik.http.routers.a.rule": "Host(`ai.fr4iser.com`) && PathPrefix(`/v1`)",
-            "traefik.http.routers.b.rule": "Host(`ai.fr4iser.com`)",
+            "traefik.http.routers.a.rule": "Host(`ai.example.com`) && PathPrefix(`/v1`)",
+            "traefik.http.routers.b.rule": "Host(`ai.example.com`)",
         }
     )
     out = watch._parse_inspect_lines(f"/onprem-api\trunning\thealthy\t0\t{labels}\n")
@@ -355,7 +355,7 @@ def test_parse_inspect_lines_reads_stack_labels():
             "health": "healthy",
             "restarts": 0,
             "project": "onprem",
-            "domains": ["ai.fr4iser.com"],
+            "domains": ["ai.example.com"],
         }
     ]
     # 4-field lines (older payload) still parse without stack keys.
@@ -401,7 +401,7 @@ def test_stack_groups_and_lines():
                 "health": "-",
                 "restarts": 0,
                 "project": "onprem",
-                "domains": ["ai.fr4iser.com"],
+                "domains": ["ai.example.com"],
             },
             {"name": "loose", "state": "created", "health": "-", "restarts": 0},
         ],
@@ -422,7 +422,7 @@ def test_stack_groups_and_lines():
     assert watch.stack_line(by_name["site"]) == "✓ site — shift.fr4iser.com — healthy (2/2)"
     assert (
         watch.stack_line(by_name["onprem"])
-        == "✗ onprem — ai.fr4iser.com — 1/1 unhealthy: api (exited)"
+        == "✗ onprem — ai.example.com — 1/1 unhealthy: api (exited)"
     )
     assert watch.stack_line(by_name["(no stack)"]) == "○ (no stack) — stopped (1)"
     assert watch.stack_groups({"daemon": False, "containers": []}, None) == []

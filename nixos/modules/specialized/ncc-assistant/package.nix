@@ -465,6 +465,17 @@ let
           ''export NCC_VOICE_BIN_PW_PLAY="${lib.getExe' pkgs.pipewire "pw-play"}"''
           ''export PATH="${voiceToolPath}:''${PATH}"''
         ]
+        # Audio-gateway overrides — null keeps the native assistant chain
+        # (NCC_ASSISTANT_ENDPOINT / _API_KEY_FILE / _API_HEADER_NAME).
+        ++ lib.optionals ((cfg.voice.endpoint or null) != null) [
+          ''export NCC_VOICE_ENDPOINT="${cfg.voice.endpoint}"''
+        ]
+        ++ lib.optionals ((cfg.voice.apiKeyFile or null) != null) [
+          ''export NCC_VOICE_API_KEY_FILE="${cfg.voice.apiKeyFile}"''
+        ]
+        ++ lib.optionals ((cfg.voice.apiHeaderName or null) != null) [
+          ''export NCC_VOICE_API_HEADER_NAME="${cfg.voice.apiHeaderName}"''
+        ]
         ++ lib.optionals ((cfg.voice.agent.harness or null) != null) [
           ''export NCC_VOICE_AGENT_HARNESS="${cfg.voice.agent.harness}"''
         ]

@@ -1,4 +1,4 @@
-# WoW AI bridge driven by Qwen Code against ai.fr4iser.com (or any OpenAI-compatible gateway).
+# WoW AI bridge driven by Qwen Code against ai.example.com (or any OpenAI-compatible gateway).
 #
 # Auth/model for Qwen live in ~/.qwen/settings.json (already supports chat/coder aliases).
 # Optional mirror env: ~/.config/wow-ai/env (WOW_AI_AGENT / WOW_AI_MODEL) — never commit secrets.
@@ -33,7 +33,7 @@ let
     pkgs.gawk
   ];
 
-  defaultUpstream = "https://ai.fr4iser.com/v1";
+  defaultUpstream = "https://ai.example.com/v1";
 
   setAgentPy = pkgs.writeText "wow-ai-set-agent.py" ''
     import json, os, sys
@@ -75,7 +75,7 @@ let
     # WoW AI — chmod 600, never commit
     # Qwen auth for the gateway usually lives in ~/.qwen/settings.json.
     # Point WOW_AI_HOME at your fork (e.g. ~/Documents/Git/wow-ai).
-    OPENAI_BASE_URL=https://ai.fr4iser.com/v1
+    OPENAI_BASE_URL=https://ai.example.com/v1
     OPENAI_API_KEY=gw__PASTE_YOUR_KEY_HERE
     WOW_AI_HOME=/home/REPLACE/Documents/Git/wow-ai
     WOW_AI_AGENT=qwen
@@ -196,7 +196,7 @@ let
   desktop = pkgs.makeDesktopItem {
     name = "wow-ai-bridge";
     desktopName = "WoW AI Bridge";
-    comment = "WoW AI + Qwen Code (ai.fr4iser.com)";
+    comment = "WoW AI + Qwen Code (ai.example.com)";
     exec = "${wowAi}/bin/wow-ai";
     terminal = true;
     categories = [ "Game" "Utility" ];

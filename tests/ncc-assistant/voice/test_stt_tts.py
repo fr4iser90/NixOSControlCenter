@@ -23,7 +23,7 @@ from voice.config import VoiceConfig  # noqa: E402
 
 CFG = VoiceConfig.from_env(
     {
-        "NCC_VOICE_ENDPOINT": "https://ai.fr4iser.com",
+        "NCC_VOICE_ENDPOINT": "https://ai.example.com",
         "NCC_VOICE_API_KEY": "gw_test",
         "NCC_VOICE_LANGUAGE": "de",
         "NCC_VOICE_TTS_VOICE": "de_DE-kerstin-low",
@@ -73,7 +73,7 @@ class SttTests(unittest.TestCase):
 
     def test_build_request(self):
         request = stt.build_request(CFG, b"WAV", boundary="FIXED")
-        self.assertEqual(request.full_url, "https://ai.fr4iser.com/v1/audio/transcriptions")
+        self.assertEqual(request.full_url, "https://ai.example.com/v1/audio/transcriptions")
         self.assertEqual(request.get_method(), "POST")
         self.assertIn("multipart/form-data; boundary=FIXED", request.headers["Content-type"])
         self.assertEqual(request.headers["Authorization"], "Bearer gw_test")
@@ -96,7 +96,7 @@ class TtsTests(unittest.TestCase):
 
     def test_build_request(self):
         request = tts.build_request(CFG, "hallo")
-        self.assertEqual(request.full_url, "https://ai.fr4iser.com/v1/audio/speech")
+        self.assertEqual(request.full_url, "https://ai.example.com/v1/audio/speech")
         self.assertEqual(request.get_method(), "POST")
         self.assertEqual(request.headers["Content-type"], "application/json")
         self.assertEqual(request.headers["Accept"], "audio/wav")

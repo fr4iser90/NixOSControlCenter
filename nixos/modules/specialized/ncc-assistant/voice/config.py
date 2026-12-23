@@ -3,7 +3,7 @@
 The NCC wrappers inject ``NCC_VOICE_*`` variables (mic/VAD/wake-word, STT/TTS,
 agent harness). Voice is a feature of ncc-assistant: gateway endpoint/key fall
 back to the assistant's own ``NCC_ASSISTANT_*`` values (same wrapper bakes
-both), so the ai.fr4iser.com gateway is configured exactly once.
+both), so one gateway setup covers chat, agent and voice.
 
 Key resolution mirrors ncc-assistant ``core/store/config.py``:
 

@@ -741,12 +741,31 @@ in
     # Voice control — the voice feature lives in the assistant: mic/wake-word →
     # STT → agent runtime (harness) → TTS. The agent IS the brain; there is no
     # separate intent engine (the standalone voice-control module was folded in
-    # here 2026-12-23, Owner directive). Gateway endpoint/key are the assistant's
-    # own (endpoint/apiKeyFile/apiHeaderName) — nothing to inherit.
+    # here 2026-12-23, Owner directive). The gateway defaults to the assistant's
+    # own endpoint/key; endpoint/apiKeyFile/apiHeaderName below override it for
+    # hosts whose audio gateway differs from the chat one.
     voice = mkOption {
       type = types.submodule {
         options = {
           enable = mkEnableOption "NCC voice control (wake word / push-to-talk → STT → assistant agent → TTS)";
+
+          endpoint = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            description = "Audio gateway base URL. null = the assistant's endpoint (NCC_ASSISTANT_ENDPOINT).";
+            example = "https://audio.example.com";
+          };
+          apiKeyFile = mkOption {
+            type = types.nullOr types.path;
+            default = null;
+            description = "File holding the audio gateway key. null = the assistant's key chain (NCC_ASSISTANT_API_KEY_FILE → OPENAI_API_KEY).";
+          };
+          apiHeaderName = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            description = "Header the gateway reads the key from. null = the assistant's (NCC_ASSISTANT_API_HEADER_NAME, else Bearer).";
+            example = "X-API-KEY";
+          };
 
           language = mkOption {
             type = types.str;
@@ -759,7 +778,7 @@ in
             model = mkOption {
               type = types.str;
               default = "stt";
-              description = "Gateway model id for transcription (the ai.fr4iser.com key mirrors 'stt').";
+              description = "Gateway model id for transcription (the gateway key mirrors 'stt').";
             };
             path = mkOption {
               type = types.str;
@@ -778,9 +797,8 @@ in
               type = types.str;
               default = "tts";
               description = "Gateway model id for speech synthesis.";
-              # Measured against ai.fr4iser.com 2026-12-23: a piper-backed
-              # gateway knows the VOICE NAME as the model id — `model=tts`
-              # answers 404 unknown_model, `model=de_DE-kerstin-low` 200.
+              # A piper-backed gateway may know the VOICE NAME as the model id
+              # — `model=tts` then answers 404 unknown_model instead.
               example = "de_DE-kerstin-low";
             };
             voice = mkOption {

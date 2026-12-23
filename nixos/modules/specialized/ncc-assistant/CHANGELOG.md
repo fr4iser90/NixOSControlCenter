@@ -23,6 +23,12 @@ predates changelog tracking; no release history is reconstructed here.
   the host's grant/confirm ceilings — no separate intent engine. Surfaces:
   `ncc ai voice status|say|listen|transcribe`, user service `ncc-voice`,
   tests under `tests/ncc-assistant/voice/`.
+- `voice.endpoint` / `voice.apiKeyFile` / `voice.apiHeaderName` — audio
+  gateway overrides (default `null` = the assistant's native chain), for
+  hosts whose audio gateway differs from the chat one.
+- Repo hygiene (Owner rule 2026-12-23): voice docs, option descriptions and
+  examples are host-agnostic — private gateway addresses never ship in the
+  repo; examples use placeholder domains instead.
 
 ### Changed
 - GitHub Agent act-safe stubs (`core/workflows/github_agent_stubs.py`): the

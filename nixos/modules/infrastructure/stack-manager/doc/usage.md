@@ -129,7 +129,7 @@ watch = {
   daemon down. A click opens `ncc stacks --gui`; the right-click menu lists
   every compose stack per host (grouped by host, problem stacks first) with
   its Traefik domains and a verdict, e.g.
-  `✓ onprem — ai.fr4iser.com — healthy (2/2)`,
+  `✓ onprem — ai.example.com — healthy (2/2)`,
   `✗ simpleseccheck — scan.fr4iser.com — 1/5 unhealthy: SimpleSecCheck_worker (unhealthy)`,
   `○ immich — photos.fr4iser.com — stopped (2)` — plus Refresh and the
   unhealthy list. Stacks group by the `com.docker.compose.project` label;

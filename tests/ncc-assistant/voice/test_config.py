@@ -25,13 +25,13 @@ from voice.config import (  # noqa: E402
 class EndpointTests(unittest.TestCase):
     def test_host_only_gets_v1(self):
         self.assertEqual(
-            normalize_endpoint("https://ai.fr4iser.com"), "https://ai.fr4iser.com/v1"
+            normalize_endpoint("https://ai.example.com"), "https://ai.example.com/v1"
         )
 
     def test_v1_untouched(self):
         self.assertEqual(
-            normalize_endpoint("https://ai.fr4iser.com/v1"),
-            "https://ai.fr4iser.com/v1",
+            normalize_endpoint("https://ai.example.com/v1"),
+            "https://ai.example.com/v1",
         )
 
     def test_trailing_slash(self):
