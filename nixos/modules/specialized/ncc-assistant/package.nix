@@ -470,11 +470,14 @@ let
           ''export NCC_VOICE_CONFIRM_TIMEOUT_SECONDS="${toString cfg.voice.confirm.timeoutSeconds}"''
           ''export NCC_VOICE_CONFIRM_ON_TIMEOUT="${cfg.voice.confirm.onTimeout}"''
           ''export NCC_VOICE_BIN_PW_PLAY="${lib.getExe' pkgs.pipewire "pw-play"}"''
-          # /run/current-system/sw/bin: user units carry a minimal PATH — the
-          # agent's shell tool died with "spawn bash ENOENT" and voice commands
-          # could not reach firefox & co. (measured 2026-12-23). sw/bin gives
-          # the daemon the full system toolchain at runtime.
-          ''export PATH="${voiceToolPath}:/run/current-system/sw/bin:''${PATH}"''
+          # /run/current-system/sw/bin is deliberately NOT in this PATH: these
+          # lines also ride in the ncc-assistant wrapper for every `ncc ai …`
+          # command, and an early sw/bin shadows /run/wrappers/bin — where the
+          # setuid sudo lives (the store binary is mode 555 by design) — so
+          # management commands died with "sudo: … must be owned by uid 0 and
+          # have the setuid bit set" (measured 2026-12-23). The daemon unit
+          # carries a minimal PATH and adds sw/bin itself (nccVoiceDaemon).
+          ''export PATH="${voiceToolPath}:''${PATH}"''
         ]
         # Audio-gateway overrides — null keeps the native assistant chain
         # (NCC_ASSISTANT_ENDPOINT / _API_KEY_FILE / _API_HEADER_NAME).
@@ -530,6 +533,12 @@ let
     # Daemon-only, like approvalMode.
     ${lib.optionalString ((cfg.voice.agent.model or null) != null)
       ''export NCC_VOICE_AGENT_MODEL="${cfg.voice.agent.model}"''}
+    # User units carry a minimal PATH — the agent's shell tool died with
+    # "spawn bash ENOENT" and voice commands could not reach firefox & co.
+    # (measured 2026-12-23). Daemon-only on purpose: in the shared wrappers an
+    # early sw/bin would shadow /run/wrappers/bin, where the setuid sudo lives
+    # (voiceEnvLines comment).
+    export PATH="/run/current-system/sw/bin:''${PATH}"
     # The wake-word loop and agent notifications need the session bus; the
     # user manager exports XDG_RUNTIME_DIR but not always the dbus address.
     export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=''${XDG_RUNTIME_DIR}/bus}"

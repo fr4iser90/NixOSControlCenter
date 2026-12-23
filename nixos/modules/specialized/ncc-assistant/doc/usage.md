@@ -570,10 +570,12 @@ no-thinking provider entry itself lives in the host's qwen settings, outside
 this repo; daemon-only like `approvalMode`.
 
 Two more fixes from the same measurement: the daemon PATH now includes
-`/run/current-system/sw/bin` (user units carry a minimal PATH — the agent's
-shell tool died with `spawn bash ENOENT` on every invocation and `firefox` &
-co. were unreachable), and the TTS playback timeout scales with the audio
-length instead of a hard 120 s.
+`/run/current-system/sw/bin` (**daemon wrapper only** — user units carry a
+minimal PATH, so the agent's shell tool died with `spawn bash ENOENT` on every
+invocation and `firefox` & co. were unreachable; in the shared voice env an
+early sw/bin would shadow the setuid sudo in `/run/wrappers/bin` — the store
+sudo binary is mode 555 by design — breaking the management commands), and the
+TTS playback timeout scales with the audio length instead of a hard 120 s.
 
 Every turn logs per-stage timings — `Zeiten: aufnahme 2.1s · stt 1.4s ·
 confirm 3.0s · agent 42.0s · tts 1.2s · gesamt 49.7s` — so a slow turn says

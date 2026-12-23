@@ -147,3 +147,13 @@ predates changelog tracking; no release history is reconstructed here.
   same day: confirm-popup and responseLanguage deploys). Boot enablement is
   already NixOS's job: `voice.nix`'s `wantedBy` creates the system-side wants
   symlink. `_start_voice_service` now only daemon-reloads + restarts.
+- `ncc ai voice …` management commands no longer fail writing the root-owned
+  host monolith with `sudo: /run/current-system/sw/bin/sudo must be owned by
+  uid 0 and have the setuid bit set`. The voice env lines also ride in the
+  `ncc-assistant` wrapper (every `ncc ai …` command), and its PATH line put
+  `/run/current-system/sw/bin` ahead of the inherited PATH — shadowing
+  `/run/wrappers/bin`, where the setuid sudo lives (the NixOS store sudo
+  binary is mode 555 by design). Measured 2026-12-23: `set-model` failed
+  twice while a direct shell `sudo` worked (the shell PATH resolves the
+  wrappers first). sw/bin is now exported by the **daemon wrapper only** —
+  where the minimal-PATH problem (`spawn bash ENOENT`) actually is.
