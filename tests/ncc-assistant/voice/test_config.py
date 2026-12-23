@@ -128,5 +128,35 @@ class FromEnvTests(unittest.TestCase):
         self.assertEqual(cfg.agent_harness, "qwen")
 
 
+class ConfirmConfigTests(unittest.TestCase):
+    def test_defaults_enabled_send_3s(self):
+        cfg = VoiceConfig.from_env({})
+        self.assertTrue(cfg.confirm_enabled)
+        self.assertEqual(cfg.confirm_timeout, 3)
+        self.assertEqual(cfg.confirm_on_timeout, "send")
+
+    def test_disable_via_env(self):
+        self.assertFalse(
+            VoiceConfig.from_env({"NCC_VOICE_CONFIRM_ENABLE": "false"}).confirm_enabled
+        )
+        self.assertFalse(
+            VoiceConfig.from_env({"NCC_VOICE_CONFIRM_ENABLE": "0"}).confirm_enabled
+        )
+
+    def test_timeout_and_on_timeout_env(self):
+        cfg = VoiceConfig.from_env(
+            {
+                "NCC_VOICE_CONFIRM_TIMEOUT_SECONDS": "5",
+                "NCC_VOICE_CONFIRM_ON_TIMEOUT": "cancel",
+            }
+        )
+        self.assertEqual(cfg.confirm_timeout, 5)
+        self.assertEqual(cfg.confirm_on_timeout, "cancel")
+
+    def test_invalid_on_timeout_rejected(self):
+        with self.assertRaises(ValueError):
+            VoiceConfig.from_env({"NCC_VOICE_CONFIRM_ON_TIMEOUT": "maybe"})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -899,6 +899,36 @@ in
             };
           };
 
+          confirm = {
+            enable = mkOption {
+              type = types.bool;
+              default = true;
+              description = ''
+                Show a confirmation popup with the STT transcript before it
+                goes to the agent — the transcript is editable, so an STT
+                mishearing can be corrected instead of reaching the agent as
+                garbage. A visible countdown (timeoutSeconds) runs, then
+                onTimeout fires. If the popup cannot open (no display
+                reachable by the daemon), the transcript is sent directly: the
+                voice flow never blocks on a missing GUI.
+              '';
+            };
+            timeoutSeconds = mkOption {
+              type = types.ints.positive;
+              default = 3;
+              description = "Countdown length of the confirmation popup, in seconds.";
+            };
+            onTimeout = mkOption {
+              type = types.enum [ "send" "cancel" ];
+              default = "send";
+              description = ''
+                What happens when the countdown expires: "send" passes the
+                (possibly edited) transcript to the agent, "cancel" discards
+                the turn (no agent call, no TTS).
+              '';
+            };
+          };
+
           extraPackages = mkOption {
             type = types.listOf types.package;
             default = [ ];

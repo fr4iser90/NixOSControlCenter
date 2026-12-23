@@ -515,6 +515,22 @@ one gateway config for chat, agent and voice. Where the audio gateway
 differs from the chat one (different address, header or key file), set
 `voice.endpoint`, `voice.apiKeyFile` and `voice.apiHeaderName`.
 
+After STT the transcript appears in a small **editable confirmation popup**
+before it goes to the agent — so a mishearing can be corrected instead of
+reaching the agent verbatim. The popup shows a countdown (default 3 s) and then
+sends automatically; **Enter** sends at once, **Esc**/Cancel discards the turn
+(no agent, no TTS). Edited text reaches the harness verbatim. If the daemon
+cannot reach a display, the transcript is sent directly — the voice flow never
+blocks on a missing GUI. Configure with:
+
+```nix
+voice.confirm = {
+  enable = true;          # false = direct send (pre-confirmation behaviour)
+  timeoutSeconds = 3;     # countdown length (seconds)
+  onTimeout = "send";     # send | cancel — action when the countdown expires
+};
+```
+
 ```bash
 ncc ai voice status      # daemon, gateway and agent-harness availability
 ncc ai voice say TEXT    # read text aloud via TTS

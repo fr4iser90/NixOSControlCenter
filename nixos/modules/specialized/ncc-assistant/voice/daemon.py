@@ -12,7 +12,7 @@ from __future__ import annotations
 import sys
 import traceback
 
-from . import agent_bridge, audio, stt, tts, wakeword
+from . import agent_bridge, audio, confirm, stt, tts, wakeword
 from .config import VoiceConfig
 
 
@@ -54,6 +54,15 @@ def run_turn(cfg: VoiceConfig, with_agent: bool = True) -> PipelineResult:
     result = PipelineResult(transcript=transcript)
     if not with_agent:
         return result
+
+    # Confirmation popup (voice.confirm): show the transcript editable before it
+    # goes to the agent, so an STT mishearing can be corrected — or the turn
+    # cancelled. Fail-open: with no display, confirm_transcript returns the
+    # original transcript and the turn proceeds as before.
+    transcript, confirmed = confirm.confirm_transcript(transcript, cfg)
+    result.transcript = transcript
+    if not confirmed:
+        return result  # user cancelled — discard (no agent call, no TTS)
 
     result.harness = cfg.agent_harness or "auto"
     reply, error = agent_bridge.run_agent_turn(transcript, cfg.agent_harness)

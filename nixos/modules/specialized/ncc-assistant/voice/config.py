@@ -106,6 +106,11 @@ class VoiceConfig:
     vad_aggressiveness: int = 2
     vad_silence_ms: int = 800
     vad_max_seconds: int = 15
+    #: Confirmation popup — the transcript is shown editable before the agent
+    #: sees it, so an STT mishearing can be corrected instead of run verbatim.
+    confirm_enabled: bool = True
+    confirm_timeout: int = 3
+    confirm_on_timeout: str = "send"  # send | cancel
     socket_path: str = ""
     #: Agent harness for voice turns (native/qwen/dsh); None = assistant default.
     agent_harness: str | None = None
@@ -164,6 +169,18 @@ class VoiceConfig:
 
         socket_path = _first_env(env, "NCC_VOICE_SOCKET") or _default_socket_path()
 
+        confirm_enabled = (
+            _first_env(env, "NCC_VOICE_CONFIRM_ENABLE") or "true"
+        ).strip().lower() not in ("false", "0", "no")
+        confirm_timeout = int(_first_env(env, "NCC_VOICE_CONFIRM_TIMEOUT_SECONDS") or "3")
+        confirm_on_timeout = (
+            _first_env(env, "NCC_VOICE_CONFIRM_ON_TIMEOUT") or "send"
+        ).strip().lower()
+        if confirm_on_timeout not in ("send", "cancel"):
+            raise ValueError(
+                f"NCC_VOICE_CONFIRM_ON_TIMEOUT: {confirm_on_timeout!r} — erlaubt: send, cancel"
+            )
+
         return cls(
             endpoint=endpoint,
             api_key=_load_api_key(env),
@@ -186,6 +203,9 @@ class VoiceConfig:
             vad_aggressiveness=int(_first_env(env, "NCC_VOICE_VAD_AGGRESSIVENESS") or "2"),
             vad_silence_ms=int(_first_env(env, "NCC_VOICE_VAD_SILENCE_MS") or "800"),
             vad_max_seconds=int(_first_env(env, "NCC_VOICE_VAD_MAX_SECONDS") or "15"),
+            confirm_enabled=confirm_enabled,
+            confirm_timeout=confirm_timeout,
+            confirm_on_timeout=confirm_on_timeout,
             socket_path=socket_path,
             agent_harness=_first_env(env, "NCC_VOICE_AGENT_HARNESS"),
             bins=bins,

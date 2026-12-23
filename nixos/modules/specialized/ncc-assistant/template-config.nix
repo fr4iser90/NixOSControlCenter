@@ -67,6 +67,11 @@
       harness = null;        # null = assistant default | native | qwen | dsh | auto
       qwenBin = null;        # absolute qwen path for the user unit (minimal PATH)
     };
+    confirm = {
+      enable = true;         # editable confirmation popup before the agent sees the transcript
+      timeoutSeconds = 3;    # countdown length (seconds)
+      onTimeout = "send";    # send | cancel — action when the countdown expires
+    };
     extraPackages = [ ];     # extra bin/ joined into the daemon PATH
   };
 

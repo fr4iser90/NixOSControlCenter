@@ -43,6 +43,20 @@ predates changelog tracking; no release history is reconstructed here.
   the new `hostconfig.set_voice_subfield` (string/comment-aware, creates the
   `wakeWord` sub-block or field when absent) and rebuilds. `voice status` now
   also prints the active wake-word model when the engine is `openwakeword`.
+- `voice.confirm` — an editable confirmation popup (Qt/PySide6,
+  `voice/confirm.py`) shown after STT and before the agent: the transcript is
+  displayed with a countdown (default 3 s) and sent automatically on expiry;
+  **Enter** sends, **Esc**/Cancel discards the turn, and edited text reaches
+  the harness verbatim. Motivated by a live turn where the gateway STT
+  mis-heard a command into garbage that then reached the agent unchanged (it
+  even logged that it has "keinen Rückfrage-Kanal" — this popup is that
+  channel). Fail-open: when the daemon cannot reach a display the transcript is
+  sent directly, so the voice flow never blocks on a missing GUI. Options
+  `enable` (default true) / `timeoutSeconds` (3) / `onTimeout` (send); the
+  daemon service inherits the session display env and PySide6 is baked into its
+  environment. `voice status` reports the active confirm state. Covered by
+  `tests/ncc-assistant/voice/test_confirm.py` (popup contract + run_turn
+  integration) and `test_config.py` (env parsing).
 
 ### Changed
 - GitHub Agent act-safe stubs (`core/workflows/github_agent_stubs.py`): the

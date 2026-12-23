@@ -466,6 +466,9 @@ let
           ''export NCC_VOICE_VAD_AGGRESSIVENESS="${toString cfg.voice.vad.aggressiveness}"''
           ''export NCC_VOICE_VAD_SILENCE_MS="${toString cfg.voice.vad.silenceMs}"''
           ''export NCC_VOICE_VAD_MAX_SECONDS="${toString cfg.voice.vad.maxSeconds}"''
+          ''export NCC_VOICE_CONFIRM_ENABLE="${if cfg.voice.confirm.enable then "true" else "false"}"''
+          ''export NCC_VOICE_CONFIRM_TIMEOUT_SECONDS="${toString cfg.voice.confirm.timeoutSeconds}"''
+          ''export NCC_VOICE_CONFIRM_ON_TIMEOUT="${cfg.voice.confirm.onTimeout}"''
           ''export NCC_VOICE_BIN_PW_PLAY="${lib.getExe' pkgs.pipewire "pw-play"}"''
           ''export PATH="${voiceToolPath}:''${PATH}"''
         ]

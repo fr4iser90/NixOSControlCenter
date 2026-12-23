@@ -63,6 +63,12 @@ def cmd_status(cfg: VoiceConfig) -> int:
     )
     print(f"  TTS               : model={cfg.tts_model} stimme={cfg.tts_voice} url={cfg.tts_url}")
     print(f"  Agent-Harness     : {name} ({'verfügbar' if available else 'FEHLT'}) — {detail}")
+    confirm_state = (
+        f"Popup, {cfg.confirm_timeout}s, Timeout→{cfg.confirm_on_timeout}"
+        if cfg.confirm_enabled
+        else "aus (direkt senden)"
+    )
+    print(f"  Confirm           : {confirm_state}")
     return 0
 
 
