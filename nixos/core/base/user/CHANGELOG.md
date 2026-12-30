@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `ncc user create|set|delete` no longer lowercases the account name. NixOS
+  usernames are case-sensitive; a capital-initial account previously failed
+  with "user not found" because the CLI forced lowercase. Names now pass
+  through unchanged.
+
 ### Added
 - Per-user `linger` option (bool): overrides the role default (`roleLingering`: virtualization = true, all others = false). Settable in `systemConfig/core/base/user/config.nix` (`users.<name>.linger`) or via `ncc user create|set <name> --linger true|false` / AI tools `domain.user.create|set`. Needed because NixOS' boot service `linger-users` syncs `/var/lib/systemd/linger` with the declared list and removes undeclared flags on every boot — a manually enabled linger does not survive a reboot. `ncc user list|show` report the stored value (`auto` = role default).
 

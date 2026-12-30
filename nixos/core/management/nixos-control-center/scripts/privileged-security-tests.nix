@@ -57,6 +57,7 @@ EOF
 
   # Username
   check "user ok" ncc_priv_valid_username "alice"
+  check "user uppercase ok" ncc_priv_valid_username "Alice"
   check_false "user dots" ncc_priv_valid_username "../bob"
   check_false "user slash" ncc_priv_valid_username "a/b"
 

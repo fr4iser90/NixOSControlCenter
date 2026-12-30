@@ -21,18 +21,14 @@ let
   policyLib = pkgs.writeText "ncc-priv-policy.sh" ''
     # shellcheck shell=bash
 
+    # Usernames are case-sensitive (NixOS allows e.g. a capital initial);
+    # never lowercase them — the account name is matched exactly.
     ncc_priv_valid_username() {
       local u="$1"
-      [[ "$u" =~ ^[a-z_][a-z0-9_-]*$ ]] || return 1
+      [[ "$u" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]] || return 1
       [[ "$u" != *".."* ]] || return 1
       [[ "$u" != *"/"* ]] || return 1
       return 0
-    }
-
-    # NixOS logins are lowercase; normalize before validate
-    ncc_priv_normalize_username() {
-      local u="$1"
-      echo "$u" | tr '[:upper:]' '[:lower:]'
     }
 
     ncc_priv_valid_pkg() {
@@ -557,9 +553,8 @@ NIX
         ncc_cli_next "ncc-priv user-account create alice --role guest"
         exit 2
       }
-      name=$(ncc_priv_normalize_username "$name")
       ncc_priv_valid_username "$name" || {
-        ${ui.messages.error "invalid username: $name (use lowercase a-z, 0-9, _, -)"}
+        ${ui.messages.error "invalid username: $name (use a-z, A-Z, 0-9, _, -)"}
         ncc_cli_next "ncc-priv user-account create <name> --role guest"
         exit 1
       }

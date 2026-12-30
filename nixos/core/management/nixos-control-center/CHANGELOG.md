@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `ncc-priv user-account` no longer lowercases the account name
+  (`ncc_priv_normalize_username` removed; `ncc_priv_valid_username` accepts
+  `A-Z` now). Capital-initial NixOS usernames can be managed again; the
+  security-test suite covers the uppercase case.
+
 ### Added
 - `ncc-priv user-account create|set` accept `--linger true|false`: writes the
   per-user `linger` attribute of the user module (systemConfig

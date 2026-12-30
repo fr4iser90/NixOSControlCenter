@@ -243,7 +243,7 @@ NIX
       fi
       exit 2
     fi
-    name=$(echo "$name" | tr '[:upper:]' '[:lower:]')
+    # Name stays case-sensitive — NixOS usernames may contain uppercase.
     if [[ -z "''${NCC_CLI_NESTED:-}" ]]; then
       if [[ "$dry_run" == true ]]; then
         ${ui.text.header "User create (dry-run)"}
@@ -291,7 +291,7 @@ NIX
       fi
       exit 2
     fi
-    name=$(echo "$name" | tr '[:upper:]' '[:lower:]')
+    # Name stays case-sensitive — NixOS usernames may contain uppercase.
     if [[ -z "''${NCC_CLI_NESTED:-}" ]]; then
       if [[ "$dry_run" == true ]]; then
         ${ui.text.header "User set (dry-run)"}
@@ -339,7 +339,7 @@ NIX
       fi
       exit 2
     fi
-    name=$(echo "$name" | tr '[:upper:]' '[:lower:]')
+    # Name stays case-sensitive — NixOS usernames may contain uppercase.
     if [[ -z "''${NCC_CLI_NESTED:-}" ]]; then
       if [[ "$dry_run" == true ]]; then
         ${ui.text.header "User delete (dry-run)"}

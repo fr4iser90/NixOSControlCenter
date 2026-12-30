@@ -9,7 +9,7 @@
     "properties": {
       "name": {
         "type": "string",
-        "description": "New username (lowercase letters/digits)"
+        "description": "New username (letters/digits/underscore/hyphen; case-sensitive — match the NixOS username exactly)"
       },
       "role": {
         "type": "string",

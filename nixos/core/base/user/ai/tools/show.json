@@ -9,7 +9,7 @@
     "properties": {
       "name": {
         "type": "string",
-        "description": "Username (lowercase)"
+        "description": "Username (case-sensitive — match the NixOS username exactly)"
       }
     },
     "required": ["name"]
