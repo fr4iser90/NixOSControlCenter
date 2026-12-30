@@ -16,7 +16,7 @@
 
 ### Service Access Control
 
-- **Lingering**: Only enabled for virtualization role
+- **Lingering**: Role default (virtualization: enabled, all others: disabled); per-user override via `linger = true|false` in the user config (`ncc user set <name> --linger …`)
 - **Group Restrictions**: Access limited to necessary system groups
 - **Sudo Auditing**: Password requirements for sensitive operations
 

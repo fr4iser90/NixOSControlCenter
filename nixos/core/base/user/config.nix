@@ -117,7 +117,13 @@ let
     };
   } else {};
 
-  # Lingering-Konfiguration basierend auf Rolle
+  # Lingering-Konfiguration basierend auf Rolle (Default).
+  # Per-user Override: users.<name>.linger = true|false in dieser Config
+  # (oder via `ncc user set <name> --linger true|false`) — NixOS' Boot-Service
+  # linger-users.sync't /var/lib/systemd/linger mit dieser deklarierten Liste
+  # und entfernt bei jedem Boot alles Nicht-Deklarierte. Manuell gesetzte Flags
+  # (loginctl enable-linger) überleben also keinen Reboot, wenn sie hier
+  # fehlen — für User-Units nach Boot muss linger = true deklariert sein.
   roleLingering = {
     virtualization = true;
     admin = false;
@@ -198,7 +204,8 @@ in
     # Combine role packages + per-user userPackages (and legacy leaf environment.systemPackages)
     packages = (resolvedUserPackages.${username} or []);
 
-    linger = roleLingering.${userConfig.role} or false;
+    # Explizites users.<name>.linger schlägt den Rollen-Default.
+    linger = userConfig.linger or roleLingering.${userConfig.role} or false;
 
   } // (config.security.passwordManagement.getUserPasswordConfig username userConfig)) userAttrs;
 

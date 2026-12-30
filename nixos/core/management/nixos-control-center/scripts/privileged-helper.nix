@@ -208,9 +208,9 @@ User packages leaf:  users/<name>/config.nix
 
 Usage:
   ncc-priv user-pkg add|remove <pkg> [--user NAME] [--rebuild]
-  ncc-priv user-account create <name> --role ROLE [--shell SHELL] [--auto-login true|false] [--rebuild]
+  ncc-priv user-account create <name> --role ROLE [--shell SHELL] [--auto-login true|false] [--linger true|false] [--rebuild]
   (optional password via env NCC_NEW_USER_PASSWORD)
-  ncc-priv user-account set <name> [--role ROLE] [--shell SHELL] [--auto-login true|false] [--rebuild]
+  ncc-priv user-account set <name> [--role ROLE] [--shell SHELL] [--auto-login true|false] [--linger true|false] [--rebuild]
   ncc-priv user-account delete <name> [--rebuild]
   ncc-priv whoami
 EOF
@@ -530,13 +530,14 @@ NIX
     cmd_user_account() {
       local action="''${1:-}"
       shift || true
-      local name="" role="" shell="" autologin="" password_file=""
+      local name="" role="" shell="" autologin="" linger="" password_file=""
       DO_REBUILD=false
       while [[ $# -gt 0 ]]; do
         case "$1" in
           --role) role="$2"; shift 2 ;;
           --shell) shell="$2"; shift 2 ;;
           --auto-login) autologin="$2"; shift 2 ;;
+          --linger) linger="$2"; shift 2 ;;
           --password-file) password_file="$2"; shift 2 ;;
           --rebuild) DO_REBUILD=true; shift ;;
           --help|-h) usage; exit 0 ;;
@@ -601,6 +602,12 @@ NIX
             ${ui.messages.error "auto-login must be true|false"}
             exit 1
           ;; esac
+          if [[ -n "$linger" ]]; then
+            case "$linger" in true|false) ;; *)
+              ${ui.messages.error "linger must be true|false"}
+              exit 1
+            ;; esac
+          fi
           if ! ncc_priv_can_assign_role "$invoker" "$role"; then
             ${ui.messages.error "Permission denied: cannot assign role $role"}
             ncc_cli_next "ncc-priv whoami"
@@ -611,8 +618,9 @@ NIX
             ncc_cli_next "ncc-priv user-account set $name --role $role"
             exit 1
           fi
-          full=$(printf '%s' "$full" | jq -c --arg n "$name" --arg r "$role" --arg s "$shell" --arg a "$autologin" '
+          full=$(printf '%s' "$full" | jq -c --arg n "$name" --arg r "$role" --arg s "$shell" --arg a "$autologin" --arg l "$linger" '
             .[$n] = { role: $r, defaultShell: $s, autoLogin: ($a == "true") }
+            + (if $l == "" then {} else { linger: ($l == "true") } end)
           ')
           write_user_module_json "$full"
           ensure_user_leaf "$name"
@@ -659,11 +667,19 @@ NIX
               exit 1
             ;; esac
           fi
+          if [[ -n "$linger" ]]; then
+            case "$linger" in true|false) ;; *)
+              ${ui.messages.error "linger must be true|false"}
+              exit 1
+            ;; esac
+          fi
           full=$(echo "$full" | jq --arg n "$name" \
-            --arg r "$role" --arg s "$shell" --arg a "$autologin" '
+            --arg r "$role" --arg s "$shell" --arg a "$autologin" --arg l "$linger" '
             .[$n].role = (if $r == "" then .[$n].role else $r end)
             | .[$n].defaultShell = (if $s == "" then .[$n].defaultShell else $s end)
             | .[$n].autoLogin = (if $a == "" then .[$n].autoLogin else ($a == "true") end)
+            # Kein --linger → Key fehlt lassen (null würde in Nix den or-Default killen)
+            | .[$n] |= (if $l == "" then . else . + { linger: ($l == "true") } end)
           ')
           write_user_module_json "$full"
           set_user_password_hash "$name" "''${NCC_NEW_USER_PASSWORD:-}" "$password_file"

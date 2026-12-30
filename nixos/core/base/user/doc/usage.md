@@ -119,6 +119,16 @@ defaultShell = "zsh";
 autoLogin = true;
 ```
 
+### `linger`
+
+**Type**: `bool` (optional)
+**Default**: role-based — `true` for `virtualization`, `false` for all other roles
+**Description**: Keep systemd user services running after boot (`/var/lib/systemd/linger/<name>`). NixOS' `linger-users` boot service syncs that directory with the declared list and removes undeclared flags on every boot, so a manual `loginctl enable-linger` does not survive a reboot. Set this for users whose User-Units (e.g. inference engines, control daemons) must come up at boot.
+**Example**:
+```nix
+linger = true;  # or: ncc user set <name> --linger true
+```
+
 ## Advanced Topics
 
 ### User Roles

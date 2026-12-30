@@ -38,7 +38,7 @@ user/
 #### Virtualization (`role = "virtualization"`)
 - **Groups**: docker, podman, libvirtd, kvm
 - **Sudo**: Limited to Docker Swarm and node commands (passwordless)
-- **Lingering**: Enabled for systemd user services
+- **Lingering**: Enabled by default for systemd user services (overridable per user via `linger`)
 - **Description**: Specialized for container and VM management
 
 #### Guest (`role = "guest"`)
@@ -102,6 +102,6 @@ How other modules can extend this module:
 - Role-based access control (principle of least privilege)
 - Secure password storage (hashed passwords)
 - Sudo rule restrictions
-- Service access control (lingering only for virtualization role)
+- Service access control (lingering: role default, per-user `linger` override)
 
 See [security.md](./security.md) for detailed security information.

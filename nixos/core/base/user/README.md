@@ -29,6 +29,7 @@ The User System module is a **core module** that manages all system user account
     role = "admin";
     defaultShell = "zsh";
     autoLogin = false;
+    # linger = true;  # systemd user services after boot (default: role-based)
   };
 }
 ```

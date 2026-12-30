@@ -29,12 +29,16 @@ Usage:
   $SCRIPT_NAME list [--json]
   $SCRIPT_NAME show <name> [--json]
   $SCRIPT_NAME whoami [--json]
-  $SCRIPT_NAME create <name> --role ROLE [--shell SHELL] [--auto-login true|false] [--rebuild] [--dry-run]
-  $SCRIPT_NAME set <name> [--role ROLE] [--shell SHELL] [--auto-login true|false] [--rebuild] [--dry-run]
+  $SCRIPT_NAME create <name> --role ROLE [--shell SHELL] [--auto-login true|false] [--linger true|false] [--rebuild] [--dry-run]
+  $SCRIPT_NAME set <name> [--role ROLE] [--shell SHELL] [--auto-login true|false] [--linger true|false] [--rebuild] [--dry-run]
   $SCRIPT_NAME delete <name> [--rebuild] [--dry-run]
 
 Roles: admin | restricted-admin | virtualization | guest
 Shells: bash | zsh | fish
+
+--linger  systemd user services after boot (overrides role default:
+          virtualization = true, all other roles = false). Required for
+          User-Units to survive a reboot on NixOS.
 
 --dry-run   Preview mutate — prints intended ncc-priv action; no writes
 
@@ -95,7 +99,8 @@ NIX
           name: .key,
           role: (.value.role // "guest"),
           shell: (.value.defaultShell // "bash"),
-          autoLogin: (.value.autoLogin // false)
+          autoLogin: (.value.autoLogin // false),
+          linger: .value.linger
         })
       | sort_by(.name)
     ' "$tmp_json"
@@ -130,7 +135,7 @@ NIX
     if [[ "$json_out" == true ]]; then
       echo "$data" | jq -c '.'
     else
-      echo "$data" | jq -r '.[] | "\(.name)=\(.role)=\(.shell)=\(.autoLogin)"'
+      echo "$data" | jq -r '.[] | "\(.name)=\(.role)=\(.shell)=\(.autoLogin)=\(if .linger == null then "auto" else .linger end)"'
       ${ui.messages.success "Account list ready"}
       if [[ -z "''${NCC_CLI_NESTED:-}" ]]; then
         ${ui.messages.info "Next: ncc user show <name>"}
@@ -170,7 +175,7 @@ NIX
     if [[ "$json_out" == true ]]; then
       echo "$row"
     else
-      echo "$row" | jq -r '"name=\(.name)", "role=\(.role)", "shell=\(.shell)", "autoLogin=\(.autoLogin)"'
+      echo "$row" | jq -r '"name=\(.name)", "role=\(.role)", "shell=\(.shell)", "autoLogin=\(.autoLogin)", "linger=\(if .linger == null then "auto (role default)" else .linger end)"'
       ${ui.messages.success "User details ready"}
       if [[ -z "''${NCC_CLI_NESTED:-}" ]]; then
         ${ui.messages.info "Next: ncc user set $name --role ROLE"}

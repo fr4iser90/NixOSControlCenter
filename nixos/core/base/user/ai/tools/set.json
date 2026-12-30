@@ -1,6 +1,6 @@
 {
   "name": "domain.user.set",
-  "description": "Update an existing user account in systemConfig (role/shell/auto-login). No rebuild. Requires admin or restricted-admin. Pass only fields to change.",
+  "description": "Update an existing user account in systemConfig (role/shell/auto-login/linger). No rebuild. Requires admin or restricted-admin. Pass only fields to change.",
   "risk": "write",
   "permission": "user.set",
   "confirm": true,
@@ -21,6 +21,10 @@
       },
       "auto_login": {
         "type": "boolean"
+      },
+      "linger": {
+        "type": "boolean",
+        "description": "systemd user services after boot; overrides role default (virtualization=true, others=false)"
       }
     },
     "required": ["name"]
@@ -35,6 +39,8 @@
     "--shell",
     "{{shell?}}",
     "--auto-login",
-    "{{auto_login?}}"
+    "{{auto_login?}}",
+    "--linger",
+    "{{linger?}}"
   ]
 }

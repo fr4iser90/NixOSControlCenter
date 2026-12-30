@@ -16,6 +16,9 @@ in {
     #     role = "admin" | "guest" | "restricted-admin" | "virtualization";
     #     defaultShell = "bash" | "zsh" | "fish";
     #     autoLogin = false;
+    #     # Optional: systemd user services after boot (overrides role default;
+    #     # roleLingering: virtualization = true, all others = false)
+    #     linger = false;
     #     # Optional: initialPassword (for first login)
     #     initialPassword = "...";
     #   };

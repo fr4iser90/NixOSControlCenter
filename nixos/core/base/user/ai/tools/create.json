@@ -25,6 +25,10 @@
         "type": "boolean",
         "default": false,
         "description": "Enable auto-login for this user"
+      },
+      "linger": {
+        "type": "boolean",
+        "description": "systemd user services after boot; overrides role default (virtualization=true, others=false)"
       }
     },
     "required": ["name", "role"]
@@ -39,6 +43,8 @@
     "--shell",
     "{{shell}}",
     "--auto-login",
-    "{{auto_login}}"
+    "{{auto_login}}",
+    "--linger",
+    "{{linger?}}"
   ]
 }

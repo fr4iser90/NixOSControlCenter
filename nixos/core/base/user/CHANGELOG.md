@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Per-user `linger` option (bool): overrides the role default (`roleLingering`: virtualization = true, all others = false). Settable in `systemConfig/core/base/user/config.nix` (`users.<name>.linger`) or via `ncc user create|set <name> --linger true|false` / AI tools `domain.user.create|set`. Needed because NixOS' boot service `linger-users` syncs `/var/lib/systemd/linger` with the declared list and removes undeclared flags on every boot — a manually enabled linger does not survive a reboot. `ncc user list|show` report the stored value (`auto` = role default).
+
 ### Removed
 - TUI wrapper `ui/tui/default.nix` removed together with its `commands.nix` import: the module now has an explicit No-TUI contract (`ncc user --tui` → exit 2, "user has no TUI; use: ncc user --gui"), matching `hyprland`/`hardware`/`packages`. The wrapper had no Go sources (`ui/tui/*.go`), so tui-engine resolved it to an `exit 1` stub — dead code, not parity; the 8 CLI verbs (list/show/whoami/create/set/delete) plus the GUI page already cover the domain. Documented in `doc/cli.md` ("Surface ownership"). This supersedes the unreleased Wave-7 `modulePath` depth fix for the same wrapper.
 

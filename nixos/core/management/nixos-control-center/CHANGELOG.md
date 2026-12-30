@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `ncc-priv user-account create|set` accept `--linger true|false`: writes the
+  per-user `linger` attribute of the user module (systemConfig
+  `core/base/user`), which overrides the role default for systemd lingering
+  after boot. Without the flag `set` leaves the attribute untouched — an
+  explicit `null` would defeat the module's `or`-default resolution.
+
 ### Removed
 - Dropped the leftover demo `commands.nix` — it only looked up the internal
   `api` facade without using it and installed the `ncc-hello` example stub into
