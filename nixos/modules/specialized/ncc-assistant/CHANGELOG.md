@@ -151,6 +151,12 @@ predates changelog tracking; no release history is reconstructed here.
   (History-Sidebar); ein Direkt-Launch startet eine frische Session. Der
   einbettbare Pfad (`create_assistant_panel`) war schon vorher picker-frei,
   `SessionPicker`/`load_session` bleiben dort erhalten.
+- Assistant-Theme „A · Kontrast Pro" (Owner, 2027-01-01): globale
+  Hochkontrast-QPalette (gestaffelte dunkle Flächen, heller Text, sichtbare
+  Rahmen über `Mid`, blauer Akzent) + app-QSS mit klaren Button-Rahmen
+  (Send/Retry/Stop/Toolbar) und gefülltem Akzent-Send (`#nccSend`). Die
+  Toolbar läuft in einen horizontalen Scrollbereich, damit sie bei kleinerem
+  Fenster nicht überlappt/abschneidet (Buttons behalten ihr sizeHint).
 
 ### Removed
 - Standalone module `specialized/voice-control` — folded into this module

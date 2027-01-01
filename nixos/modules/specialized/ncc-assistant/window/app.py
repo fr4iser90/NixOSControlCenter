@@ -993,8 +993,20 @@ class ChatPage(QWidget):
         self.compact_btn.clicked.connect(self.on_compact_context)
         bar.addWidget(self.compact_btn)
 
-        bar.addStretch()
-        layout.addLayout(bar)
+        # Owner (2027-01-01): bei kleinerem Fenster dürfen Toolbar-Elemente
+        # nicht überlappen/abschneiden. Die Leiste läuft in einen horizontalen
+        # Scrollbereich (Buttons behalten ihr sizeHint, Text bleibt komplett),
+        # statt im HBox zu kollabieren.
+        bar_host = QWidget()
+        bar_host.setLayout(bar)
+        bar_scroll = QScrollArea()
+        bar_scroll.setWidget(bar_host)
+        bar_scroll.setWidgetResizable(False)
+        bar_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        bar_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        bar_scroll.setFrameStyle(QFrame.Shape.NoFrame)
+        bar_scroll.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        layout.addWidget(bar_scroll)
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -1058,6 +1070,7 @@ class ChatPage(QWidget):
         self.composer.setObjectName("nccComposer")
         self.composer.setPlaceholderText("Message NCC...  Enter send / Shift+Enter newline")
         self.composer.setFixedHeight(90)
+        self.composer.setMinimumWidth(120)
         self.composer.submit.connect(self.on_send)
         row.addWidget(self.composer, stretch=1)
 
@@ -1075,6 +1088,7 @@ class ChatPage(QWidget):
         row.addWidget(self.retry_btn)
 
         self.send_btn = QPushButton("Send")
+        self.send_btn.setObjectName("nccSend")
         self.send_btn.setFixedSize(100, 90)
         self.send_btn.clicked.connect(self.on_send)
         row.addWidget(self.send_btn)
@@ -2420,6 +2434,53 @@ def create_assistant_panel(
     return AssistantPanel(session, confirm, parent=parent)
 
 
+def apply_contrast_palette(app) -> None:
+    """Design „A · Kontrast Pro" (Owner, 2027-01-01).
+
+    Das komplette UI zieht seine Farben aus ``palette(...)``-Rollen, daher
+    genügt eine globale QPalette-Umstellung, um das flach-schwarze Aussehen in
+    ein gestaffeltes, kontraststarkes Dunkel zu führen: sichtbare Rahmen über
+    ``Mid``, gestaffelte Flächen über Window/Base/AlternateBase, heller Text und
+    ein kräftiger Blau-Akzent über Highlight.
+    """
+    from PySide6.QtGui import QColor, QPalette
+
+    pal = QPalette()
+    pal.setColor(QPalette.ColorRole.Window, QColor("#0d1117"))
+    pal.setColor(QPalette.ColorRole.WindowText, QColor("#f0f6fc"))
+    pal.setColor(QPalette.ColorRole.Base, QColor("#161b22"))
+    pal.setColor(QPalette.ColorRole.AlternateBase, QColor("#1c2330"))
+    pal.setColor(QPalette.ColorRole.Text, QColor("#f0f6fc"))
+    pal.setColor(QPalette.ColorRole.PlaceholderText, QColor("#9db4c8"))
+    pal.setColor(QPalette.ColorRole.Button, QColor("#1c2330"))
+    pal.setColor(QPalette.ColorRole.ButtonText, QColor("#f0f6fc"))
+    pal.setColor(QPalette.ColorRole.Highlight, QColor("#1f6feb"))
+    pal.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
+    pal.setColor(QPalette.ColorRole.Link, QColor("#58a6ff"))
+    pal.setColor(QPalette.ColorRole.Mid, QColor("#3d444d"))
+    pal.setColor(QPalette.ColorRole.Light, QColor("#3d444d"))
+    pal.setColor(QPalette.ColorRole.Dark, QColor("#0a0c10"))
+    pal.setColor(QPalette.ColorRole.ToolTipBase, QColor("#1c2330"))
+    pal.setColor(QPalette.ColorRole.ToolTipText, QColor("#f0f6fc"))
+    app.setPalette(pal)
+
+    # Owner (2027-01-01): Buttons klar abgrenzen — sichtbarer Rahmen + Hover
+    # für alle Push-Buttons (Send/Retry/Stop/Toolbar), Send als gefüllter
+    # Akzent. App-QSS gilt nur wo kein Widget-eigenes QSS liegt.
+    app.setStyleSheet(
+        "QPushButton { border: 1px solid #3d444d; border-radius: 8px;"
+        "  background: #1c2330; color: #f0f6fc; padding: 6px 14px; }"
+        "QPushButton:hover { border-color: #58a6ff; background: #222a3a; }"
+        "QPushButton:pressed { background: #10141b; }"
+        "QPushButton:disabled { color: #6b7686; border-color: #2a3140; }"
+        "QPushButton#nccSend { background: #1f6feb; border-color: #1f6feb;"
+        "  color: #ffffff; font-weight: 600; }"
+        "QPushButton#nccSend:hover { background: #3b82f6; }"
+        "QPushButton#nccSend:disabled { background: #1c2330; border-color: #2a3140;"
+        "  color: #6b7686; }"
+    )
+
+
 def run_gui(settings: Settings | None = None) -> int:
     # Der Assistant ist eine On-Demand-App: seine eigenen Pakete sind nicht
     # unter den ncc-gui-Wrapper-Pfaden registriert, daher meldet
@@ -2432,6 +2493,7 @@ def run_gui(settings: Settings | None = None) -> int:
         app = ensure_app(sys.argv)
     except ImportError:
         app = QApplication.instance() or QApplication(sys.argv)
+    apply_contrast_palette(app)
     app.setApplicationName("NCC AI")
     app.setDesktopFileName("ncc-assistant")
 
