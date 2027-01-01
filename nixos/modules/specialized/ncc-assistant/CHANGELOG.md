@@ -147,6 +147,22 @@ predates changelog tracking; no release history is reconstructed here.
   endpoint/key resolve natively from `NCC_ASSISTANT_*` now).
 
 ### Fixed
+- Dictation-SIGSEGV + eingefrorenes Popup: der Diktat-Thread läuft jetzt
+  über eine `QThread`-Subklasse (`_DictationThread`, `run()`-Override) und
+  liefert Ergebnisse über einen Haupt-Thread-Empfänger (`_DictationSink`)
+  an das GUI. Das vorherige `moveToThread`-Worker- + `started.connect`-
+  Closure-Muster war in PySide6 6.12 doppelt kaputt — gemessen 2027-01-01
+  (30/30 deterministisch + Offscreen-Repros): Plain-Funktions-Slots laufen
+  im **Sender-Thread**, daher liefen Aufnahme + STT im Haupt-Thread (das
+  Popup fror für die ganze Diktatdauer ein) und `worker.done` an eine
+  Plain-Closure wurde im QThread zugestellt → `setText` außerhalb des
+  GUI-Threads → Heap-Korruption → SIGSEGV in `QLineEdit::paintEvent` /
+  `QFontEngineFT::loadGlyphSet` (Owner-Live-Daemon, Coredump 688858;
+  Offscreen-Repro mit bit-identischem Backtrace, in Sekunden
+  reproduzierbar). Regressionstest
+  `tests/gui/test_voice_dictation_threading.py` (im GUI-Gate registriert;
+  gegen die alte Verdrahtung rot — per Stash verifiziert — und prüft beide
+  Thread-Garantien: Aufnahme off-main, `setText` main-only).
 - The `ncc-assistant` wrapper now bakes in the `voice` front-end env lines.
   `ncc ai voice …` is dispatched through this wrapper (cli-registry `ai` →
   `ncc-assistant`), but it only carried `envExports` (assistant env) — not

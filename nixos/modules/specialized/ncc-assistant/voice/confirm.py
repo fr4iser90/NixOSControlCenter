@@ -22,8 +22,14 @@ The dialog additionally (owner, 2027-01-01):
 * **pauses the auto-send countdown on the first edit** (or dictation) —
   correcting a transcript must not race the timer; Enter/Esc finish the turn;
 * offers a **mic button** that re-dictates the field (record → STT → setText)
-  in a QThread, so the popup stays responsive while the mic runs; closing the
-  dialog stops the recording (``stop_event``).
+  on a dedicated thread (``_DictationThread``, ``run()`` override — the only
+  pattern guaranteed to run off the GUI thread in this PySide6 stack), so the
+  popup stays responsive while the mic runs; closing the dialog stops the
+  recording (``stop_event``). Results are marshalled through a **main-thread
+  receiver** (``_DictationSink``): plain functions as signal slots run in the
+  *sender's* thread — measured 2027-01-01 that froze the dialog (record on
+  the main thread) and crashed it (``setText`` off the GUI thread → SIGSEGV
+  in ``QLineEdit::paintEvent``).
 
 :func:`show_notification` renders the agent's reply as a small window when
 ``voice.tts.enable = false`` — same fail-open contract (no display → stderr
@@ -183,11 +189,28 @@ def _qt_confirm(transcript: str, cfg) -> tuple[str, bool]:
     # Erstdrahten NACH dem Initial-Text, damit das Vorbelegen nicht pausiert.
     edit.textChanged.connect(pause_countdown)
 
-    class _DictationWorker(QObject):
+    class _DictationThread(QThread):
         """Nimmt auf + transkribiert außerhalb des Qt-Event-Loops (Mikro-Button).
 
-        Signals laufen vom Worker-Thread zum Haupt-Thread (Auto-Connection →
-        queued): setText darf nie im Worker-Thread laufen.
+        ``run()`` ist eine C++-virtuelle Methode und läuft damit
+        **garantiert** im neuen Thread. Der frühere Aufbau
+        (QThread + ``moveToThread``-Worker + ``started.connect``-Closure)
+        war in diesem Stack doppelt falsch — gemessen 2027-01-01 mit
+        PySide6 6.12 / Qt 6.12:
+
+        * Plain-Funktions-Slots laufen im **Sender-Thread**, nicht im
+          GUI-Thread: die ``started``-Closure (Sender = QThread-Objekt,
+          Affinität Haupt-Thread) führte Aufnahme + STT im Haupt-Thread
+          aus — das Popup fror für die gesamte Diktatdauer ein.
+        * ``worker.done`` an eine Plain-Funktion (Sender-Affinität nach
+          ``moveToThread`` = QThread) ließ ``setText`` im QThread laufen
+          → Heap-Korruption → SIGSEGV in ``QLineEdit::paintEvent`` /
+          ``QFontEngineFT::loadGlyphSet`` (Daemon-Coredump 688858;
+          Offscreen-Repro mit bit-identischem Backtrace, in Sekunden
+          reproduzierbar).
+
+        Ergebnisse gehen deshalb über den :class:`_DictationSink`
+        (Haupt-Thread-Empfänger) in den GUI-Thread.
         """
 
         done = Signal(str)
@@ -210,7 +233,30 @@ def _qt_confirm(transcript: str, cfg) -> tuple[str, bool]:
                 if not self.stop.is_set():
                     self.failed.emit(str(exc))
 
-    dict_refs: list = []  # hält Thread/Worker solange das Popup lebt
+    class _DictationSink(QObject):
+        """Haupt-Thread-Empfänger für die Thread-Signale.
+
+        Wird im Haupt-Thread konstruiert (Affinität = Haupt-Thread), womit
+        Auto-Connection beim Emit aus dem Diktat-Thread auf queued
+        umschaltet und die GUI-Mutation sicher im Event-Loop des Dialogs
+        landet. Eine Plain-Funktion als Empfänger hat keine Affinität und
+        würde im Sender-Thread laufen (SEGV-Beleg im ``_DictationThread``-
+        Docstring).
+        """
+
+        def __init__(self, on_text, on_fail):
+            super().__init__()
+            self._on_text = on_text
+            self._on_fail = on_fail
+
+        def on_text(self, text: str) -> None:
+            self._on_text(text)
+
+        def on_fail(self, msg: str) -> None:
+            self._on_fail(msg)
+
+    dict_refs: list = []  # hält Thread+Stop solange das Popup lebt
+    dict_sinks: list = []  # hält die Empfänger, bis ihre Events zugestellt sind
 
     def on_dictated(text: str) -> None:
         mic_btn.setEnabled(True)
@@ -230,20 +276,15 @@ def _qt_confirm(transcript: str, cfg) -> tuple[str, bool]:
         mic_btn.setEnabled(False)
         dict_status.setText("Nehme auf — sprich jetzt …")
         stop = threading.Event()
-        thread = QThread()
-        worker = _DictationWorker(cfg, stop)
-        worker.moveToThread(thread)
-
-        def run_and_quit():
-            worker.run()
-            thread.quit()  # Event-Loop auch im Stopp-/Verwerfungs-Pfad beenden
-
-        thread.started.connect(run_and_quit)
-        worker.done.connect(on_dictated)
-        worker.failed.connect(on_dictation_failed)
-        thread.finished.connect(worker.deleteLater)
+        thread = _DictationThread(cfg, stop)
+        # Receiver MUSS ein Haupt-Thread-QObject sein — sonst läuft der Slot
+        # im Sender-Thread statt im GUI-Thread (siehe _DictationSink).
+        sink = _DictationSink(on_dictated, on_dictation_failed)
+        thread.done.connect(sink.on_text)
+        thread.failed.connect(sink.on_fail)
         thread.finished.connect(thread.deleteLater)
-        dict_refs.append((thread, worker, stop))
+        dict_refs.append((thread, stop))
+        dict_sinks.append(sink)
         thread.start()
 
     mic_btn.clicked.connect(start_dictation)
@@ -251,7 +292,7 @@ def _qt_confirm(transcript: str, cfg) -> tuple[str, bool]:
     def on_dialog_closed() -> None:
         # Enter/Esc während eines laufenden Diktats: Aufnahme in der
         # nächsten Frame-Grenze stoppen — sonst bleibt das Mikrofon offen.
-        for _thread, _worker, stop in dict_refs:
+        for _thread, stop in dict_refs:
             stop.set()
 
     dlg.finished.connect(on_dialog_closed)
