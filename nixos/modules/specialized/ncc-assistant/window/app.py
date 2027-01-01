@@ -359,6 +359,7 @@ class SessionSidebar(QWidget):
 
     session_selected = Signal(str)
     new_requested = Signal()
+    import_requested = Signal()
     session_deleted = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -374,6 +375,10 @@ class SessionSidebar(QWidget):
         title.setStyleSheet("font-weight: 700; color: palette(window-text);")
         head.addWidget(title)
         head.addStretch()
+        import_btn = QPushButton("+")
+        import_btn.setToolTip("Qwen-Session importieren — Verlauf aus Qwen Code übernehmen")
+        import_btn.clicked.connect(self.import_requested.emit)
+        head.addWidget(import_btn)
         new_btn = QPushButton("New")
         new_btn.setToolTip("Start a new chat session")
         new_btn.clicked.connect(self.new_requested.emit)
@@ -897,6 +902,7 @@ class ChatPage(QWidget):
 
         self.sidebar = SessionSidebar()
         self.sidebar.new_requested.connect(self.on_new_session)
+        self.sidebar.import_requested.connect(self._open_qwen_import)
         self.sidebar.session_selected.connect(self._load_session_id)
         self.sidebar.session_deleted.connect(self._on_session_deleted)
         splitter.addWidget(self.sidebar)
@@ -1856,6 +1862,59 @@ class ChatPage(QWidget):
         self._refresh_landing()
         self.sidebar.refresh(self.session.session_id)
         self._maybe_refresh_transcript()
+
+    @Slot()
+    def _open_qwen_import(self) -> None:
+        """Owner (2027-01-01): qwen-Session als Verlauf importieren ("+"-Button)."""
+        if self._busy:
+            return
+        from window.qwen_import import list_qwen_sessions, import_messages
+        from core.runtime.history import save_session, new_session_id
+
+        sessions = list_qwen_sessions()
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Qwen-Session importieren")
+        dlg.resize(560, 420)
+        lay = QVBoxLayout(dlg)
+        lay.addWidget(QLabel("Eine Qwen-Code-Session als Verlauf übernehmen:"))
+        lst = QListWidget()
+        for s in sessions:
+            item = QListWidgetItem(
+                f"{s['title']}\n{s['id'][:8]}… · {s['started'][:10]} · {s['cwd']}"
+            )
+            item.setData(Qt.ItemDataRole.UserRole, s)
+            lst.addItem(item)
+        lay.addWidget(lst, stretch=1)
+        box = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        box.accepted.connect(dlg.accept)
+        box.rejected.connect(dlg.reject)
+        lay.addWidget(box)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        item = lst.currentItem()
+        if not item:
+            return
+        s = item.data(Qt.ItemDataRole.UserRole)
+        msgs = import_messages(s["id"])
+        if not msgs:
+            QMessageBox.warning(
+                self, "NCC AI", "Keine Nachrichten in dieser Qwen-Session gefunden."
+            )
+            return
+        sid = new_session_id()
+        save_session(
+            {
+                "id": sid,
+                "title": (s["title"] or "Qwen")[:60],
+                "messages": msgs,
+                "model": "",
+                "qwen_session_id": s["id"],
+            }
+        )
+        self.sidebar.refresh()
+        self._load_session_id(sid)
 
     @Slot()
     def on_open_session(self) -> None:

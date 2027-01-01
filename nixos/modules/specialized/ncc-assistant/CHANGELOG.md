@@ -126,6 +126,15 @@ predates changelog tracking; no release history is reconstructed here.
   SpeakChannelTests), `test_config.py` (TtsEnableTests) and
   `test_cli_management.py` (SetReplyCommandTests).
 
+- Qwen-Code-Session-Import (`window/qwen_import.py` + „+" in der History):
+  eine bestehende Qwen-Code-Session lässt sich als Verlauf in den Assistant
+  übernehmen und dort fortsetzen — inklusive des Workspace-Wissens aus dem
+  Transcript. Der Import listet `~/.qwen/projects/*/chats/*.jsonl` (Titel aus
+  `<id>.title.json`, Startzeit, cwd) und wandelt user/assistant-Text in die
+  Assistant-Nachrichtenform um. Reiner Lesepfad: es wird nichts an Qwen
+  geschrieben; die importierte Session trägt die Quelle als
+  `qwen_session_id` mit sich.
+
 ### Changed
 - GitHub Agent act-safe stubs (`core/workflows/github_agent_stubs.py`): the
   generated impressum/privacy stubs now use the explicit fill-in token
