@@ -234,6 +234,30 @@ class WakeWordModeQueueTests(unittest.TestCase):
         self.assertIn("Aufnahme nach Wake-Word fehlgeschlagen", err.getvalue())
         self.assertEqual(len(stt_calls), 1)  # nur der zweite Wake kam durch
 
+    def test_feedback_policy_with_tts_off_logs_only(self):
+        # tts aus → der Detection-Thread darf KEIN Qt-Fenster öffnen (Qt
+        # lebt im Haupt-Thread) und spricht auch nicht: das Feedback
+        # bleibt Journal-Zeile (owner 2027-01-01, voice.tts.enable).
+        cfg = dataclasses.replace(self.cfg, busy_policy="feedback", tts_enable=False)
+        stt_calls, _agent_calls = self._record_stages(["erst"])
+        spoke: list = []
+        daemon.tts.speak = lambda text, c: spoke.append(text)
+
+        def fake_oww(cfg, on_detection):
+            on_detection([b"pre-roll"])
+            time.sleep(0.15)
+            on_detection([b"pre-roll"])  # busy → Feedback nur als Journal-Zeile
+
+        daemon.wakeword.run_openwakeword = fake_oww
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            rc = daemon._run_wakeword_mode(cfg)
+
+        self.assertEqual(rc, 1)
+        self.assertEqual(len(stt_calls), 1)
+        self.assertEqual(spoke, [])  # keine Sprachausgabe bei tts aus
+        self.assertIn("tts aus", err.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

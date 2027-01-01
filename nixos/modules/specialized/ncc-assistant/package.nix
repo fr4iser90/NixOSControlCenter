@@ -456,6 +456,7 @@ let
           ''export NCC_VOICE_STT_MODEL="${cfg.voice.stt.model}"''
           ''export NCC_VOICE_STT_PATH="${cfg.voice.stt.path}"''
           ''export NCC_VOICE_STT_TIMEOUT="${toString cfg.voice.stt.timeout}"''
+          ''export NCC_VOICE_TTS_ENABLE="${if cfg.voice.tts.enable then "true" else "false"}"''
           ''export NCC_VOICE_TTS_MODEL="${cfg.voice.tts.model}"''
           ''export NCC_VOICE_TTS_VOICE="${cfg.voice.tts.voice}"''
           ''export NCC_VOICE_TTS_PATH="${cfg.voice.tts.path}"''

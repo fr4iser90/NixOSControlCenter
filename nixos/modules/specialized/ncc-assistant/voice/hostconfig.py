@@ -322,12 +322,15 @@ def set_voice_subfield(
     v_ls, v_open, v_close, v_indent = vb
     inner = v_indent + "  "
 
-    sub_pat = re.compile(r"^[ \t]*%s\s*=\s*\{" % re.escape(sub), re.MULTILINE)
+    sub_pat = re.compile(r"^([ \t]*)%s\s*=\s*\{" % re.escape(sub), re.MULTILINE)
     m = sub_pat.search(text, v_open, v_close)
     if m is not None:
         sub_open = m.end() - 1
         sub_close = match_brace(text, sub_open)
-        sub_key_indent = text[_line_start(text, m.start()) : m.start()]
+        # Die Einrückung der ``sub``-Zeile kommt aus der Capture-Gruppe:
+        # ``m.start()`` steht auf Zeilenanfang (``^``-Anker), ein Slice dort
+        # lieferte immer "" — ersetzte Zeilen verloren ihre Einrückung.
+        sub_key_indent = m.group(1)
         sub_inner = sub_key_indent + "  "
         fpat = re.compile(r"^[ \t]*%s\s*=[^\n]*;" % re.escape(field), re.MULTILINE)
         fm = fpat.search(text, sub_open, sub_close)

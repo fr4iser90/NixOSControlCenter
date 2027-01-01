@@ -211,6 +211,26 @@ class SetVoiceSubfieldTests(unittest.TestCase):
         self.assertIn('model = "de_DE-kerstin-low";', new)  # tts.model untouched
         self.assertIn('voice = "de_DE-kerstin-low";', new)  # tts.voice untouched
 
+    def test_replace_keeps_subblock_indentation(self):
+        # Regressionszeuge: der Ersetzungs-Pfad berechnete die Einrückung
+        # aus ``m.start()`` — das steht wegen des ``^``-Ankers auf
+        # Zeilenanfang, der Slice lieferte immer "" → ersetzte Zeilen
+        # verloren ihre Einrückung ("  enable = true;" in Spalte 2).
+        new, _ = hc.set_voice_subfield(
+            self._with_wake(), "ncc-assistant", "wakeWord", "model", '"alexa"'
+        )
+        wake_line = next(
+            ln for ln in new.splitlines() if 'model = "alexa";' in ln
+        )
+        engine_line = next(
+            ln for ln in new.splitlines() if 'engine = "openwakeword";' in ln
+        )
+        # Die ersetzte Zeile behält die Einrückung ihrer Block-Geschwister.
+        self.assertEqual(
+            len(wake_line) - len(wake_line.lstrip()),
+            len(engine_line) - len(engine_line.lstrip()),
+        )
+
     def test_insert_missing_field_into_existing_subblock(self):
         text = hc.set_voice_block(
             MONOLITH,

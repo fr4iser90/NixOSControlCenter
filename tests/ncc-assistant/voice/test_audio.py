@@ -14,6 +14,7 @@ import dataclasses
 import io
 import struct
 import sys
+import threading
 import types
 import unittest
 import wave
@@ -209,6 +210,28 @@ class RecordUntilSilenceTests(unittest.TestCase):
         self.assertTrue(data.startswith(_frame(7)))
         # It really recorded up to the cap (not just the pre-roll).
         self.assertGreater(len(data), audio.SAMPLE_RATE)
+
+    def test_stop_event_aborts_without_preroll(self):
+        # Diktat-Stopp (Popup-Dialog zu → stop_event): die Aufnahme bricht
+        # an der nächsten Frame-Grenze ab, BEVOR Frames gelesen werden —
+        # ohne Pre-roll gibt es dann nichts → RuntimeError (Worker verwirft).
+        stop = threading.Event()
+        stop.set()
+        _FakeStream.frames = [_frame(3)] * 50
+        with self.assertRaises(RuntimeError):
+            audio.record_until_silence(self.cfg, stop_event=stop)
+        self.assertEqual(len(_FakeStream.frames), 50)  # keiner gelesen
+
+    def test_stop_event_with_preroll_returns_preroll(self):
+        # Mit Pre-roll startet die Aufnahme sofort → Stopp liefert das
+        # ehrliche Pre-Roll-Audio zurück, ohne einen Live-Frame zu lesen.
+        stop = threading.Event()
+        stop.set()
+        pre = [_frame(1), _frame(2)]
+        _FakeStream.frames = [_frame(3)] * 50
+        wav = audio.record_until_silence(self.cfg, pre_roll=pre, stop_event=stop)
+        self.assertEqual(_wav_data(wav), b"".join(pre))
+        self.assertEqual(len(_FakeStream.frames), 50)
 
 
 if __name__ == "__main__":

@@ -149,6 +149,13 @@ def _busy_action(busy: bool, policy: str) -> str:
 
 
 def _speak_quietly(text: str, cfg: VoiceConfig, result: PipelineResult) -> None:
+    if not getattr(cfg, "tts_enable", True):
+        # voice.tts.enable = false (owner, 2027-01-01): the reply arrives as a
+        # notification window instead of speech. Runs on the worker (main)
+        # thread — the same thread the confirm popup lives on. Fail-open
+        # inside confirm: no display → journal only.
+        confirm.show_notification(text, cfg)
+        return
     try:
         tts.speak(text, cfg)
         result.spoken = True
@@ -184,15 +191,24 @@ def _run_wakeword_mode(cfg: VoiceConfig) -> int:
             )
             return
         if action == "feedback":
-            print(
-                "[ncc-voice] Busy — Wake-Word ignoriert, Feedback gesprochen "
-                "(busyPolicy=feedback).",
-                file=sys.stderr,
-            )
-            try:
-                tts.speak("Ich bin beschäftigt. Ein Moment bitte.", cfg)
-            except Exception as exc:  # noqa: BLE001 — feedback is best effort
-                print(f"[ncc-voice] Busy-Feedback übersprungen: {exc}", file=sys.stderr)
+            if getattr(cfg, "tts_enable", True):
+                print(
+                    "[ncc-voice] Busy — Wake-Word ignoriert, Feedback gesprochen "
+                    "(busyPolicy=feedback).",
+                    file=sys.stderr,
+                )
+                try:
+                    tts.speak("Ich bin beschäftigt. Ein Moment bitte.", cfg)
+                except Exception as exc:  # noqa: BLE001 — feedback is best effort
+                    print(f"[ncc-voice] Busy-Feedback übersprungen: {exc}", file=sys.stderr)
+            else:
+                # tts aus: KEIN Qt-Fenster vom Detection-Thread (Qt lebt im
+                # Haupt-Thread) — die Journal-Zeile ist das Feedback.
+                print(
+                    "[ncc-voice] Busy — Wake-Word ignoriert (busyPolicy=feedback, "
+                    "tts aus).",
+                    file=sys.stderr,
+                )
             return
         # "queue" (also when idle): capture now — the command was spoken now.
         stage = time.monotonic()

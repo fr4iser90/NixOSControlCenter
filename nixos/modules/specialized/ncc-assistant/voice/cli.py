@@ -2,10 +2,10 @@
 
 Runtime: status | say | listen | transcribe.
 Management (host config + rebuild): enable | disable | set-gateway |
-set-wake-word | set-tts | set-model | set-busy — these edit the ``voice``
-submodule of the host's ncc-assistant block via :mod:`.hostconfig` and
-trigger ``ncc system update --local``, so the owner never hand-edits
-``systemConfig.nix``.
+set-wake-word | set-tts | set-model | set-busy | set-reply — these edit the
+``voice`` submodule of the host's ncc-assistant block via
+:mod:`.hostconfig` and trigger ``ncc system update --local``, so the owner
+never hand-edits ``systemConfig.nix``.
 """
 
 from __future__ import annotations
@@ -62,7 +62,12 @@ def cmd_status(cfg: VoiceConfig) -> int:
     print(
         f"  STT               : model={cfg.stt_model} url={cfg.stt_url} sprache={cfg.language}"
     )
-    print(f"  TTS               : model={cfg.tts_model} stimme={cfg.tts_voice} url={cfg.tts_url}")
+    tts_state = (
+        f"model={cfg.tts_model} stimme={cfg.tts_voice} url={cfg.tts_url}"
+        if cfg.tts_enable
+        else f"AUS — Antwort als Notification (model={cfg.tts_model} url={cfg.tts_url})"
+    )
+    print(f"  TTS               : {tts_state}")
     print(f"  Agent-Harness     : {name} ({'verfügbar' if available else 'FEHLT'}) — {detail}")
     confirm_state = (
         f"Popup, {cfg.confirm_timeout}s, Timeout→{cfg.confirm_on_timeout}"
@@ -392,6 +397,31 @@ def cmd_set_busy(args: argparse.Namespace) -> int:
     return _apply_and_activate(new_text, path, f"voice.busyPolicy = {policy}")
 
 
+def cmd_set_reply(args: argparse.Namespace) -> int:
+    """Change only ``voice.tts.enable`` — reply channel: spoken (tts) or
+    notification window (notification). Owner, 2027-01-01."""
+    channel = (args.channel or "").strip().lower()
+    if channel not in ("tts", "notification"):
+        print(
+            "set-reply: Kanal angeben — tts | notification.",
+            file=sys.stderr,
+        )
+        return 2
+    speak = channel == "tts"
+    path = hostconfig.host_config_path()
+    try:
+        text = hostconfig.read_config(path)
+        new_text, _created = hostconfig.set_voice_subfield(
+            text, MODULE, "tts", "enable", "true" if speak else "false"
+        )
+    except (OSError, ValueError) as exc:
+        print(f"set-reply fehlgeschlagen: {exc}", file=sys.stderr)
+        return 1
+    return _apply_and_activate(
+        new_text, path, f"voice.tts.enable = {'true' if speak else 'false'}"
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ncc ai voice",
@@ -479,6 +509,17 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["queue", "feedback", "drop"],
         help="queue (Default: Befehl eingereiht) | feedback (durchsagen, verwerfen) | drop (nur loggen)",
     )
+
+    sr = sub.add_parser(
+        "set-reply",
+        help="Nur tts.enable ändern (+ rebuild) — Antwort per Sprachausgabe oder Notification",
+    )
+    sr.add_argument(
+        "channel",
+        nargs="?",
+        choices=["tts", "notification"],
+        help="tts = vorlesen (Default) | notification = Fenster statt Sprache",
+    )
     return parser
 
 
@@ -490,6 +531,7 @@ _MANAGEMENT = {
     "set-tts": cmd_set_tts,
     "set-model": cmd_set_model,
     "set-busy": cmd_set_busy,
+    "set-reply": cmd_set_reply,
 }
 
 

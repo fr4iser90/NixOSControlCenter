@@ -793,6 +793,19 @@ in
           };
 
           tts = {
+            enable = mkOption {
+              type = types.bool;
+              default = true;
+              description = ''
+                Speak the reply via TTS. false = no speech — the reply
+                arrives as a notification window instead (owner, 2027-01-01).
+                The window auto-closes after 15 s and blocks the turn worker
+                while open (like TTS playback did); busy feedback stays
+                journal-only when speech is off. Fail-open: with no display
+                the journal keeps the reply. Change with
+                `ncc ai voice set-reply tts|notification`.
+              '';
+            };
             model = mkOption {
               type = types.str;
               default = "tts";

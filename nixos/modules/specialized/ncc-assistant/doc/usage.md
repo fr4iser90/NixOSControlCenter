@@ -489,6 +489,7 @@ ncc ai voice set-wake-word alexa                    # change only the spoken key
 ncc ai voice set-tts de_DE-thorsten-high            # change only the voice (tts.model + tts.voice)
 ncc ai voice set-model voice                        # change only the qwen model/provider (agent.model)
 ncc ai voice set-busy feedback                      # change only the busy behaviour (busyPolicy)
+ncc ai voice set-reply notification                 # reply channel: window instead of speech (tts.enable)
 ncc ai voice disable
 ```
 
@@ -506,6 +507,7 @@ systemConfig.modules.specialized.ncc-assistant = {
     agent.responseLanguage = "de";    # voice reply language + TTS brevity (see below)
     agent.model = "voice";            # qwen provider for voice turns, e.g. no-thinking (see below)
     busyPolicy = "queue";             # wake word during a running turn (see below)
+    tts.enable = true;                # false = reply as notification window (see below)
     # Piper-backed gateways know the voice name as the model id:
     tts.model = "de_DE-kerstin-low";  # model="tts" would answer 404 there
     # Audio-gateway overrides (null = the assistant's endpoint/key):
@@ -529,9 +531,14 @@ raised from 3 s on 2026-12-23: the old countdown auto-sent around a
 cancel-click, leaving no margin to read and correct) and then sends
 automatically; **Enter** sends at once, **Esc**/Cancel discards the turn
 (no agent, no TTS — the journal logs an explicit
-`Abbruch: vom Nutzer verworfen` line). Edited text reaches the harness
-verbatim. If the daemon cannot reach a display, the transcript is sent
-directly — the voice flow never blocks on a missing GUI. Configure with:
+`Abbruch: vom Nutzer verworfen` line). The **first edit pauses the
+countdown** — correcting a transcript no longer races the timer; Enter/Esc
+finish the turn (owner, 2027-01-01). The **Mikrofon** button re-dictates the
+field: it records → STTs in a worker thread (the popup stays responsive) and
+replaces the transcript; closing the popup stops the recording. Edited text
+reaches the harness verbatim. If the daemon cannot reach a display, the
+transcript is sent directly — the voice flow never blocks on a missing GUI.
+Configure with:
 
 ```nix
 voice.confirm = {
@@ -540,6 +547,14 @@ voice.confirm = {
   onTimeout = "send";     # send | cancel — action when the countdown expires
 };
 ```
+
+The reply channel is switchable: `voice.tts.enable = false` (owner,
+2027-01-01; `ncc ai voice set-reply tts|notification`) mutes speech
+synthesis and the reply arrives as a small **notification window** instead —
+same always-on-top Qt stack as the confirm popup, auto-closes after 15 s,
+Esc/click closes it earlier. While open it blocks the turn worker (like TTS
+playback did); busy feedback stays journal-only when speech is off.
+Fail-open: without a display the journal keeps the reply.
 
 Headless qwen (`qwen -p`) cannot show a prompt, so **without** an approval
 mode every tool call is declined and the agent only talks about commands

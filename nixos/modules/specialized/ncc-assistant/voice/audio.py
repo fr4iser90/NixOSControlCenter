@@ -18,12 +18,18 @@ _FRAME_SAMPLES = SAMPLE_RATE * _FRAME_MS // 1000  # 480 samples = 30 ms @ 16 kHz
 
 
 def record_until_silence(
-    cfg: VoiceConfig, pre_roll: list[bytes] | None = None
+    cfg: VoiceConfig,
+    pre_roll: list[bytes] | None = None,
+    stop_event=None,
 ) -> bytes:
     """Record from the default input until speech stops; return WAV bytes.
 
     Starts collecting on the first voice-like frame, stops after
     ``vad_silence_ms`` of silence, hard-caps at ``vad_max_seconds``.
+
+    ``stop_event`` (any object with ``.is_set()``) aborts at the next frame
+    boundary — the confirm popup's mic dictation uses it so closing the
+    dialog stops the recording instead of leaving the mic open.
 
     ``pre_roll`` (PCM16 frames captured by the wake-word loop right before/
     around the trigger) is prepended and counts as speech: detection fires
@@ -58,6 +64,8 @@ def record_until_silence(
         blocksize=_FRAME_SAMPLES,
     ) as stream:
         while collected_bytes < max_bytes:
+            if stop_event is not None and stop_event.is_set():
+                break
             data, _overflowed = stream.read(_FRAME_SAMPLES)
             frame = np.asarray(data, dtype=np.int16).tobytes()[:frame_bytes]
             if len(frame) < frame_bytes:

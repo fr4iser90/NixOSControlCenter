@@ -9,6 +9,7 @@ system, talks to systemd, or touches /etc/nixos.
 from __future__ import annotations
 
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -131,6 +132,16 @@ class ParserTests(unittest.TestCase):
         # argparse rejects anything outside queue | feedback | drop
         with self.assertRaises(SystemExit):
             self.p.parse_args(["set-busy", "retry-later"])
+
+    def test_set_reply(self):
+        a = self.p.parse_args(["set-reply", "notification"])
+        self.assertEqual(a.command, "set-reply")
+        self.assertEqual(a.channel, "notification")
+        # channel is optional so a bare invocation can report the usage error
+        self.assertIsNone(self.p.parse_args(["set-reply"]).channel)
+        # argparse rejects anything outside tts | notification
+        with self.assertRaises(SystemExit):
+            self.p.parse_args(["set-reply", "email"])
 
     def test_disable(self):
         self.assertEqual(self.p.parse_args(["disable"]).command, "disable")
@@ -329,6 +340,51 @@ class SetBusyCommandTests(ManagementTestCase):
     def test_set_busy_without_voice_block_fails(self):
         # MONOLITH has no voice block yet → set_voice_field raises → rc 1
         rc = cli.cmd_set_busy(cli.build_parser().parse_args(["set-busy", "queue"]))
+        self.assertEqual(rc, 1)
+
+
+class SetReplyCommandTests(ManagementTestCase):
+    """set-reply patcht voice.tts.enable — der Kanal-Schalter Antwort
+    Sprachausgabe ↔ Notification-Fenster (owner 2027-01-01)."""
+
+    @staticmethod
+    def _tts_block(text: str) -> str:
+        m = re.search(r"tts\s*=\s*\{(.*?)\};", text, re.DOTALL)
+        return m.group(1) if m else ""
+
+    def test_set_reply_notification_creates_enable_false(self):
+        cli.cmd_enable(cli.build_parser().parse_args(["enable"]))
+        self.calls.clear()
+        rc = cli.cmd_set_reply(
+            cli.build_parser().parse_args(["set-reply", "notification"])
+        )
+        self.assertEqual(rc, 0)
+        text = self.read()
+        self.assertIn("enable = false;", self._tts_block(text))
+        # voice.enable bleibt true — Kanal-Schalter ist KEIN Disable
+        self.assertIn("enable = true;", text)
+        self.assertEqual(self.calls, ["rebuild", "svc-start"])
+
+    def test_set_reply_tts_switches_back(self):
+        cli.cmd_enable(cli.build_parser().parse_args(["enable"]))
+        cli.cmd_set_reply(cli.build_parser().parse_args(["set-reply", "notification"]))
+        rc = cli.cmd_set_reply(cli.build_parser().parse_args(["set-reply", "tts"]))
+        self.assertEqual(rc, 0)
+        text = self.read()
+        tts_block = self._tts_block(text)
+        self.assertIn("enable = true;", tts_block)
+        # Auf den tts-Block begrenzt: das MONOLITH-Fixtur enthält selbst
+        # `nixify = { enable = false; };` — ein globales assertNotIn trifft es.
+        self.assertNotIn("enable = false;", tts_block)
+        self.assertEqual(text.count("tts = {"), 1)  # kein Duplikat
+
+    def test_set_reply_needs_channel(self):
+        rc = cli.cmd_set_reply(cli.build_parser().parse_args(["set-reply"]))
+        self.assertEqual(rc, 2)
+
+    def test_set_reply_without_voice_block_fails(self):
+        # MONOLITH has no voice block yet → set_voice_subfield raises → rc 1
+        rc = cli.cmd_set_reply(cli.build_parser().parse_args(["set-reply", "tts"]))
         self.assertEqual(rc, 1)
 
 

@@ -108,6 +108,23 @@ predates changelog tracking; no release history is reconstructed here.
   itself) instead of near-silence; the confirm popup stays the human gate.
   Covered by `tests/ncc-assistant/voice/test_audio.py`
   (RecordUntilSilenceTests) and `test_wakeword.py` (pre-roll snapshot).
+- Confirm popup: **editing pauses the auto-send countdown** (owner,
+  2027-01-01) — the first keystroke (or a dictation result) stops the timer
+  and the popup stays until Enter/Esc, so correcting a transcript no longer
+  races the countdown. Plus a **Mikrofon button** re-dictates the field:
+  record → STT runs in a QThread (the popup stays responsive), the text
+  replaces the transcript, and closing the dialog stops the recording via
+  the new `stop_event` in `audio.record_until_silence`.
+- `voice.tts.enable` (default `true`) + `ncc ai voice set-reply tts|notification`
+  — reply-channel switch (owner, 2027-01-01): `false` mutes speech
+  synthesis and the agent's reply arrives as a small always-on-top
+  notification window instead (`confirm.show_notification`, auto-closes
+  after 15 s, fail-open like the confirm popup). Busy feedback stays
+  journal-only when speech is off — Qt lives on the main thread and the
+  detection thread must not open windows. Covered by
+  `tests/ncc-assistant/voice/test_confirm.py` (ShowNotificationTests +
+  SpeakChannelTests), `test_config.py` (TtsEnableTests) and
+  `test_cli_management.py` (SetReplyCommandTests).
 
 ### Changed
 - GitHub Agent act-safe stubs (`core/workflows/github_agent_stubs.py`): the
@@ -199,3 +216,10 @@ predates changelog tracking; no release history is reconstructed here.
   answer had come from a DIFFERENT, later wake word). Covered by
   `tests/ncc-assistant/voice/test_daemon_busy.py`
   (TurnFromWavTimingTests).
+- `hostconfig.set_voice_subfield` no longer loses indentation on its
+  replace path: it computed the sub-block indent from `m.start()` — which
+  the `^` anchor puts at the line start, so the slice was always "" and
+  replaced lines landed at column 2 instead of the block indent. Cosmetic
+  only (Nix parses either way); found while adding `set-reply`. Covered by
+  `tests/ncc-assistant/voice/test_hostconfig.py`
+  (test_replace_keeps_subblock_indentation).

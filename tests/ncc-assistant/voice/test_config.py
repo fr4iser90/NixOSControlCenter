@@ -178,5 +178,25 @@ class BusyPolicyTests(unittest.TestCase):
             VoiceConfig.from_env({"NCC_VOICE_BUSY_POLICY": "retry-later"})
 
 
+class TtsEnableTests(unittest.TestCase):
+    def test_default_on(self):
+        cfg = VoiceConfig.from_env({})
+        self.assertTrue(cfg.tts_enable)
+
+    def test_env_false_disables_speech(self):
+        # voice.tts.enable = false → Antwort als Notification (owner 2027-01-01)
+        cfg = VoiceConfig.from_env({"NCC_VOICE_TTS_ENABLE": "false"})
+        self.assertFalse(cfg.tts_enable)
+
+    def test_env_zero_and_no_are_false_too(self):
+        for raw in ("0", "no", "FALSE"):
+            cfg = VoiceConfig.from_env({"NCC_VOICE_TTS_ENABLE": raw})
+            self.assertFalse(cfg.tts_enable, raw)
+
+    def test_env_true_stays_on(self):
+        cfg = VoiceConfig.from_env({"NCC_VOICE_TTS_ENABLE": "true"})
+        self.assertTrue(cfg.tts_enable)
+
+
 if __name__ == "__main__":
     unittest.main()

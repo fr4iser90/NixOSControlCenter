@@ -44,6 +44,7 @@
       timeout = 30;
     };
     tts = {
+      enable = true;        # false = Antwort als Notification-Fenster statt Sprachausgabe
       # A piper-backed gateway may know the VOICE NAME as the model id —
       # `model = "tts"` then answers 404 unknown_model. See `ncc ai voice status`.
       model = "tts";

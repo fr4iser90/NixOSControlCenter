@@ -128,5 +128,73 @@ class RunTurnConfirmTests(unittest.TestCase):
         self.assertEqual(self.agent_calls, [])
 
 
+class ShowNotificationTests(unittest.TestCase):
+    """voice.tts.enable = false → die Antwort kommt als Notification-Fenster
+    statt als Sprachausgabe (owner 2027-01-01). Gleicher Fail-open-Vertrag
+    wie das Confirm-Popup: GUI-Ausfall wird nur geloggt, nie geworfen."""
+
+    def setUp(self):
+        self._orig_qt = confirm._qt_notification
+
+    def tearDown(self):
+        confirm._qt_notification = self._orig_qt
+
+    def test_fail_open_on_qt_error(self):
+        # kein Display → _qt_notification wirft → show_notification schluckt
+        def _boom(text):
+            raise RuntimeError("could not connect to display")
+
+        confirm._qt_notification = _boom
+        confirm.show_notification("Antwort", _cfg())  # darf nicht werfen
+
+    def test_delegates_when_available(self):
+        seen: list = []
+        confirm._qt_notification = lambda text: seen.append(text)
+        confirm.show_notification("Gerne geschehen.", _cfg())
+        self.assertEqual(seen, ["Gerne geschehen."])
+
+    def test_empty_text_never_touches_qt(self):
+        def _boom(text):
+            raise AssertionError("empty text must not open a window")
+
+        confirm._qt_notification = _boom
+        confirm.show_notification("   ", _cfg())
+
+
+class SpeakChannelTests(unittest.TestCase):
+    """_speak_quietly routet nach voice.tts.enable: gesprochene Antwort oder
+    Notification-Fenster — nie beides, nie keines (owner 2027-01-01)."""
+
+    def setUp(self):
+        self.cfg = VoiceConfig.from_env({})
+        self._saved = {
+            "speak": daemon.tts.speak,
+            "notify": daemon.confirm.show_notification,
+        }
+        self.spoke: list = []
+        self.notified: list = []
+        daemon.tts.speak = lambda text, cfg: self.spoke.append(text)
+        daemon.confirm.show_notification = lambda text, cfg: self.notified.append(text)
+
+    def tearDown(self):
+        daemon.tts.speak = self._saved["speak"]
+        daemon.confirm.show_notification = self._saved["notify"]
+
+    def test_tts_on_speaks(self):
+        result = daemon.PipelineResult()
+        daemon._speak_quietly("Antwort", self.cfg, result)
+        self.assertEqual(self.spoke, ["Antwort"])
+        self.assertEqual(self.notified, [])
+        self.assertTrue(result.spoken)
+
+    def test_tts_off_notifies_instead(self):
+        cfg_off = VoiceConfig.from_env({"NCC_VOICE_TTS_ENABLE": "false"})
+        result = daemon.PipelineResult()
+        daemon._speak_quietly("Antwort", cfg_off, result)
+        self.assertEqual(self.notified, ["Antwort"])
+        self.assertEqual(self.spoke, [])
+        self.assertFalse(result.spoken)
+
+
 if __name__ == "__main__":
     unittest.main()

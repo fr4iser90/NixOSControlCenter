@@ -99,6 +99,9 @@ class VoiceConfig:
     tts_path: str
     tts_response_format: str | None
     tts_playback: str
+    #: Speak the reply via TTS (default). False = the reply arrives as a
+    #: notification window instead (voice.tts.enable, owner 2027-01-01).
+    tts_enable: bool = True
     wake_word_engine: str = "ptt"
     wake_word_model: str = "hey_jarvis"
     wake_word_model_file: str | None = None
@@ -156,6 +159,9 @@ class VoiceConfig:
         tts_path = _first_env(env, "NCC_VOICE_TTS_PATH") or "/audio/speech"
         tts_response_format = _first_env(env, "NCC_VOICE_TTS_RESPONSE_FORMAT")
         tts_playback = _first_env(env, "NCC_VOICE_TTS_PLAYBACK") or "pw-play"
+        tts_enable = (
+            _first_env(env, "NCC_VOICE_TTS_ENABLE") or "true"
+        ).strip().lower() not in ("false", "0", "no")
 
         engine = (_first_env(env, "NCC_VOICE_WAKEWORD_ENGINE") or "ptt").lower()
         if engine not in ("ptt", "openwakeword"):
@@ -206,6 +212,7 @@ class VoiceConfig:
             tts_path=tts_path,
             tts_response_format=tts_response_format,
             tts_playback=tts_playback,
+            tts_enable=tts_enable,
             wake_word_engine=engine,
             wake_word_model=_first_env(env, "NCC_VOICE_WAKEWORD_MODEL") or "hey_jarvis",
             wake_word_model_file=_first_env(env, "NCC_VOICE_WAKEWORD_MODEL_FILE"),
