@@ -162,6 +162,16 @@ predates changelog tracking; no release history is reconstructed here.
   endpoint/key resolve natively from `NCC_ASSISTANT_*` now).
 
 ### Fixed
+- `ncc ai` re-exec'te sich nicht mehr endlos (Owner, 2027-01-01). Der
+  geteilte Generation-Watcher (`ncc_gui.reload`) hard-restartet jeden NCC-Qt-
+  Prozess, der als "stale" gilt; für den Assistant gilt das dauerhaft, weil
+  seine eigenen Pakete nie unter den `ncc-gui`-Wrapper-Pfaden gelistet sind
+  (`process_gui_stale()` findet sie nicht → immer stale → Re-Loop). Vorher
+  starb der Re-Exec am alten, nicht-ausführbaren Store-Pfad (`Permission
+  denied`) und unterbrach den Loop versehentlich; nach dem Deploy lief er und
+  das Fenster startete endlos neu. Fix: `run_gui` setzt
+  `NCC_GUI_NO_GENERATION_WATCHER=1` (On-Demand-App braucht keinen Auto-Reload);
+  `install_generation_watcher` respektiert das Opt-out.
 - Confirm-Popup: **Esc verwirft den Turn jetzt wirklich** (Owner, 2027-01-01,
   beim Mehrzeilen-Feld gefunden). `QDialog` fängt Esc intern per
   `keyPressEvent → reject()` und umging damit die `do_cancel`-Buchhaltung

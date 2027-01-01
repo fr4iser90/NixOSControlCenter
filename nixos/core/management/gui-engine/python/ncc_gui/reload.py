@@ -588,8 +588,17 @@ def install_generation_watcher(
     relaunch_argv: Sequence[str] | Callable[[], Sequence[str]] | None = None,
     parent: QObject | None = None,
 ) -> GenerationWatcher | None:
-    """Start watching once per process. No-op off NixOS."""
+    """Start watching once per process. No-op off NixOS.
+
+    Opt-out via ``NCC_GUI_NO_GENERATION_WATCHER=1`` for on-demand GUIs whose
+    own packages are not advertised by the ``ncc-gui`` wrappers: for those,
+    ``process_gui_stale()`` always reports stale (their imports never match the
+    advertised set) and the hard-restart loops forever — measured 2027-01-01
+    with the assistant (`ncc ai` re-exec'd itself repeatedly).
+    """
     global _watcher
+    if os.environ.get("NCC_GUI_NO_GENERATION_WATCHER", "").strip().lower() in ("1", "true", "yes"):
+        return None
     if _watcher is not None:
         if relaunch_argv is not None:
             set_relaunch_argv(relaunch_argv)

@@ -2421,6 +2421,11 @@ def create_assistant_panel(
 
 
 def run_gui(settings: Settings | None = None) -> int:
+    # Der Assistant ist eine On-Demand-App: seine eigenen Pakete sind nicht
+    # unter den ncc-gui-Wrapper-Pfaden registriert, daher meldet
+    # process_gui_stale() ihn dauerhaft als "stale" und der Generation-Watcher
+    # re-exec'te das Fenster endlos (gemessen 2027-01-01). Watcher hier abschalten.
+    os.environ.setdefault("NCC_GUI_NO_GENERATION_WATCHER", "1")
     try:
         from ncc_gui.app import ensure_app
 
