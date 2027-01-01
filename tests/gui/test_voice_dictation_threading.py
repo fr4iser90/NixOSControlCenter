@@ -1,18 +1,22 @@
-"""Voice-Diktat-Threaden — Regression für den Live-SEGV vom 2027-01-01.
+"""Voice-Diktat — Threaden-Regression (Live-SEGV) + Diktat-UX (Owner 2027-01-01).
 
-Der Confirm-Popup diktiert über einen QThread (Mikrofon-Button). Waren die
-Worker-Signale an Plain-Funktionen gehängt, lief der Slot DIRECT im
-Worker-Thread — PySide6 Auto-Connection queued nur bei einem QObject-Empfänger
-mit Haupt-Thread-Affinität. ``edit.setText()`` aus dem Worker-Thread riss den
-Heap auf: der Daemon segvte in ``QLineEdit::paintEvent`` →
-``QFontEngineFT::loadGlyphSet`` (Coredump 688858; Offscreen-Repro mit
-bit-identischem Backtrace, reproduzierbar in Sekunden).
+1) Threaden (Daemon-Coredump 688858): der Confirm-Popup diktiert über einen
+   QThread. Waren die Worker-Signale an Plain-Funktionen gehängt, lief der
+   Slot im Sender-Thread — PySide6 Auto-Connection queued nur bei einem
+   QObject-Empfänger mit Haupt-Thread-Affinität. GUI-Mutation aus dem
+   Worker-Thread riss den Heap auf: SIGSEGV in ``QLineEdit::paintEvent`` →
+   ``QFontEngineFT::loadGlyphSet`` (Offscreen-Repro mit bit-identischem
+   Backtrace, in Sekunden reproduzierbar).
 
-Der Test fährt den echten ``confirm.confirm_transcript``-Pfad mit gefaktem
-Audio/STT (sys.modules-Injektion — die GUI-UMgebung hat kein
-sounddevice/webrtcvad) und misst, auf welchem Thread ``QLineEdit.setText``
-tatsächlich läuft. Läuft der Slot wieder im Worker-Thread, crasht dieser
-Prozess (wie die Repro) oder die Thread-Identität schlägt fehl — beides rot.
+2) Diktat-UX (Owner, 2027-01-01): das Diktat ADDET sich an die Cursor-
+   Position — der alte Text darf nie verschwinden. Der Mikro-Button hat zwei
+   Modi: Klick (Press < 0.4 s) = bis zur Stille aufnehmen (wie bisher);
+   gedrückt halten = Loslassen beendet die Aufnahme (Push-to-Talk).
+
+Die Tests fahren den echten ``confirm.confirm_transcript``-Pfad mit
+gefaktem Audio/STT (sys.modules-Injektion — die GUI-UMgebung hat kein
+sounddevice/webrtcvad) und messen: Thread-Identität von Aufnahme und
+``QLineEdit.insert``, Append-Verhalten und Hold-to-Talk-Stop.
 """
 
 from __future__ import annotations
@@ -55,96 +59,93 @@ def _cfg() -> SimpleNamespace:
     )
 
 
-@unittest.skipUnless(_HAS_QT, "PySide6 fehlt — Diktat-Threaden-Test übersprungen")
-class DictationThreadTests(unittest.TestCase):
-    def test_dictation_result_lands_on_main_thread(self):
+def _fake_audio_stt(record_idents: list, frames_budget: int, returned_after: list):
+    """Fake record_until_silence/transcribe mit realistischen Stop-Semantik.
+
+    Bildet ``audio.record_until_silence`` nach: bricht bei ``stop_event`` in
+    der nächsten Frame-Grenze ab und gibt den eingesammelten Ton zurück
+    (RuntimeError nur ohne jeden Ton) — so kann Hold-to-Talk den echten
+    Stop-Pfad des Workers durchlaufen.
+    """
+
+    def fake_record(cfg, stop_event=None):
+        record_idents.append(threading.get_ident())
+        frames: list = []
+        for _ in range(frames_budget):  # frames_budget × 10 ms
+            if stop_event is not None and stop_event.is_set():
+                break
+            frames.append(b"\x00\x00" * 480)
+            time.sleep(0.01)
+        returned_after.append(time.monotonic())
+        if not frames:
+            raise RuntimeError("Keine Sprache erkannt (Timeout)")
+        return b"RIFFfake" + b"".join(frames)
+
+    fake_audio = types.ModuleType("voice.audio")
+    fake_audio.record_until_silence = fake_record
+    fake_stt = types.ModuleType("voice.stt")
+    fake_stt.transcribe = lambda wav, cfg: "Diktat-Ok"
+    return fake_audio, fake_stt
+
+
+@unittest.skipUnless(_HAS_QT, "PySide6 fehlt — Diktat-Test übersprungen")
+class DictationTests(unittest.TestCase):
+    FRAMES_BUDGET = 400  # 400 × 10 ms = 4 s volles Aufnahme-Budget
+
+    def _run_dialog(self, drive) -> tuple:
+        """_qt_confirm mit Fake-audio/stt + anpassbarem exec-Ablauf fahren.
+
+        ``drive(dlg, record_idents)`` steuert das Popup (Button-Interaktion,
+        Warten, Senden). Prüft nachher die gemeinsamen Garantien beider
+        Pfade: Aufnahme off-main, GUI-Mutation main-only, Diktat appended.
+        """
         from PySide6.QtCore import QThread
-        from PySide6.QtWidgets import (
-            QApplication,
-            QDialog,
-            QLineEdit,
-            QPushButton,
-        )
+        from PySide6.QtWidgets import QApplication, QDialog, QLineEdit
 
         main_qt = QThread.currentThread()
         main_ident = threading.get_ident()
+        insert_on_main: list = []
+        real_insert = QLineEdit.insert
 
-        def on_main() -> bool:
-            return (
+        def spy_insert(self, text):
+            insert_on_main.append(
                 QThread.currentThread() is main_qt
                 or threading.get_ident() == main_ident
             )
+            return real_insert(self, text)
 
         record_idents: list = []
-        set_text_on_main: list = []
-        real_set_text = QLineEdit.setText
-
-        def spy_set_text(self, text):
-            set_text_on_main.append(on_main())
-            return real_set_text(self, text)
-
-        def fake_record(cfg, stop_event=None):
-            record_idents.append(threading.get_ident())
-            # Echte Work-Phase, damit der Emit sicher AUS dem Worker-QThread
-            # erfolgt — sonst wäre der Test gegen den Bug blind.
-            for _ in range(20):
-                if stop_event is not None and stop_event.is_set():
-                    raise RuntimeError("Aufnahme gestoppt")
-                time.sleep(0.01)
-            return b"\x00\x00" * 1600
-
-        def fake_transcribe(wav, cfg):
-            return "Diktat-Ok"
+        returned_after: list = []
+        fake_audio, fake_stt = _fake_audio_stt(
+            record_idents, self.FRAMES_BUDGET, returned_after
+        )
 
         def fake_exec(self):
-            mic = next(
-                b for b in self.findChildren(QPushButton)
-                if b.text().startswith("Mikrofon")
-            )
-            mic.click()  # → start_dictation (Haupt-Thread) → QThread startet
-            edit = next(iter(self.findChildren(QLineEdit)))
-            deadline = time.monotonic() + 15
-            while (
-                time.monotonic() < deadline
-                and not edit.text().startswith("Diktat")
-            ):
-                QApplication.processEvents()
-                time.sleep(0.005)
-            send = next(
-                b for b in self.findChildren(QPushButton)
-                if b.text().startswith("Senden")
-            )
-            send.click()
-            return 1  # QDialog.Accepted
-
-        fake_audio = types.ModuleType("voice.audio")
-        fake_audio.record_until_silence = fake_record
-        fake_stt = types.ModuleType("voice.stt")
-        fake_stt.transcribe = fake_transcribe
+            drive(self, record_idents)
 
         with mock.patch.dict(
             sys.modules, {"voice.audio": fake_audio, "voice.stt": fake_stt}
-        ), mock.patch.object(QLineEdit, "setText", spy_set_text), mock.patch.object(
+        ), mock.patch.object(QLineEdit, "insert", spy_insert), mock.patch.object(
             QDialog, "exec", fake_exec
         ):
-            text, ok = confirm.confirm_transcript("Urtranskript", _cfg())
+            outcome = confirm.confirm_transcript("Urtranskript", _cfg())
 
-        # 1) Die Aufnahme lief wirklich außerhalb des Haupt-Threads —
-        #    sonst hätte der Test gegen den Bug keine Force.
+        # 1) Die Aufnahme lief wirklich außerhalb des Haupt-Threads.
         self.assertTrue(record_idents, "Diktat-Aufnahme wurde nie gestartet")
         self.assertTrue(
             all(i != main_ident for i in record_idents),
             f"Aufnahme lief im Haupt-Thread: {record_idents}",
         )
-        # 2) Das Diktat-Ergebnis erreichte das Feld und ging als Antwort raus.
-        self.assertEqual((text, ok), ("Diktat-Ok", True))
-        # 3) Kern der Regression: setText lief ausschließlich im Haupt-Thread.
-        self.assertTrue(set_text_on_main, "QLineEdit.setText wurde nie aufgerufen")
+        # 2) Das Diktat-Ergebnis wurde über den Haupt-Thread eingefügt.
+        self.assertTrue(insert_on_main, "QLineEdit.insert nie aufgerufen")
         self.assertTrue(
-            all(set_text_on_main),
-            "setText lief außerhalb des Haupt-Threads — der Plain-Funktions-"
-            "Slot-Pitfall (Direct-Connection im Worker-QThread) ist zurück!",
+            all(insert_on_main),
+            "insert lief außerhalb des Haupt-Threads — der Plain-"
+            "Funktions-Slot-Pitfall (Direct-Connection im Sender-Thread) ist zurück!",
         )
+        # 3) Owner-Regel: alter Text bleibt, Diktat addet sich an der
+        #    Cursor-Position (Ende, mit Leerzeichen davor).
+        self.assertEqual(outcome, ("Urtranskript Diktat-Ok", True))
 
         # Rest-Lauf des Worker-QThread abwarten, damit kein hängender Thread
         # in Folgetests geht.
@@ -152,6 +153,69 @@ class DictationThreadTests(unittest.TestCase):
         while time.monotonic() < deadline and threading.active_count() > 2:
             QApplication.processEvents()
             time.sleep(0.01)
+        return record_idents, returned_after
+
+    @staticmethod
+    def _find(dlg, cls, prefix: str):
+        return next(obj for obj in dlg.findChildren(cls) if obj.text().startswith(prefix))
+
+    def _pump(self, seconds: float) -> None:
+        from PySide6.QtWidgets import QApplication
+
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            QApplication.processEvents()
+            time.sleep(0.005)
+
+    def _wait_for_result(self, dlg) -> None:
+        from PySide6.QtWidgets import QLineEdit
+
+        edit = next(iter(dlg.findChildren(QLineEdit)))
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and "Diktat-Ok" not in edit.text():
+            self._pump(0.005)
+
+    def test_click_records_until_result_and_appends(self):
+        """Klick (Press < 0.4 s) = wie bisher: Aufnahme läuft bis zum Ergebnis."""
+        from PySide6.QtWidgets import QPushButton
+
+        def drive(dlg, record_idents):
+            drive.clicked_at = time.monotonic()
+            self._find(dlg, QPushButton, "Mikrofon").click()  # Press+Release schnell
+            self._wait_for_result(dlg)
+            self._find(dlg, QPushButton, "Senden").click()
+
+        record_idents, returned_after = self._run_dialog(drive)
+        # Klick-Modus: kein früher Stop — der Ton lief bis zum Ende des
+        # Fake-Budgets (4 s ab Klick), nicht wie beim Halten (~1 s) ab.
+        # (Relativ gemessen: time.monotonic() ist absolut — ein Vergleich
+        # gegen 3.0 wäre immer wahr.)
+        self.assertEqual(len(record_idents), 1)
+        self.assertGreater(returned_after[0] - drive.clicked_at, 3.0)
+
+    def test_hold_to_talk_stops_on_release(self):
+        """Halten ≥ 0.4 s: Loslassen beendet die Aufnahme; Ton wird transkribiert."""
+        from PySide6.QtWidgets import QPushButton
+
+        def drive(dlg, record_idents):
+            mic = self._find(dlg, QPushButton, "Mikrofon")
+            drive.started = time.monotonic()
+            mic.pressed.emit()  # gedrückt halten …
+            self._pump(0.9)
+            mic.pressed.emit()  # zweiter Press während aktiv → ignoriert
+            self._pump(0.05)
+            mic.released.emit()  # loslassen → Aufnahme endet, Ton bleibt
+            self._wait_for_result(dlg)
+            drive.elapsed = time.monotonic() - drive.started
+            self._find(dlg, QPushButton, "Senden").click()
+
+        record_idents, returned_after = self._run_dialog(drive)
+        # Ein einziger Aufnahme-Lauf — der zweite Press wurde ignoriert.
+        self.assertEqual(len(record_idents), 1)
+        # Der Loslassen-Stop griff: Ergebnis kam bei ~1 s (Loslassen nach
+        # ~0.95 s + STT), nicht erst nach dem vollen 4-s-Budget.
+        self.assertLess(returned_after[0] - drive.started, 2.5)
+        self.assertLess(drive.elapsed, 2.5)
 
 
 if __name__ == "__main__":

@@ -21,15 +21,19 @@ The dialog additionally (owner, 2027-01-01):
 
 * **pauses the auto-send countdown on the first edit** (or dictation) —
   correcting a transcript must not race the timer; Enter/Esc finish the turn;
-* offers a **mic button** that re-dictates the field (record → STT → setText)
-  on a dedicated thread (``_DictationThread``, ``run()`` override — the only
-  pattern guaranteed to run off the GUI thread in this PySide6 stack), so the
-  popup stays responsive while the mic runs; closing the dialog stops the
-  recording (``stop_event``). Results are marshalled through a **main-thread
-  receiver** (``_DictationSink``): plain functions as signal slots run in the
-  *sender's* thread — measured 2027-01-01 that froze the dialog (record on
-  the main thread) and crashed it (``setText`` off the GUI thread → SIGSEGV
-  in ``QLineEdit::paintEvent``).
+* offers a **mic button** with two modes (owner, 2027-01-01): a short
+  **click** records until silence (as before); **holding** the button
+  records while held and the release ends the recording (push-to-talk,
+  threshold ``_CLICK_MAX_S``). The dictation is *inserted at the cursor* —
+  the existing transcript never disappears. Record → STT runs on a
+  dedicated thread (``_DictationThread``, ``run()`` override — the only
+  pattern guaranteed to run off the GUI thread in this PySide6 stack), so
+  the popup stays responsive; closing the dialog stops the recording and
+  discards its audio. Results are marshalled through a **main-thread
+  receiver** (``_DictationSink``): plain functions as signal slots run in
+  the *sender's* thread — measured 2027-01-01 that froze the dialog (record
+  on the main thread) and crashed it (``setText`` off the GUI thread →
+  SIGSEGV in ``QLineEdit::paintEvent``).
 
 :func:`show_notification` renders the agent's reply as a small window when
 ``voice.tts.enable = false`` — same fail-open contract (no display → stderr
@@ -44,10 +48,16 @@ from __future__ import annotations
 
 import sys
 import threading
+import time
 
 # Countdown tick granularity (ms). 100 ms keeps the bar/label smooth without
 # burning CPU on a dialog that lives a few seconds.
 _TICK_MS = 100
+
+# Push-to-talk threshold (s) (owner, 2027-01-01): a press shorter than this
+# counts as a click — record until silence, as before; a longer press ends
+# the recording when the button is released.
+_CLICK_MAX_S = 0.4
 
 # Notification window TTL (ms): auto-close so a walk-away never leaves the
 # window — or the turn worker, which waits in exec() — hanging.
@@ -101,8 +111,9 @@ def _qt_confirm(transcript: str, cfg) -> tuple[str, bool]:
     root.setSpacing(10)
 
     hint = QLabel(
-        "Erkannter Befehl — editieren pausiert den Timer, "
-        "„Mikrofon“ diktiert neu; sonst geht er automatisch weg:"
+        "Erkannter Befehl — editieren pausiert den Timer; „Mikrofon“ fügt "
+        "das Diktat an der Cursor-Position ein (Klick = bis zur Stille, "
+        "halten = loslassen beendet); sonst geht er automatisch weg:"
     )
     hint.setWordWrap(True)
     root.addWidget(hint)
@@ -211,26 +222,32 @@ def _qt_confirm(transcript: str, cfg) -> tuple[str, bool]:
 
         Ergebnisse gehen deshalb über den :class:`_DictationSink`
         (Haupt-Thread-Empfänger) in den GUI-Thread.
+
+        Zwei Stop-Events (owner, 2027-01-01): ``finish`` beendet die
+        Aufnahme — gesetzt durch Push-to-Talk-Loslassen ODER Dialog-Zu;
+        ``discard`` (nur Dialog-Zu) verwirft den Ton danach, damit ein
+        geschlossenes Popup kein spätes Ergebnis mehr ins GUI legt.
         """
 
         done = Signal(str)
         failed = Signal(str)
 
-        def __init__(self, cfg_, stop):
+        def __init__(self, cfg_, discard, finish):
             super().__init__()
             self.cfg_ = cfg_
-            self.stop = stop
+            self.discard = discard
+            self.finish = finish
 
         def run(self):
             try:
                 from . import audio, stt
 
-                wav = audio.record_until_silence(self.cfg_, stop_event=self.stop)
-                if self.stop.is_set():
+                wav = audio.record_until_silence(self.cfg_, stop_event=self.finish)
+                if self.discard.is_set():
                     return  # Dialog schon zu — verwerfen, ohne Ton
                 self.done.emit(stt.transcribe(wav, self.cfg_))
             except Exception as exc:  # noqa: BLE001 — Fehler in die Statuszeile
-                if not self.stop.is_set():
+                if not self.discard.is_set():
                     self.failed.emit(str(exc))
 
     class _DictationSink(QObject):
@@ -255,45 +272,90 @@ def _qt_confirm(transcript: str, cfg) -> tuple[str, bool]:
         def on_fail(self, msg: str) -> None:
             self._on_fail(msg)
 
-    dict_refs: list = []  # hält Thread+Stop solange das Popup lebt
+    dict_refs: list = []  # hält (Thread, finish, discard) solange das Popup lebt
     dict_sinks: list = []  # hält die Empfänger, bis ihre Events zugestellt sind
+    # Push-to-talk-Zustand (owner, 2027-01-01): Klick = bis zur Stille
+    # aufnehmen; gedrückt halten = Loslassen beendet die Aufnahme.
+    dict_state = {"active": False, "press_at": None}
+
+    def _reset_mic_button() -> None:
+        dict_state["active"] = False
+        dict_state["press_at"] = None
+        mic_btn.setText("Mikrofon  (Diktat)")
 
     def on_dictated(text: str) -> None:
-        mic_btn.setEnabled(True)
+        _reset_mic_button()
         dict_status.setText("")
         if text.strip():
-            edit.setText(text.strip())  # textChanged → Timer bleibt pausiert
+            # Owner (2027-01-01): Diktat ADDET — der alte Text bleibt
+            # stehen, das Erkannte kommt an die Cursor-Position. insert()
+            # ersetzt eine Selektion, also vorher kollabieren (beim Öffnen
+            # ist per selectAll alles markiert); am Textende ein Leerzeichen
+            # voran, damit Wortfetzen nicht verkleben.
+            pos = edit.cursorPosition()
+            edit.setCursorPosition(pos)
+            addition = text.strip()
+            if pos == len(edit.text()) and edit.text() and not edit.text()[-1].isspace():
+                addition = " " + addition
+            edit.insert(addition)  # textChanged → Timer bleibt pausiert
             edit.setFocus()
 
     def on_dictation_failed(msg: str) -> None:
-        mic_btn.setEnabled(True)
+        _reset_mic_button()
         dict_status.setText(f"Diktat fehlgeschlagen: {msg}")
 
     def start_dictation() -> None:
         # Kein Auto-Send während des Diktats: Aufnahme + STT dauern Sekunden,
         # das alte Transkript darf nicht mitten im Diktat wegfliegen.
         pause_countdown()
-        mic_btn.setEnabled(False)
-        dict_status.setText("Nehme auf — sprich jetzt …")
-        stop = threading.Event()
-        thread = _DictationThread(cfg, stop)
+        # Button BLEIBT aktiv: er muss das Loslassen (Push-to-talk-Ende)
+        # noch empfangen können — geschützt ist das gate über dict_state.
+        mic_btn.setText("●  Nehme auf …")
+        dict_status.setText("Nehme auf — sprich jetzt …  (loslassen = senden)")
+        dict_state["active"] = True
+        finish = threading.Event()   # Aufnahme beenden (Loslassen ODER Dialog zu)
+        discard = threading.Event()  # Dialog zu → Ton verwerfen
+        thread = _DictationThread(cfg, discard, finish)
         # Receiver MUSS ein Haupt-Thread-QObject sein — sonst läuft der Slot
         # im Sender-Thread statt im GUI-Thread (siehe _DictationSink).
         sink = _DictationSink(on_dictated, on_dictation_failed)
         thread.done.connect(sink.on_text)
         thread.failed.connect(sink.on_fail)
         thread.finished.connect(thread.deleteLater)
-        dict_refs.append((thread, stop))
+        dict_refs.append((thread, finish, discard))
         dict_sinks.append(sink)
         thread.start()
 
-    mic_btn.clicked.connect(start_dictation)
+    def on_mic_pressed() -> None:
+        if dict_state["active"]:
+            return  # ein Diktat läuft schon — zweiter Press wird ignoriert
+        dict_state["press_at"] = time.monotonic()
+        start_dictation()
+
+    def on_mic_released() -> None:
+        if not dict_state["active"] or dict_state["press_at"] is None:
+            return  # Release ohne eigenen Press (Press lief während eines Diktats)
+        held = time.monotonic() - dict_state["press_at"]
+        dict_state["press_at"] = None
+        if held < _CLICK_MAX_S:
+            return  # Klick → wie bisher: bis zur Stille aufnehmen
+        # Gedrückt gehalten → Loslassen beendet die Aufnahme; der Ton wird
+        # transkribiert (discard bleibt ungesetzt).
+        for _thread, finish, _discard in dict_refs:
+            finish.set()
+        dict_status.setText("Verarbeite Diktat …")
+
+    mic_btn.pressed.connect(on_mic_pressed)
+    mic_btn.released.connect(on_mic_released)
 
     def on_dialog_closed() -> None:
         # Enter/Esc während eines laufenden Diktats: Aufnahme in der
-        # nächsten Frame-Grenze stoppen — sonst bleibt das Mikrofon offen.
-        for _thread, stop in dict_refs:
-            stop.set()
+        # nächsten Frame-Grenze stoppen UND verwerfen — sonst bliebe das
+        # Mikrofon offen, bzw. ein späteres Ergebnis würde ins geschlossene
+        # Popup zurückkehren.
+        for _thread, finish, discard in dict_refs:
+            finish.set()
+            discard.set()
 
     dlg.finished.connect(on_dialog_closed)
 

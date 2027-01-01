@@ -147,6 +147,20 @@ predates changelog tracking; no release history is reconstructed here.
   endpoint/key resolve natively from `NCC_ASSISTANT_*` now).
 
 ### Fixed
+- Confirm-Popup-Diktat überarbeitet (Owner, 2027-01-01, Live-Test): das
+  Diktat **ersetzt** das Transkript nicht mehr, sondern fügt sich an der
+  Cursor-Position ein (`QLineEdit.insert` nach Selektions-Kollaps — beim
+  Öffnen ist per `selectAll` alles markiert; am Textende ein Leerzeichen
+  davor, damit Wortfetzen nicht verkleben) — der alte Text bleibt immer
+  stehen. Der Mikro-Button kennt jetzt zwei Modi: **Klick** = wie bisher
+  bis zur Stille aufnehmen, **Gedrückt-Halten** = Loslassen beendet die
+  Aufnahme (Push-to-Talk, Schwelle 0.4 s); dafür zwei Stop-Events pro
+  Diktat (`finish` = Aufnahme beenden via Loslassen oder Dialog-Zu,
+  `discard` = Ton verwerfen via Dialog-Zu). Der Button bleibt während des
+  Diktats aktiv (er muss das Loslassen empfangen können); ein zweiter Press
+  während eines laufenden Diktats wird ignoriert. Abdeckung:
+  `tests/gui/test_voice_dictation_threading.py` (Klick- + Hold-to-Talk-Pfad,
+  Append-Verhalten, Thread-Garantien).
 - Dictation-SIGSEGV + eingefrorenes Popup: der Diktat-Thread läuft jetzt
   über eine `QThread`-Subklasse (`_DictationThread`, `run()`-Override) und
   liefert Ergebnisse über einen Haupt-Thread-Empfänger (`_DictationSink`)

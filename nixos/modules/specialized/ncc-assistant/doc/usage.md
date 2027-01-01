@@ -533,10 +533,14 @@ automatically; **Enter** sends at once, **Esc**/Cancel discards the turn
 (no agent, no TTS — the journal logs an explicit
 `Abbruch: vom Nutzer verworfen` line). The **first edit pauses the
 countdown** — correcting a transcript no longer races the timer; Enter/Esc
-finish the turn (owner, 2027-01-01). The **Mikrofon** button re-dictates the
-field: it records → STTs in a worker thread (the popup stays responsive) and
-replaces the transcript; closing the popup stops the recording. Edited text
-reaches the harness verbatim. If the daemon cannot reach a display, the
+finish the turn (owner, 2027-01-01). The **Mikrofon** button has two modes
+(same owner date): a short **click** records until silence (as before);
+**holding** the button records while held and the release ends the recording
+(push-to-talk, 0.4 s threshold). The dictation is *inserted at the cursor* —
+the existing transcript never disappears (at the text end a space keeps
+words apart). Record → STT runs in a worker thread (the popup stays
+responsive); closing the popup stops the recording and discards its audio.
+Edited text reaches the harness verbatim. If the daemon cannot reach a display, the
 transcript is sent directly — the voice flow never blocks on a missing GUI.
 Configure with:
 
