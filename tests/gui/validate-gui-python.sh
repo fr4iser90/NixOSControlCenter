@@ -96,8 +96,9 @@ run "${ROOT}/tests/gui/test_push_tree_sudo_argv.py"
 if [[ "$HAS_QT" -eq 1 ]]; then
   run "${ROOT}/tests/gui/test_reload_generation.py"
   run "${ROOT}/tests/gui/test_voice_dictation_threading.py"
+  run "${ROOT}/tests/gui/test_session_source_tabs.py"
 else
-  echo "SKIP: test_reload_generation.py + test_voice_dictation_threading.py (no PySide6 — see resolve_python)"
+  echo "SKIP: test_reload_generation.py + test_voice_dictation_threading.py + test_session_source_tabs.py (no PySide6 — see resolve_python)"
 fi
 
 if [[ "${NCC_GUI_SOAK:-}" =~ ^(1|true|yes)$ ]]; then

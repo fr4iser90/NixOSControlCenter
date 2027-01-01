@@ -125,7 +125,13 @@ predates changelog tracking; no release history is reconstructed here.
   `tests/ncc-assistant/voice/test_confirm.py` (ShowNotificationTests +
   SpeakChannelTests), `test_config.py` (TtsEnableTests) and
   `test_cli_management.py` (SetReplyCommandTests).
-
+- History-Quell-Reiter **NCC** / **Qwen Code** (`SessionSidebar`): eigene
+  Assistant-Chats und importierte fremde Sessions sind jetzt strikt getrennt,
+  damit ein Verwechseln ausgeschlossen ist. `list_sessions(source=…)` filtert,
+  importierte Zeilen nennen ihre Quelle statt „— · —", und der Hinweis unter der
+  Liste erklärt auf dem Qwen-Reiter, dass Qwen's eigene Dateien unangetastet
+  bleiben. Beim Öffnen/Importieren springt die Sidebar auf den Reiter, der die
+  Session besitzt; „New" kehrt zu **NCC** zurück.
 - Qwen-Code-Session-Import (`window/qwen_import.py` + „+" in der History):
   eine bestehende Qwen-Code-Session lässt sich als Verlauf in den Assistant
   übernehmen und dort fortsetzen — inklusive des Workspace-Wissens aus dem
@@ -187,6 +193,15 @@ predates changelog tracking; no release history is reconstructed here.
   das Fenster startete endlos neu. Fix: `run_gui` setzt
   `NCC_GUI_NO_GENERATION_WATCHER=1` (On-Demand-App braucht keinen Auto-Reload);
   `install_generation_watcher` respektiert das Opt-out.
+- **Der Ursprung einer Session überlebte das nächste Speichern nicht.** Jede
+  Oberfläche schreibt eine Session durch ein frisch gebautes Dict
+  (`ChatSession.persist` und Mitläufer), daher fiel `source` bzw.
+  `qwen_session_id` beim ersten Senden stillschweigend verloren — eine
+  importierte Qwen-Session war danach von den eigenen nicht mehr zu
+  unterscheiden. `save_session()` trägt den Ursprung jetzt aus der gespeicherten
+  Datei nach, egal welcher Aufrufer schreibt. Abgedeckt durch
+  `tests/ncc-assistant/test_history_source_v1.py` (5) und
+  `tests/gui/test_session_source_tabs.py` (4).
 - Confirm-Popup: **Esc verwirft den Turn jetzt wirklich** (Owner, 2027-01-01,
   beim Mehrzeilen-Feld gefunden). `QDialog` fängt Esc intern per
   `keyPressEvent → reject()` und umging damit die `do_cancel`-Buchhaltung

@@ -10,6 +10,11 @@ from pathlib import Path
 from typing import Any
 
 
+SOURCE_NCC = "ncc"
+SOURCE_QWEN = "qwen"
+SOURCE_LABELS = {SOURCE_NCC: "NCC", SOURCE_QWEN: "Qwen Code"}
+
+
 def sessions_dir() -> Path:
     xdg = os.environ.get("XDG_CONFIG_HOME")
     base = Path(xdg) if xdg else Path.home() / ".config"
@@ -40,17 +45,32 @@ def _visible_message_count(messages: list[Any]) -> int:
     return n
 
 
-def list_sessions(limit: int = 40) -> list[dict[str, Any]]:
+def session_source(data: dict[str, Any]) -> str:
+    """Where a session came from — own assistant chat vs. an imported foreign one."""
+    src = str(data.get("source") or "").strip()
+    return src or SOURCE_NCC
+
+
+def list_sessions(limit: int = 40, source: str | None = None) -> list[dict[str, Any]]:
+    """History entries, newest first.
+
+    `source` keeps own assistant chats and imported foreign ones (Qwen Code …)
+    apart instead of mixing them into one list (owner, 2027-01-01).
+    """
     items: list[dict[str, Any]] = []
     for path in sessions_dir().glob("*.json"):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
+        src = session_source(data)
+        if source is not None and src != source:
+            continue
         msgs = data.get("messages") or []
         items.append(
             {
                 "id": data.get("id") or path.stem,
+                "source": src,
                 "title": data.get("title") or "Untitled",
                 "updated": data.get("updated") or data.get("created") or "",
                 "model": data.get("model") or "",
@@ -84,6 +104,17 @@ def save_session(data: dict[str, Any]) -> Path:
     if not data.get("created"):
         data["created"] = data["updated"]
     path = session_path(sid)
+    if "source" not in data:
+        # Origin lives on disk, not in the caller: every surface rewrites a
+        # session through a fresh dict, and one of them dropping the key would
+        # silently turn an imported Qwen chat into an own one.
+        try:
+            previous = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            previous = None
+        data["source"] = (
+            previous.get("source") if isinstance(previous, dict) else None
+        ) or SOURCE_NCC
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return path
 

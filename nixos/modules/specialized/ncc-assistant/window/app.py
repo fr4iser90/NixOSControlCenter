@@ -16,6 +16,7 @@ from PySide6.QtCore import QObject, QSize, Qt, QThread, QTimer, Signal, Slot
 from PySide6.QtGui import QFont, QGuiApplication, QIcon, QKeyEvent, QPalette, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
+    QButtonGroup,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -52,6 +53,9 @@ from PySide6.QtWidgets import (
 from core.policy.auth import apply_api_key, with_cached_credentials
 from core.store.config import Settings
 from core.runtime.history import (
+    SOURCE_LABELS,
+    SOURCE_NCC,
+    SOURCE_QWEN,
     delete_session,
     list_sessions,
     load_session,
@@ -269,7 +273,12 @@ class SessionRow(QWidget):
         if not provider:
             ep = str(meta.get("endpoint") or "")
             provider = ep.split("//")[-1].split("/")[0] if ep else "—"
-        line2_text = f"{model}  ·  {provider}"
+        src = str(meta.get("source") or SOURCE_NCC)
+        if src != SOURCE_NCC:
+            # Imported chat: the source is the useful "model" line, not "—".
+            line2_text = SOURCE_LABELS.get(src, src)
+        else:
+            line2_text = f"{model}  ·  {provider}"
         line2 = QLabel(
             title.fontMetrics().elidedText(line2_text, Qt.TextElideMode.ElideRight, 180)
         )
@@ -361,11 +370,13 @@ class SessionSidebar(QWidget):
     new_requested = Signal()
     import_requested = Signal()
     session_deleted = Signal(str)
+    source_changed = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("nccSessionSidebar")
         self.setFixedWidth(260)
+        self.source = SOURCE_NCC
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 8, 0)
         lay.setSpacing(6)
@@ -385,6 +396,30 @@ class SessionSidebar(QWidget):
         head.addWidget(new_btn)
         lay.addLayout(head)
 
+        # Owner (2027-01-01): eigene Chats und importierte fremde Sessions
+        # strikt getrennt — ein Verwechseln darf nicht möglich sein.
+        src_row = QHBoxLayout()
+        src_row.setSpacing(4)
+        self._source_btns: dict[str, QPushButton] = {}
+        group = QButtonGroup(self)
+        group.setExclusive(True)
+        for src in (SOURCE_NCC, SOURCE_QWEN):
+            btn = QPushButton(SOURCE_LABELS.get(src, src))
+            btn.setObjectName("nccSourceTab")
+            btn.setCheckable(True)
+            btn.setToolTip(
+                "Eigene Assistant-Chats"
+                if src == SOURCE_NCC
+                else "Aus Qwen Code importierte Sessions"
+            )
+            btn.clicked.connect(lambda _checked=False, s=src: self._set_source(s))
+            group.addButton(btn)
+            src_row.addWidget(btn)
+            self._source_btns[src] = btn
+        src_row.addStretch()
+        lay.addLayout(src_row)
+        self._source_btns[SOURCE_NCC].setChecked(True)
+
         self.list = QListWidget()
         self.list.setObjectName("nccSessionList")
         self.list.setSpacing(4)
@@ -402,14 +437,48 @@ class SessionSidebar(QWidget):
         )
         lay.addWidget(self.list, stretch=1)
 
-        hint = QLabel("Saved under ~/.config/ncc-assistant/sessions")
-        hint.setWordWrap(True)
-        hint.setStyleSheet("color: palette(placeholder-text); font-size: 11px;")
-        lay.addWidget(hint)
+        self._hint = QLabel()
+        self._hint.setWordWrap(True)
+        self._hint.setStyleSheet("color: palette(placeholder-text); font-size: 11px;")
+        lay.addWidget(self._hint)
+        self._update_hint()
+
+    def _update_hint(self) -> None:
+        if self.source == SOURCE_QWEN:
+            self._hint.setText(
+                "Aus Qwen Code importiert — Qwen's eigene Dateien bleiben "
+                "unverändert, neue Nachrichten landen nur hier."
+            )
+        else:
+            self._hint.setText("Saved under ~/.config/ncc-assistant/sessions")
+
+    def _set_source(self, source: str) -> None:
+        if source == self.source:
+            return
+        self.source = source
+        btn = self._source_btns.get(source)
+        if btn is not None:
+            btn.setChecked(True)
+        self._update_hint()
+        self.source_changed.emit(source)
+        self.refresh()
+
+    def show_source(self, source: str, current_id: str | None = None) -> None:
+        """Jump to the tab that owns `current_id` (import, picker, New)."""
+        btn = self._source_btns.get(source)
+        if btn is not None and not btn.isChecked():
+            btn.setChecked(True)
+        if source == self.source:
+            self.refresh(current_id)
+            return
+        self.source = source
+        self._update_hint()
+        self.source_changed.emit(source)
+        self.refresh(current_id)
 
     def refresh(self, current_id: str | None = None) -> None:
         self.list.clear()
-        for s in list_sessions():
+        for s in list_sessions(source=self.source):
             item = QListWidgetItem()
             item.setData(Qt.ItemDataRole.UserRole, s["id"])
             item.setSizeHint(QSize(240, 72))
@@ -1860,7 +1929,7 @@ class ChatPage(QWidget):
         self._ask_cards = {}
         self._invalidate_ctx()
         self._refresh_landing()
-        self.sidebar.refresh(self.session.session_id)
+        self.sidebar.show_source(SOURCE_NCC, self.session.session_id)
         self._maybe_refresh_transcript()
 
     @Slot()
@@ -1910,10 +1979,11 @@ class ChatPage(QWidget):
                 "title": (s["title"] or "Qwen")[:60],
                 "messages": msgs,
                 "model": "",
+                "source": SOURCE_QWEN,
                 "qwen_session_id": s["id"],
             }
         )
-        self.sidebar.refresh()
+        self.sidebar.show_source(SOURCE_QWEN)
         self._load_session_id(sid)
 
     @Slot()
@@ -1967,7 +2037,9 @@ class ChatPage(QWidget):
         self._update_vision_ui()
         self._replay_history_bubbles()
         self._refresh_landing()
-        self.sidebar.refresh(self.session.session_id)
+        self.sidebar.show_source(
+            str(data.get("source") or SOURCE_NCC), self.session.session_id
+        )
         self._maybe_refresh_transcript()
         self._invalidate_ctx()
 
@@ -2537,6 +2609,10 @@ def apply_contrast_palette(app) -> None:
         "QPushButton#nccSend:hover { background: #3b82f6; }"
         "QPushButton#nccSend:disabled { background: #1c2330; border-color: #2a3140;"
         "  color: #6b7686; }"
+        "QPushButton#nccSourceTab { padding: 4px 12px; font-size: 12px; }"
+        "QPushButton#nccSourceTab:checked { background: #1f6feb;"
+        "  border-color: #1f6feb; color: #ffffff; font-weight: 600; }"
+        "QPushButton#nccSourceTab:checked:hover { background: #3b82f6; }"
     )
 
 

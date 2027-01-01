@@ -364,6 +364,13 @@ ncc ai agent run --verbose --goal "…"   # full thinking/tool dumps
 Tabs: **Chat**, **Agent**, **Workflows**, **Tools**, **Jobs**,
 **Cron**, **Plugins**, **Settings**.
 
+**History sources:** the History sidebar keeps own assistant chats and imported
+foreign ones apart (**NCC** / **Qwen Code**). „+" imports a Qwen Code session
+(`~/.qwen/projects/*/chats/*.jsonl`) one-way: the transcript travels into the
+assistant, Qwen's own files are never written, and messages sent afterwards land
+only in the assistant's session store — `qwen --resume` on the original id does
+not see them. A session keeps its `source` marker across every rewrite.
+
 **Retry / timeouts:** Chat and Companion show **Retry** after an error (resends the
 last user message). Settings → **4c · LLM request**: HTTP timeout (default 300s)
 and auto-retries on transient failures before the first streamed token
