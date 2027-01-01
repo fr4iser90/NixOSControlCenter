@@ -136,6 +136,15 @@ predates changelog tracking; no release history is reconstructed here.
 - `voice.confirm.timeoutSeconds` default 3 → 5 (owner, 2026-12-23): the 3 s
   countdown auto-sent around a cancel-click, so the popup left no margin to
   read and correct the transcript. Env default in `voice/config.py` follows.
+- Confirm-Popup-Transkriptfeld ist jetzt **mehrzeilig und wächst automatisch
+  mit dem Text** (Owner, 2027-01-01): statt des einzeiligen `QLineEdit` (das
+  lange Befehle horizontal scrollen ließ) ein `QTextEdit` mit Word-Wrap —
+  Mindesthöhe 2 Zeilen, ab ~8 Zeilen scrollbar. **Enter** sendet weiterhin
+  (Event-Filter `_EnterSends` leitet es um, denn `QTextEdit` würde es sonst
+  als Zeilenumbruch fressen — gemessen 2027-01-01); das Diktat fügt sich
+  weiter an der Cursor-Position ein (`insertPlainText` nach Selektions-
+  Kollaps). Abdeckung: `tests/gui/test_voice_dictation_threading.py`
+  (Höhen-Wachstum + Enter-Vertrag).
 
 ### Removed
 - Standalone module `specialized/voice-control` — folded into this module
@@ -147,6 +156,17 @@ predates changelog tracking; no release history is reconstructed here.
   endpoint/key resolve natively from `NCC_ASSISTANT_*` now).
 
 ### Fixed
+- Confirm-Popup: **Esc verwirft den Turn jetzt wirklich** (Owner, 2027-01-01,
+  beim Mehrzeilen-Feld gefunden). `QDialog` fängt Esc intern per
+  `keyPressEvent → reject()` und umging damit die `do_cancel`-Buchhaltung
+  (`outcome["ok"]=False`); `_qt_confirm` hat den `exec()`-Result-Code aber
+  ignoriert — gemessen 2027-01-01: Esc ließ `ok=True` und der verworfene
+  Turn wurde trotzdem an den Agenten gesendet. Nur `Accepted`
+  (Senden-Knopf/Enter) zählt jetzt als Senden; Esc, Abbrechen und
+  Fensterschließen verwerfen den Turn. Regressionstest
+  `tests/gui/test_voice_dictation_threading.py` (Esc-Pfad — gegen die alte
+  Verdrahtung rot, per temporärem Weglassen der Result-Code-Prüfung
+  verifiziert).
 - Confirm-Popup-Diktat überarbeitet (Owner, 2027-01-01, Live-Test): das
   Diktat **ersetzt** das Transkript nicht mehr, sondern fügt sich an der
   Cursor-Position ein (`QLineEdit.insert` nach Selektions-Kollaps — beim

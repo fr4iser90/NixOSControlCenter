@@ -529,11 +529,14 @@ before it goes to the agent — so a mishearing can be corrected instead of
 reaching the agent verbatim. The popup shows a countdown (default 5 s —
 raised from 3 s on 2026-12-23: the old countdown auto-sent around a
 cancel-click, leaving no margin to read and correct) and then sends
-automatically; **Enter** sends at once, **Esc**/Cancel discards the turn
-(no agent, no TTS — the journal logs an explicit
-`Abbruch: vom Nutzer verworfen` line). The **first edit pauses the
-countdown** — correcting a transcript no longer races the timer; Enter/Esc
-finish the turn (owner, 2027-01-01). The **Mikrofon** button has two modes
+automatically. The transcript field is a **multi-line, auto-growing edit**:
+long commands stay readable via word-wrap instead of scrolling sideways
+(min 2 lines, scrollable past ~8; owner, 2027-01-01). **Enter** sends at once
+(an event filter re-routes it — the multi-line field would otherwise eat it as
+a line break), **Esc**/Cancel discards the turn (no agent, no TTS — the
+journal logs an explicit `Abbruch: vom Nutzer verworfen` line). The **first
+edit pauses the countdown** — correcting a transcript no longer races the
+timer; Enter/Esc finish the turn (owner, 2027-01-01). The **Mikrofon** button has two modes
 (same owner date): a short **click** records until silence (as before);
 **holding** the button records while held and the release ends the recording
 (push-to-talk, 0.4 s threshold). The dictation is *inserted at the cursor* —

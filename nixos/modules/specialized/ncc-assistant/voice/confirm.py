@@ -21,6 +21,13 @@ The dialog additionally (owner, 2027-01-01):
 
 * **pauses the auto-send countdown on the first edit** (or dictation) —
   correcting a transcript must not race the timer; Enter/Esc finish the turn;
+* the transcript field is a **multi-line, auto-growing edit** (owner,
+  2027-01-01): long commands stay readable via word-wrap instead of
+  scrolling horizontally (min 2 lines, capped at ~8, then scrollable).
+  **Enter** still sends — an event filter re-routes it, because QTextEdit
+  would eat it as a line break; **Esc** discards the turn via the dialog's
+  result code (QDialog's own Esc handling bypasses the cancel button's
+  bookkeeping — measured 2027-01-01, Esc used to send the turn anyway);
 * offers a **mic button** with two modes (owner, 2027-01-01): a short
   **click** records until silence (as before); **holding** the button
   records while held and the release ends the recording (push-to-talk,
@@ -84,15 +91,15 @@ def confirm_transcript(transcript: str, cfg) -> tuple[str, bool]:
 
 def _qt_confirm(transcript: str, cfg) -> tuple[str, bool]:
     """Build and run the Qt confirmation dialog. Raises on any GUI failure."""
-    from PySide6.QtCore import QObject, Qt, QThread, Signal, QTimer
+    from PySide6.QtCore import QEvent, QObject, Qt, QThread, Signal, QTimer
     from PySide6.QtWidgets import (
         QApplication,
         QDialog,
         QHBoxLayout,
         QLabel,
-        QLineEdit,
         QProgressBar,
         QPushButton,
+        QTextEdit,
         QVBoxLayout,
     )
 
@@ -118,9 +125,35 @@ def _qt_confirm(transcript: str, cfg) -> tuple[str, bool]:
     hint.setWordWrap(True)
     root.addWidget(hint)
 
-    edit = QLineEdit(transcript)
-    edit.setClearButtonEnabled(True)
+    # Mehrzeilig + Auto-Wachstum (owner, 2027-01-01): lange Befehle bleiben
+    # per Word-Wrap lesbar, statt horizontal zu scrollen (der alte
+    # QLineEdit-Weg). Mindesthöhe 2 Zeilen, ab ~8 Zeilen scrollbar.
+    edit = QTextEdit()
+    edit.setPlainText(transcript)
+    edit.setAcceptRichText(False)  # Einfügen soll Fließtext sein, kein Format
     root.addWidget(edit)
+
+    _line_h = edit.fontMetrics().lineSpacing()
+    _min_h = _line_h * 2 + 16  # + Rahmen/Margen-Puffer
+    _max_h = _line_h * 8 + 16
+
+    def _grow_edit() -> None:
+        target = int(edit.document().size().height()) + 16
+        target = max(_min_h, min(target, _max_h))
+        if abs(edit.height() - target) > 1:
+            edit.setFixedHeight(target)
+            # Die feste Höhe ändert die Layout-Anforderung; ohne Re-Layout
+            # und Resize bleibt der Dialog auf der alten Höhe, und
+            # Mikrofon-Knopf & Co. lägen über dem gewachsenen Feld
+            # (gemessen 2027-01-01: Überlappung). Deshalb hier erzwingen:
+            # invalidate + activate + adjustSize.
+            lay = dlg.layout()
+            if lay is not None:
+                lay.invalidate()
+                lay.activate()
+            dlg.adjustSize()
+
+    edit.textChanged.connect(_grow_edit)
 
     mic_btn = QPushButton("Mikrofon  (Diktat)")
     dict_status = QLabel("")
@@ -150,7 +183,7 @@ def _qt_confirm(transcript: str, cfg) -> tuple[str, bool]:
     root.addLayout(btns)
 
     def do_send() -> None:
-        text = edit.text().strip()
+        text = edit.toPlainText().strip()
         outcome["text"] = text if text else transcript
         outcome["ok"] = True
         dlg.accept()
@@ -161,6 +194,30 @@ def _qt_confirm(transcript: str, cfg) -> tuple[str, bool]:
 
     send_btn.clicked.connect(do_send)
     cancel_btn.clicked.connect(do_cancel)
+
+    class _EnterSends(QObject):
+        """Enter im mehrzeiligen Feld löst Senden aus — wie beim alten
+        QLineEdit, das Enter nicht konsumierte (der Dialog leitete es an den
+        Default-Button weiter). QTextEdit würde es als Zeilenumbruch fressen
+        und „Enter = senden" (Label + Gewohnheit) brechen; gemessen
+        2027-01-01: sendEvent nach Enter → Text '\\n', Dialog sieht nichts.
+        """
+
+        def __init__(self, on_enter):
+            super().__init__()
+            self._on_enter = on_enter
+
+        def eventFilter(self, obj, event):
+            if (
+                event.type() == QEvent.Type.KeyPress
+                and event.key() in (Qt.Key_Return, Qt.Key_Enter)
+            ):
+                self._on_enter()
+                return True  # konsumieren: senden, kein Umbruch
+            return False
+
+    enter_filter = _EnterSends(do_send)
+    edit.installEventFilter(enter_filter)
 
     total_ms = max(1, int(getattr(cfg, "confirm_timeout", 3))) * 1000
     elapsed = [0]
@@ -288,16 +345,20 @@ def _qt_confirm(transcript: str, cfg) -> tuple[str, bool]:
         dict_status.setText("")
         if text.strip():
             # Owner (2027-01-01): Diktat ADDET — der alte Text bleibt
-            # stehen, das Erkannte kommt an die Cursor-Position. insert()
-            # ersetzt eine Selektion, also vorher kollabieren (beim Öffnen
-            # ist per selectAll alles markiert); am Textende ein Leerzeichen
-            # voran, damit Wortfetzen nicht verkleben.
-            pos = edit.cursorPosition()
-            edit.setCursorPosition(pos)
+            # stehen, das Erkannte kommt an die Cursor-Position. insertPlainText
+            # ersetzt eine Selektion, also vorher kollabieren (beim Öffnen ist
+            # per selectAll alles markiert); am Textende ein Leerzeichen voran,
+            # damit Wortfetzen nicht verkleben.
+            cursor = edit.textCursor()
+            pos = cursor.position()
+            cursor.setPosition(pos)  # Selektion kollabieren
+            edit.setTextCursor(cursor)
             addition = text.strip()
-            if pos == len(edit.text()) and edit.text() and not edit.text()[-1].isspace():
+            current = edit.toPlainText()
+            if pos == len(current) and current and not current[-1].isspace():
                 addition = " " + addition
-            edit.insert(addition)  # textChanged → Timer bleibt pausiert
+            # textChanged → Timer pausiert + Feld wächst mit
+            edit.insertPlainText(addition)
             edit.setFocus()
 
     def on_dictation_failed(msg: str) -> None:
@@ -361,8 +422,17 @@ def _qt_confirm(transcript: str, cfg) -> tuple[str, bool]:
 
     edit.setFocus()
     edit.selectAll()  # garbage transcript → typing replaces it wholesale
-    dlg.exec()
+    _grow_edit()
+    QTimer.singleShot(0, _grow_edit)  # erneut nach dem ersten Show/Layout-Pass
+    result_code = dlg.exec()
     timer.stop()
+    if result_code != int(QDialog.DialogCode.Accepted):
+        # Esc löst in QDialog direkt reject() aus und umgeht die
+        # do_cancel-Buchhaltung — gemessen 2027-01-01: Esc ließ ok=True
+        # und der verworfene Turn wurde trotzdem gesendet. Nur Accept
+        # (Senden-Knopf/Enter) zählt als Senden; alles andere (Esc,
+        # Abbrechen, Fensterschließen) verwirft den Turn.
+        outcome["ok"] = False
 
     return outcome["text"], outcome["ok"]
 
