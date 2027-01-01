@@ -145,6 +145,12 @@ predates changelog tracking; no release history is reconstructed here.
   weiter an der Cursor-Position ein (`insertPlainText` nach Selektions-
   Kollaps). Abdeckung: `tests/gui/test_voice_dictation_threading.py`
   (Höhen-Wachstum + Enter-Vertrag).
+- `ncc ai` (gui) öffnet den Assistant jetzt **direkt**, ohne den
+  Startup-Session-Chooser ("Continue a previous chat or start a new one")
+  (Owner, 2027-01-01). Chats auswählen/fortsetzen/löschen lives im Assistant
+  (History-Sidebar); ein Direkt-Launch startet eine frische Session. Der
+  einbettbare Pfad (`create_assistant_panel`) war schon vorher picker-frei,
+  `SessionPicker`/`load_session` bleiben dort erhalten.
 
 ### Removed
 - Standalone module `specialized/voice-control` — folded into this module

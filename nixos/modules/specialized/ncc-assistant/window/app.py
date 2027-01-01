@@ -2441,28 +2441,16 @@ def run_gui(settings: Settings | None = None) -> int:
         QMessageBox.critical(None, "NCC AI", str(exc))
         return 1
 
-    picker = SessionPicker()
-    if picker.exec() != QDialog.DialogCode.Accepted:
-        return 0
-
+    # Owner (2027-01-01): ein bloßes `ncc ai` öffnet den Assistant direkt —
+    # kein Startup-Session-Chooser. Chats auswählen/fortsetzen lives im
+    # Assistant (History-Sidebar), also startet ein Direkt-Launch einfach
+    # eine frische Session.
     confirm = ConfirmBridge()
     session_kwargs: dict = {
         "interactive_auth": False,
         "confirm_hook": confirm.confirm,
         "refresh_models": False,
     }
-
-    if picker.choice and picker.choice != "new":
-        data = load_session(picker.choice)
-        if data:
-            from dataclasses import replace
-            if data.get("model"):
-                settings = replace(settings, model=data["model"])
-            session_kwargs.update(
-                messages=data.get("messages") or [],
-                session_id=data.get("id"),
-                title=data.get("title"),
-            )
 
     try:
         session = ChatSession.create(settings, **session_kwargs)
