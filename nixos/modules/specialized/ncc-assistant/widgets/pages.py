@@ -5,9 +5,10 @@ from __future__ import annotations
 import json
 import os
 import traceback
+from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QThread, Signal, Slot
+from PySide6.QtCore import Qt, QThread, QSize, QTimer, Signal, Slot
 from PySide6.QtGui import QFont, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -65,6 +66,10 @@ class ThinkingBlock(QFrame):
     _MARGINS = (10, 6, 10, 6)
     _SPACING = 4
     _BODY_MAX = 180
+    #: Denk-Akzent — eigene Farbe, damit Thinking nicht mit "Aktion" (Blau)
+    #: oder "Fehler" (Rot) verwechselt wird.
+    _ACCENT = "#a371f7"
+    _TITLE_COLOR = "#c9b6f7"
 
     def __init__(
         self,
@@ -82,10 +87,15 @@ class ThinkingBlock(QFrame):
         self._streaming = False
         self._elapsed_s: float | None = None
         pad = 6 if compact else 8
+        # Owner (2027-01-01): zugeklappt war der Block blassgrau auf dunkel und
+        # von einer leeren Zeile kaum zu unterscheiden. Eigener Akzent — Blau
+        # heißt hier "Frage/Aktion", Rot "Fehler", daher braucht Thinking eine
+        # vierte Farbe.
         self.setStyleSheet(
             "QFrame#nccThinking {"
             "  background: palette(alternate-base);"
             "  border: 1px solid palette(mid);"
+            f"  border-left: 3px solid {self._ACCENT};"
             f"  border-radius: {self._RADIUS}px;"
             "}"
         )
@@ -114,8 +124,8 @@ class ThinkingBlock(QFrame):
         self._title.setObjectName("nccThinkingTitle")
         self._title.setStyleSheet(
             "QLabel#nccThinkingTitle {"
-            f"  font-weight: 600; font-size: {'11' if compact else '12'}px;"
-            "  color: palette(mid);"
+            f"  font-weight: 700; font-size: {'11' if compact else '12'}px;"
+            f"  color: {self._TITLE_COLOR};"
             "  padding: 0; margin: 0;"
             "}"
         )
@@ -149,7 +159,7 @@ class ThinkingBlock(QFrame):
             "QTextBrowser {"
             "  font-family: monospace; font-size: 11px;"
             "  background: palette(base); color: palette(text);"
-            "  border: 1px solid palette(mid); border-radius: 4px;"
+            "  border: 1px solid #4b3a70; border-radius: 4px;"
             "  padding: 4px; margin: 0;"
             "}"
         )
@@ -428,6 +438,133 @@ class ToolTraceWidget(QFrame):
     def _refresh(self) -> None:
         self._body.setPlainText(self._payload())
         self._fit_body_height()
+
+
+class StepGroupWidget(QFrame):
+    """Ein Arbeitsgang — Denken und Tool-Spuren zwischen zwei Antworten.
+
+    Owner (2027-01-01): „nach einem prompt vieles liest, denkt etc." Ein
+    Arbeitsgang kann Dutzend Zeilen haben; jede für sich gefüllt den Bildschirm
+    mit Kopfzeilen. Ab drei Zeilen fasst der Feed sie hier zusammen — zugeklappt
+    ist eine einzige Zeile, Aufklappen baut die Einzelzeilen.
+
+    Die Kindzeilen baut diese Klasse selbst und zwar in Brocken: ein Arbeitsgang
+    mit 50 Tool-Spuren würde auf einen Tick 200 ms Widget-Bau kosten, und genau
+    das ist es, was der virtuelle Chat-Feed vermieden hat.
+    """
+
+    _RADIUS = 8
+    #: Kindzeilen pro Tick, wenn aufgeklappt wird.
+    BUILD_PER_TICK = 3
+    BUILD_INTERVAL_MS = 30
+
+    def __init__(
+        self,
+        items: list[dict[str, object]],
+        *,
+        child_factory: Callable[[dict[str, object]], QWidget | None],
+        parent: QWidget | None = None,
+        compact: bool = False,
+    ) -> None:
+        super().__init__(parent)
+        self.setObjectName("nccStepGroup")
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
+        self._items = list(items)
+        self._child_factory = child_factory
+        self._built = 0
+        self._compact = compact
+        self.setStyleSheet(
+            "QFrame#nccStepGroup {"
+            "  background: palette(base);"
+            "  border: 1px solid palette(mid);"
+            f"  border-radius: {self._RADIUS}px;"
+            "}"
+        )
+        margins = (8, 4, 8, 4) if compact else (10, 8, 10, 8)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(*margins)
+        layout.setSpacing(4)
+
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.setSpacing(4)
+        self._toggle = QToolButton()
+        self._toggle.setAutoRaise(True)
+        self._toggle.setFixedSize(22, 22)
+        self._toggle.setText("▸")
+        self._toggle.setCheckable(True)
+        self._toggle.setToolTip("Show / hide the steps of this turn")
+        self._toggle.setStyleSheet(
+            "QToolButton { border: none; padding: 0; margin: 0; }"
+        )
+        self._toggle.toggled.connect(self._on_toggle)
+        header.addWidget(self._toggle)
+
+        self._title = QLabel(self._summary())
+        self._title.setObjectName("nccStepGroupTitle")
+        self._title.setStyleSheet(
+            "QLabel#nccStepGroupTitle {"
+            f"  font-weight: 700; font-size: {'11' if compact else '12'}px;"
+            "  color: palette(window-text); padding: 0; margin: 0;"
+            "}"
+        )
+        self._title.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        header.addWidget(self._title, stretch=1)
+        layout.addLayout(header)
+
+        self._body_host = QWidget()
+        self._body = QVBoxLayout(self._body_host)
+        self._body.setContentsMargins(6, 2, 0, 2)
+        self._body.setSpacing(4)
+        self._body_host.setVisible(False)
+        layout.addWidget(self._body_host)
+
+        self._build_timer = QTimer(self)
+        self._build_timer.setInterval(self.BUILD_INTERVAL_MS)
+        self._build_timer.timeout.connect(self._build_chunk)
+
+    def _counts(self) -> tuple[int, int]:
+        tools = sum(1 for item in self._items if item.get("kind") == "tool")
+        thinking = sum(1 for item in self._items if item.get("kind") == "thinking")
+        return tools, thinking
+
+    def _summary(self) -> str:
+        """Kopfzeile im Stil der übrigen Zeilen — dieselbe Sprache wie dort."""
+        total = len(self._items)
+        tools, thinking = self._counts()
+        parts = [f"{total} step{'s' if total != 1 else ''}"]
+        if tools:
+            parts.append(f"{tools} tool{'s' if tools != 1 else ''}")
+        if thinking:
+            parts.append(f"{thinking} thinking" if thinking != 1 else "1 thinking")
+        return " · ".join(parts)
+
+    def _on_toggle(self, checked: bool) -> None:
+        self._toggle.setText("▾" if checked else "▸")
+        self._body_host.setVisible(checked)
+        if checked and self._built < len(self._items):
+            self._build_chunk()
+            self._build_timer.start()
+        else:
+            self._build_timer.stop()
+
+    def _build_chunk(self) -> None:
+        built = 0
+        while self._built < len(self._items) and built < self.BUILD_PER_TICK:
+            item = self._items[self._built]
+            self._built += 1
+            built += 1
+            widget = self._child_factory(item)
+            if widget is not None:
+                self._body.addWidget(widget)
+        if self._built >= len(self._items):
+            self._build_timer.stop()
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        hint = super().sizeHint()
+        return QSize(hint.width(), max(hint.height(), 40))
 
 
 class AskWidget(QFrame):
@@ -2073,6 +2210,9 @@ class SettingsPage(QWidget):
     """Scrollable settings: LLM → secrets → workspaces → agent → tools → memory."""
 
     providers_changed = Signal()
+    #: Chat-eigene Einstellungen (Scrollgeschwindigkeit) — der Chat-Feed
+    #: sitzt in einem anderen Tab und muss sofort nachziehen.
+    chat_prefs_changed = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -2230,6 +2370,83 @@ class SettingsPage(QWidget):
             from core.store.preferences import set_expand_thinking_while_streaming as _set
 
             _set(checked)
+
+        # Owner (2027-01-01): Scrollgeschwindigkeit einstellbar. Eine Kerbe
+        # Mausrad war fest auf 120 px; Shift + Mausrad springt nachrichteweise.
+        self.scroll_step_spin = QSpinBox()
+        self.scroll_step_spin.setRange(20, 1000)
+        self.scroll_step_spin.setSingleStep(20)
+        self.scroll_step_spin.setSuffix(" px")
+        self.scroll_step_spin.setToolTip(
+            "Pixels one mouse-wheel notch moves in the chat.\n"
+            "Shift + wheel jumps one message at a time."
+        )
+        try:
+            from core.store.preferences import get_scroll_step
+
+            self.scroll_step_spin.setValue(get_scroll_step())
+        except Exception:
+            self.scroll_step_spin.setValue(120)
+
+        def _on_scroll_step(_value: int) -> None:
+            from core.store.preferences import set_scroll_step as _set
+
+            _set(self.scroll_step_spin.value())
+            self.chat_prefs_changed.emit()
+
+        self.scroll_step_spin.valueChanged.connect(_on_scroll_step)
+        trace_form.addRow("Scroll speed", self.scroll_step_spin)
+        scroll_hint = QLabel(
+            "Shift + mouse wheel over the chat jumps one message at a time "
+            "(thinking, tool traces and the answer count as one message)."
+        )
+        scroll_hint.setWordWrap(True)
+        scroll_hint.setStyleSheet("color: palette(placeholder-text);")
+        trace_form.addRow("", scroll_hint)
+
+        # Owner (2027-01-02): Follow-up-Vorschläge — nach jeder Antwort sagt
+        # das Modell die nächste Nachricht voraus; ein Klick füllt den Composer.
+        self.followup_check = QCheckBox("Follow-up suggestions")
+        self.followup_check.setToolTip(
+            "After each answer the model predicts your next message and shows\n"
+            "it as clickable chips above the composer. A click fills the\n"
+            "composer — sending stays your decision."
+        )
+        try:
+            from core.store.preferences import get_followup_suggestions
+
+            self.followup_check.setChecked(get_followup_suggestions())
+        except Exception:
+            self.followup_check.setChecked(True)
+
+        def _on_followup(checked: bool) -> None:
+            from core.store.preferences import set_followup_suggestions as _set
+
+            _set(checked)
+            self.chat_prefs_changed.emit()
+
+        self.followup_check.toggled.connect(_on_followup)
+        trace_form.addRow("", self.followup_check)
+
+        self.followup_count_spin = QSpinBox()
+        self.followup_count_spin.setRange(1, 3)
+        self.followup_count_spin.setToolTip(
+            "How many suggestions appear below the latest answer"
+        )
+        try:
+            from core.store.preferences import get_followup_count
+
+            self.followup_count_spin.setValue(get_followup_count())
+        except Exception:
+            self.followup_count_spin.setValue(2)
+
+        def _on_followup_count(_value: int) -> None:
+            from core.store.preferences import set_followup_count as _set
+
+            _set(self.followup_count_spin.value())
+
+        self.followup_count_spin.valueChanged.connect(_on_followup_count)
+        trace_form.addRow("Suggestions", self.followup_count_spin)
 
         self.density_combo.currentIndexChanged.connect(_on_density)
         self._expand_think_check.toggled.connect(_on_expand)

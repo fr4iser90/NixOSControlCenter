@@ -59,6 +59,10 @@ def _thinking_from_message(message: dict[str, Any]) -> str:
 
 TOOL_ECHO_MARKERS = ('<tool_call>', '</tool_call>', "<function=", "<parameter=")
 
+#: Sekunden, die ein fortgesetzter Turn Zeit hat, sein Transcript zu schreiben,
+#: bevor der Prozess weggenommen wird (siehe ``send``).
+RESUME_FLUSH_SEC = 10
+
 
 def tool_echo_in_text(text: str) -> bool:
     """True when a text block carries tool syntax instead of a structured call.
@@ -228,6 +232,7 @@ class QwenHarness:
         cancel_event: threading.Event | None = None,
         session: Any | None = None,
         history: list[dict[str, Any]] | None = None,
+        resume: str | None = None,
     ) -> Iterator[Event]:
         del session
         info = self.probe()
@@ -267,7 +272,10 @@ class QwenHarness:
                 "headings, no preamble.\n\n"
             )
         hist_bits: list[str] = []
-        for turn in (history or [])[-12:]:
+        # Mit --resume trägt qwen die Geschichte selbst bei — samt Tool-Aufrufen
+        # und Denken. Ein Textblock daneben wäre dieselbe Geschichte noch einmal,
+        # nur kürzer und ohne die Hälfte, die für den Fortschritt fehlt.
+        for turn in (() if resume else (history or []))[-12:]:
             if not isinstance(turn, dict):
                 continue
             role = str(turn.get("role") or "")
@@ -278,7 +286,12 @@ class QwenHarness:
         hist_block = ""
         if hist_bits:
             hist_block = "Prior conversation:\n" + "\n".join(hist_bits) + "\n\n"
-        prompt = ncc_hint + reply_hint + hist_block + "Current task:\n" + text
+        if resume:
+            # Weiterschreiben in eine bestehende Session: kein „Current task:"-
+            # Rahmen, die Geschichte steht schon in qwen's Transcript.
+            prompt = ncc_hint + text
+        else:
+            prompt = ncc_hint + reply_hint + hist_block + "Current task:\n" + text
         cmd = [
             bin_path,
             "-p",
@@ -287,6 +300,8 @@ class QwenHarness:
             "stream-json",
             "--include-partial-messages",
         ]
+        if resume:
+            cmd += ["--resume", str(resume)]
         # Headless (-p) cannot prompt: without an approval mode every tool call
         # is declined and the harness can only talk. The voice daemon exports
         # NCC_ASSISTANT_QWEN_APPROVAL_MODE (voice.agent.approvalMode); unset =
@@ -382,11 +397,27 @@ class QwenHarness:
                 # healthy runs still spend after the result. Trade-off: the
                 # session file may not flush fully; voice turns are one-shot
                 # (no --resume), so that is acceptable.
-                proc.terminate()
-                try:
-                    proc.wait(timeout=5)
-                except Exception:  # noqa: BLE001
-                    proc.kill()
+                #
+                # Resume is the opposite case: the turn's worth of transcript is
+                # the point, so the process gets RESUME_FLUSH_SEC to write it
+                # before we cut it. Measured 2027-01-02 (qwen 0.30.6): a resumed
+                # headless turn appends to <id>.jsonl and exits inside that
+                # window; the 460 s teardown happens after the file is written.
+                if resume:
+                    try:
+                        proc.wait(timeout=RESUME_FLUSH_SEC)
+                    except Exception:  # noqa: BLE001
+                        proc.terminate()
+                        try:
+                            proc.wait(timeout=5)
+                        except Exception:  # noqa: BLE001
+                            proc.kill()
+                else:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=5)
+                    except Exception:  # noqa: BLE001
+                        proc.kill()
             else:
                 rc = proc.wait(timeout=5)
         except Exception as exc:  # noqa: BLE001

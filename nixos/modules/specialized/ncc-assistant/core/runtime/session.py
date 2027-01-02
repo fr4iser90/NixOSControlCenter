@@ -55,6 +55,9 @@ class ChatSession:
     # Compaction deletes the message a title came from, so a real title is latched
     # once instead of being re-derived from whatever survived compaction.
     title_locked: bool = False
+    # Eine lebende fremde Session (Qwen) gehört ihrem Harness: NCC liest ihr
+    # Transcript und schreibt ihre Datei nicht zu.
+    read_only: bool = False
     # ask_id → pending `ask_user`. The worker blocks in `_wait_ask`; whichever
     # surface rendered the question releases it through `answer_ask`.
     _asks: dict[str, dict[str, Any]] = field(
@@ -300,6 +303,9 @@ class ChatSession:
         return model_supports_vision(mid)
 
     def persist(self) -> None:
+        if self.read_only:
+            # Lebende Qwen-Session: ihr Transcript schreibt qwen, nicht NCC.
+            return
         if not self.title_locked:
             derived = title_from_messages(self.messages)
             if derived and derived != "New chat":

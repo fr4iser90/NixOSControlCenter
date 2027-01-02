@@ -80,6 +80,9 @@ def list_sessions(limit: int = 40, source: str | None = None) -> list[dict[str, 
                 "message_count": _visible_message_count(msgs)
                 if isinstance(msgs, list)
                 else 0,
+                # Welches fremde Transcript hinter der Kopie steckt — danach
+                # kann die History eine Kopie von ihrer lebenden Quelle trennen.
+                "origin_id": str(data.get("qwen_session_id") or ""),
                 "path": str(path),
             }
         )

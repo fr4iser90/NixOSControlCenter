@@ -6,6 +6,7 @@ import base64
 import json
 import mimetypes
 import os
+import re
 import sys
 import threading
 import traceback
@@ -13,7 +14,15 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from PySide6.QtCore import QObject, QSize, Qt, QThread, QTimer, Signal, Slot
-from PySide6.QtGui import QFont, QGuiApplication, QIcon, QKeyEvent, QPalette, QPixmap
+from PySide6.QtGui import (
+    QFont,
+    QGuiApplication,
+    QIcon,
+    QKeyEvent,
+    QPalette,
+    QPixmap,
+    QTextDocument,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -52,6 +61,17 @@ from PySide6.QtWidgets import (
 
 from core.policy.auth import apply_api_key, with_cached_credentials
 from core.store.config import Settings
+from window.feed_view import (
+    GROUP_MIN_ROWS,
+    FeedRow,
+    FeedView,
+    KIND_ASK,
+    KIND_BUBBLE,
+    KIND_GROUP,
+    KIND_THINKING,
+    KIND_TOOL,
+    _PLACEHOLDER_CHARS,
+)
 from core.runtime.history import (
     SOURCE_LABELS,
     SOURCE_NCC,
@@ -274,9 +294,13 @@ class SessionRow(QWidget):
             ep = str(meta.get("endpoint") or "")
             provider = ep.split("//")[-1].split("/")[0] if ep else "—"
         src = str(meta.get("source") or SOURCE_NCC)
-        if src != SOURCE_NCC:
+        if meta.get("live"):
+            # Lebende Qwen-Session: gelesen wird bei jedem Klick frisch, deshalb
+            # zählt der Stand jetzt — nicht der einer alten Kopie.
+            line2_text = f"{SOURCE_LABELS.get(src, src)}  ·  live"
+        elif src != SOURCE_NCC:
             # Imported chat: the source is the useful "model" line, not "—".
-            line2_text = SOURCE_LABELS.get(src, src)
+            line2_text = f"{SOURCE_LABELS.get(src, src)}  ·  Kopie"
         else:
             line2_text = f"{model}  ·  {provider}"
         line2 = QLabel(
@@ -295,7 +319,13 @@ class SessionRow(QWidget):
 
         updated = (meta.get("updated") or "")[:16].replace("T", " ")
         count = int(meta.get("message_count") or 0)
-        line3 = QLabel(f"{updated}  ·  {count} msgs")
+        if meta.get("live"):
+            # Eine lebende Session hat keine Nachrichtenzahl, die man ohne
+            # Datei-Lesung hätte — dafür steht hier, in welchem Projekt sie lief.
+            project = Path(str(meta.get("cwd") or "")).name
+            line3 = QLabel(f"{updated}  ·  {project}" if project else updated)
+        else:
+            line3 = QLabel(f"{updated}  ·  {count} msgs")
         line3.setObjectName("nccSessionDate")
         line3.setStyleSheet(
             "QLabel#nccSessionDate { color: palette(placeholder-text); font-size: 11px; }"
@@ -326,9 +356,12 @@ class SessionRow(QWidget):
         copy_btn.clicked.connect(self._on_copy_clicked)
         actions.addWidget(copy_btn)
 
-        del_btn = _icon_btn("edit-delete", "Delete session", "⌫")
-        del_btn.clicked.connect(lambda: self.delete_clicked.emit(self.session_id))
-        actions.addWidget(del_btn)
+        if not meta.get("live"):
+            # Eine lebende Session gehört qwen — hier gäbe es nur etwas zu
+            # löschen, das NCC nicht geschrieben hat.
+            del_btn = _icon_btn("edit-delete", "Delete session", "⌫")
+            del_btn.clicked.connect(lambda: self.delete_clicked.emit(self.session_id))
+            actions.addWidget(del_btn)
         actions.addStretch()
         lay.addLayout(actions)
 
@@ -476,9 +509,49 @@ class SessionSidebar(QWidget):
         self.source_changed.emit(source)
         self.refresh(current_id)
 
+    def _entries(self) -> list[dict]:
+        """Was diese Quelle lists — bei Qwen die lebenden Sessions zuerst.
+
+        Owner (2027-01-02): „live lesen". Eine alte Kopie im Assistant-Store
+        altert still (gemessen: 1 297 von 4 322 Nachrichten), deshalb steht die
+        lebende Session vorn. Kopien bleiben dran, deren Qwen-Datei es nicht
+        mehr gibt — sonst wäre der Verlauf weg.
+        """
+        if self.source != SOURCE_QWEN:
+            return list_sessions(source=self.source)
+        from harness.transcript import get
+
+        adapter = get(SOURCE_QWEN)
+        live: list[dict] = []
+        if adapter is not None:
+            try:
+                live = adapter.list_sessions(limit=100)
+            except Exception:  # noqa: BLE001 — eine kaputte Quelle darf die Liste nicht graben
+                live = []
+        seen = {str(item.get("id")) for item in live}
+        rows: list[dict] = [
+            {
+                "id": str(item.get("id")),
+                "source": SOURCE_QWEN,
+                "title": item.get("title") or "Qwen",
+                "updated": item.get("started") or "",
+                "model": "",
+                "message_count": 0,
+                "cwd": str(item.get("cwd") or ""),
+                "live": True,
+            }
+            for item in live
+        ]
+        for stored in list_sessions(source=SOURCE_QWEN):
+            origin = str(stored.get("origin_id") or "")
+            if origin and origin in seen:
+                continue
+            rows.append(stored)
+        return rows
+
     def refresh(self, current_id: str | None = None) -> None:
         self.list.clear()
-        for s in list_sessions(source=self.source):
+        for s in self._entries():
             item = QListWidgetItem()
             item.setData(Qt.ItemDataRole.UserRole, s["id"])
             item.setSizeHint(QSize(240, 72))
@@ -515,8 +588,28 @@ class SessionSidebar(QWidget):
     def _on_copy(self, session_id: str) -> None:
         text = session_plaintext(session_id)
         if not text:
+            text = self._live_plaintext(session_id)
+        if not text:
             return
         QGuiApplication.clipboard().setText(text)
+
+    def _live_plaintext(self, session_id: str) -> str:
+        """Klartext einer lebenden fremden Session — sie liegt nicht im Store."""
+        from core.render.transcript import format_messages_plaintext
+        from harness.transcript import get
+
+        adapter = get(SOURCE_QWEN)
+        if adapter is None:
+            return ""
+        try:
+            messages = adapter.load(session_id)
+        except Exception:  # noqa: BLE001
+            return ""
+        if not messages:
+            return ""
+        return format_messages_plaintext(
+            messages, header=f"{session_id}\nsource=qwen"
+        )
 
 
 class ModelsFetchWorker(QThread):
@@ -575,6 +668,176 @@ class ChatWorker(QThread):
             self.failed.emit(f"{exc}\n{traceback.format_exc()}")
 
 
+class QwenResumeWorker(QThread):
+    """Ein Turn in eine lebende Qwen-Session — qwen trägt die Geschichte bei.
+
+        Der Harness bekommt ``--resume <id>`` und das ``cwd`` der Session: ohne
+        den Ordner findet qwen die Session nicht (gemessen 2027-01-02, qwen
+        0.30.6 antwortet „No saved session found with ID …" von jedem anderen
+        Verzeichnis aus).
+    """
+
+    event = Signal(object)
+    failed = Signal(str)
+
+    def __init__(
+        self,
+        text: str,
+        session_id: str,
+        cwd: str,
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self._text = text
+        self._session_id = session_id
+        self._cwd = cwd
+
+    def run(self) -> None:
+        try:
+            from harness import get_harness
+
+            for ev in get_harness("qwen").send(
+                self._text, cwd=self._cwd or None, resume=self._session_id
+            ):
+                self.event.emit(ev)
+        except Exception as exc:
+            self.failed.emit(f"{exc}\n{traceback.format_exc()}")
+
+
+_FOLLOWUP_PROMPT = (
+    "You close a coding-assistant conversation. Predict the messages the USER "
+    "would naturally type next, most likely first.\n"
+    "Rules: each suggestion is one sentence of 2-12 words, plain text without "
+    "markdown, numbering or quotes. No praise or acknowledgements, no 'Let me' "
+    "or 'I'll', no meta commentary, no error text. Never start with '/' or '!'.\n"
+    "Output exactly one suggestion per line and nothing else."
+)
+
+# qwen wirft Bewusstseinsfloskeln und AI-Stimme heraus; dieselbe Regel reicht.
+_FOLLOWUP_REJECT_PREFIXES = (
+    "looks good",
+    "thanks",
+    "thank you",
+    "nice",
+    "great",
+    "let me",
+    "i'll",
+    "i will",
+    "suggestion:",
+)
+
+
+def _parse_followups(text: str, count: int) -> list[str]:
+    """Eine Vorhersage pro Zeile — Qualitätsfilter nach qwenFollowup-Vorbild.
+
+    2–12 Wörter, unter 100 Zeichen, kein Markdown, keine Zahl-Listen, keine
+    Slash-/Shell-Befehle (ein Klick darf nichts auto-auslösen).
+    """
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        # Listen-Marker und Nummerierung ab: eine Vorhersage ist Prosa, keine Liste.
+        line = re.sub(r"^([-*•]|\d+[.)])\s*", "", line).strip()
+        line = line.strip("\"'` ")
+        if not line or len(line) > 100:
+            continue
+        words = line.split()
+        if not 2 <= len(words) <= 12:
+            continue
+        if any(ch in line for ch in "*`#>_|"):
+            continue
+        low = line.lower()
+        if low.startswith(("/", "!")):
+            continue
+        if any(low.startswith(p) for p in _FOLLOWUP_REJECT_PREFIXES):
+            continue
+        if low in seen:
+            continue
+        seen.add(low)
+        out.append(line)
+        if len(out) >= max(1, count):
+            break
+    return out
+
+
+class FollowupWorker(QThread):
+    """Sagt die nächste Nutzer-Nachricht voraus — eigener kleiner LLM-Call.
+
+    Qwen macht dasselbe nach einem sauber endenden Turn (seine Follow-up
+    Suggestions); erzeugt wird das nur für eigene Clients, deshalb erzeugt
+    der Assistant es selbst — für den nativen wie den qwen-Harness alike.
+    Fehler bleiben still: eine fehlende Vorhersage ist keine Warnung wert.
+    """
+
+    finished_ok = Signal(list)
+
+    def __init__(
+        self,
+        settings: Settings,
+        messages: list[dict],
+        count: int,
+        parent: QObject | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._settings = settings
+        self._messages = messages
+        self._count = count
+
+    def run(self) -> None:
+        try:
+            from core.runtime.llm import chat_completion
+
+            messages = [{"role": "system", "content": _FOLLOWUP_PROMPT}, *self._messages]
+            reply = chat_completion(self._settings, messages)
+            self.finished_ok.emit(
+                _parse_followups(str(reply.get("content") or ""), self._count)
+            )
+        except Exception:  # noqa: BLE001 — eine fehlgeschlagene Vorhersage bleibt leer
+            return
+
+
+class FollowupBar(QWidget):
+    """Klickbare nächst-Nachrichten-Chips zwischen Feed und Composer.
+
+    Owner (2027-01-02): ein Klick füllt den Composer — senden bleibt seine
+    Entscheidung (wie qwen Tab-to-fill, nur per Klick).
+    """
+
+    picked = Signal(str)
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(6)
+        self._lay = lay
+        hint = QLabel("Weiter:")
+        hint.setStyleSheet("color: palette(placeholder-text);")
+        lay.addWidget(hint)
+        lay.addStretch(1)
+        self.hide()
+
+    def set_suggestions(self, items: list[str]) -> None:
+        self.clear()
+        for text in items:
+            btn = QPushButton(text)
+            btn.setToolTip("Füllt den Composer mit diesem Vorschlag")
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda _=False, t=text: self.picked.emit(t))
+            self._lay.insertWidget(self._lay.count() - 1, btn)
+        if items:
+            self.show()
+
+    def clear(self) -> None:
+        while self._lay.count() > 2:
+            item = self._lay.takeAt(self._lay.count() - 2)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        self.hide()
+
+
 class ContextProbeWorker(QThread):
     """Reads the context meter off the UI thread — the window probe is HTTP."""
 
@@ -601,11 +864,23 @@ from widgets.pages import (
     PluginsPage,
     SchedulesPage,
     SettingsPage,
+    StepGroupWidget,
     ThinkingBlock,
     ToolTraceWidget,
     ToolsPage,
 )
 from widgets.templates import TemplatesPage
+
+
+_PLAIN_MEASURE_DOC: QTextDocument | None = None
+
+
+def _plain_measure_doc() -> QTextDocument:
+    """Ein geteiltes Mess-Dokument — pro Blase eins kostet bei 5000 Zeilen."""
+    global _PLAIN_MEASURE_DOC
+    if _PLAIN_MEASURE_DOC is None:
+        _PLAIN_MEASURE_DOC = QTextDocument()
+    return _PLAIN_MEASURE_DOC
 
 
 class Bubble(QFrame):
@@ -726,6 +1001,11 @@ class Bubble(QFrame):
         else:
             self.body = QLabel(text)
             self.body.setWordWrap(True)
+            # QLabel zentriert senkrecht (Default 129 = Left|VCenter). Der alte
+            # Feed gab der Bubble genau ihr sizeHint und damit keine Luft; der
+            # virtuelle Feed setzt jede Zeile auf eine feste Höhe, und da
+            # wanderte der Text sonst in die Mitte der Blase.
+            self.body.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
             self.body.setSizePolicy(
                 QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum
             )
@@ -771,6 +1051,41 @@ class Bubble(QFrame):
 
     def append_markdown(self, piece: str) -> None:
         self.set_markdown((self._raw or "") + piece)
+
+    def _fit_plain_height(self) -> None:
+        """Reine Textblase auf ihre echte Umbruchhoehe bringen.
+
+        ``QLabel.sizeHint`` bleibt nach einem Breitenwechsel stehen und lässt
+        damit zu viel Höhe übrig. Gerechnet wird über ein geteiltes
+        ``QTextDocument`` — derselbe Weg, den die Markdown-Blase geht.
+        """
+        if self._markdown or not isinstance(self.body, QLabel):
+            return
+        text = self._raw or ""
+        if not text.strip():
+            self.body.setFixedHeight(1)
+            return
+        # Ein QLabel hat kein viewport(); massgeblich ist die Inhaltsspalte des
+        # Rahmens (Margen links/rechts = 10 + 10).
+        width = self.width() - 20
+        if width < 80:
+            width = 480
+        doc = _plain_measure_doc()
+        doc.setTextWidth(float(width))
+        doc.setPlainText(text)
+        self.body.setFixedHeight(max(20, int(doc.size().height()) + 4))
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        # Die Höhe hängt an der Breite, und beim Bau ist die Viewportbreite noch
+        # 0 — set_markdown fällt dann auf 480 zurück und rechnet für eine
+        # schmalere Spalte, als es am Ende gibt. Bei Breitenwechsel nachlegen,
+        # sonst bleibt unter jedem Block Luft.
+        if abs(event.oldSize().width() - event.size().width()) > 8:
+            if self._markdown:
+                self.set_markdown(self._raw)
+            else:
+                self._fit_plain_height()
 
     def plain_text(self) -> str:
         if self._markdown:
@@ -930,6 +1245,68 @@ class Composer(QTextEdit):
         super().keyPressEvent(event)
 
 
+#: Zeilen, an denen ein Arbeitsgang ends — danach beginnt der nächste.
+_GROUP_BOUNDARIES = (KIND_BUBBLE, KIND_GROUP, KIND_ASK)
+
+
+def _group_runs(rows: list[FeedRow]) -> list[FeedRow]:
+    """Denk- und Tool-Zeilen eines Arbeitsgangs zu einer Zeile fassen.
+
+    Owner (2027-01-01): „nach einem prompt vieles liest, denkt etc." Ein
+    Arbeitsgang zwischen zwei Antworten kann Dutzend Zeilen haben. Ab
+    ``GROUP_MIN_ROWS`` wird er eine zugeklappte Arbeitsgang-Zeile; darunter
+    bleibt jede Zeile für sich — zwei Tool-Aufrufe lohnt es nicht, sie erst
+    aufklappen zu lassen.
+    """
+    out: list[FeedRow] = []
+    run: list[FeedRow] = []
+
+    def flush() -> None:
+        if not run:
+            return
+        if len(run) >= GROUP_MIN_ROWS:
+            out.append(
+                FeedRow(
+                    KIND_GROUP,
+                    {
+                        "items": [
+                            {"kind": row.kind, "payload": dict(row.payload)}
+                            for row in run
+                        ]
+                    },
+                )
+            )
+        else:
+            out.extend(run)
+        run.clear()
+
+    for row in rows:
+        if row.kind in (KIND_THINKING, KIND_TOOL):
+            run.append(row)
+            continue
+        flush()
+        out.append(row)
+    flush()
+    return out
+
+
+def _last_segment_start(rows: list[FeedRow]) -> int:
+    """Erste Zeile des zuletzt gedrehten Turns — hinter der letzten Antwort.
+
+    Gesucht wird die zweite Grenze von hinten: die letzte ist die Antwort
+    selbst, und ihre Denk- und Tool-Zeilen stehen davor.
+    """
+    last: int | None = None
+    for idx in range(len(rows) - 1, -1, -1):
+        if rows[idx].kind not in _GROUP_BOUNDARIES:
+            continue
+        if last is None:
+            last = idx
+            continue
+        return idx + 1
+    return 0
+
+
 class ChatPage(QWidget):
     """Chat tab - existing ChatWindow logic as a widget."""
 
@@ -952,15 +1329,29 @@ class ChatPage(QWidget):
         self._can_retry = False
         self._busy = False
         self._pending_images: list[dict[str, str]] = []
-        self._status_bubble: Bubble | None = None
-        self._stream_bubble: Bubble | None = None
         self._pulse = 0
         self._model_guard = False
         self._provider_guard = False
         self._stick_bottom = True
         self._view_mode = "chat"  # "chat" | "transcript"
-        # ask_id -> live question card; the worker is parked until one of them answers.
-        self._ask_cards: dict[str, AskWidget] = {}
+        #: ``(Session-ID, cwd)`` wenn ein lebendes fremdes Transkript offen ist —
+        #: dann geht ein Turn an das Harness, nicht an die ChatSession.
+        self._live_qwen: tuple[str, str] | None = None
+        # Follow-up-Vorschläge (Owner 2027-01-02): nach jedem fehlerfreien Turn
+        # sagt das Modell die nächste Nachricht als Chip voraus.
+        self._followup_worker: FollowupWorker | None = None
+        self._followup_gen = 0
+        self._last_turn_failed = False
+        # ask_id -> Feed-Zeile der Frage-Karte; der Worker steht bis auf eine
+        # Antwort Still. Adressiert über die Zeile, nicht über ein Widget: das
+        # entsteht erst, wenn die Karte sichtbar wird.
+        self._ask_rows: dict[str, int] = {}
+        # Der Feed ist virtuell: Zeilen-Indizes sind die Adresse, Widgets gibt es
+        # nur für Sichtbares (plus gepinnte Live-Zeilen). Siehe window/feed_view.py.
+        self._stream_idx: int | None = None
+        self._think_idx: int | None = None
+        self._think_text = ""
+        self._last_trace_idx: int | None = None
 
         root = QHBoxLayout(self)
         root.setContentsMargins(8, 8, 8, 8)
@@ -1068,6 +1459,7 @@ class ChatPage(QWidget):
         self.compact_btn.clicked.connect(self.on_compact_context)
         bar.addWidget(self.compact_btn)
 
+
         # Owner (2027-01-01): bei kleinerem Fenster dürfen Toolbar-Elemente
         # nicht überlappen/abschneiden. Die Leiste läuft in einen horizontalen
         # Scrollbereich (Buttons behalten ihr sizeHint, Text bleibt komplett),
@@ -1083,15 +1475,26 @@ class ChatPage(QWidget):
         bar_scroll.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         layout.addWidget(bar_scroll)
 
-        self.scroll = QScrollArea()
-        self.scroll.setWidgetResizable(True)
-        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.feed_host = QWidget()
-        self.feed = QVBoxLayout(self.feed_host)
-        self.feed.setAlignment(Qt.AlignmentFlag.AlignTop)
-        self.feed.setSpacing(8)
-        self.scroll.setWidget(self.feed_host)
-        self.scroll.verticalScrollBar().valueChanged.connect(self._on_scroll_moved)
+        # Virtueller Feed (Owner, 2027-01-01): nur sichtbare Zeilen existieren
+        # als Widgets. Der alte Weg baute jede Nachricht als Live-Widget in ein
+        # QVBoxLayout — gemessen 109 s und 2,6 GB RAM für eine 5145-Nachrichten-
+        # Session, und der Lauf endete im OOM-Killer.
+        self.feed_view = FeedView(
+            self._build_feed_widget,
+            parent=self,
+            updater=self._update_feed_widget,
+            placeholder=self._build_placeholder,
+        )
+        self.feed_view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.feed_view.verticalScrollBar().valueChanged.connect(self._on_scroll_moved)
+        # QScrollBar kennt kein maximumChanged — rangeChanged ist das nächste
+        # Signal dieser Art und deckt beide Enden ab.
+        self.feed_view.verticalScrollBar().rangeChanged.connect(
+            lambda *_args: self._follow_bottom()
+        )
+        from core.store.preferences import get_scroll_step
+
+        self.feed_view.set_scroll_step(get_scroll_step())
 
         # Empty landing (no fake chat bubble / no copy icon)
         self.landing = QLabel()
@@ -1108,7 +1511,7 @@ class ChatPage(QWidget):
         )
 
         self.chat_stack = QStackedWidget()
-        self.chat_stack.addWidget(self.scroll)
+        self.chat_stack.addWidget(self.feed_view)
         self.chat_stack.addWidget(self.landing)
         self.transcript = TranscriptView()
         self.transcript.set_copy_handlers(
@@ -1133,6 +1536,10 @@ class ChatPage(QWidget):
         self.attach_label.setStyleSheet("color: palette(mid);")
         self.attach_label.hide()
         layout.addWidget(self.attach_label)
+
+        self.followup_bar = FollowupBar()
+        self.followup_bar.picked.connect(self._pick_followup)
+        layout.addWidget(self.followup_bar)
 
         row = QHBoxLayout()
         self.attach_btn = QPushButton("Img")
@@ -1210,16 +1617,11 @@ class ChatPage(QWidget):
         if self._view_mode == "transcript":
             self.chat_stack.setCurrentWidget(self.transcript)
             return
-        visible = 0
-        for i in range(self.feed.count()):
-            w = self.feed.itemAt(i).widget()
-            if w is not None:
-                visible += 1
-        if visible == 0:
+        if self.feed_view.row_count() == 0:
             self.landing.setText(self._landing_text())
             self.chat_stack.setCurrentWidget(self.landing)
         else:
-            self.chat_stack.setCurrentWidget(self.scroll)
+            self.chat_stack.setCurrentWidget(self.feed_view)
 
     @Slot()
     def toggle_view(self) -> None:
@@ -1477,11 +1879,26 @@ class ChatPage(QWidget):
         """Called from Settings after provider list edits."""
         self._populate_providers()
 
-    def _replay_history_bubbles(self) -> None:
-        from widgets.pages import ToolTraceWidget
+    def _build_step_child(self, item: object) -> QWidget | None:
+        """Eine Kindzeile eines Arbeitsgangs bauen (Aufklappen in der Gruppe)."""
+        if not isinstance(item, dict):
+            return None
+        kind = str(item.get("kind") or "")
+        payload = item.get("payload")
+        if not kind or not isinstance(payload, dict):
+            return None
+        return self._build_feed_widget(FeedRow(kind, dict(payload)), -1)
 
+    def _replay_history_bubbles(self) -> None:
+        """Verlauf in Zeilen übersetzen — Widgets baut erst der Feed beim Scrollen.
+
+        Früher stand hier ein Widget pro Nachricht; eine 5145-Nachrichten-Session
+        kostete 109 s und 2,6 GB RAM. Jetzt entsteht die Zeilentabelle in einem
+        Lauf, und der Feed instanziiert nur, was im Viewport liegt.
+        """
         # Map tool_call_id / name → args from the preceding assistant message.
         pending_args: dict[str, object] = {}
+        rows: list[FeedRow] = []
 
         for idx, msg in enumerate(self.session.messages):
             role = msg.get("role")
@@ -1498,8 +1915,32 @@ class ChatPage(QWidget):
                         bits.append(p.get("text") or "")
                 text = "\n".join(bits) or "[multimodal message]"
             if role == "user":
-                self._add_bubble("You", text, markdown=False, message_index=idx)
+                rows.append(
+                    FeedRow(
+                        KIND_BUBBLE,
+                        {
+                            "role": "You",
+                            "text": text,
+                            "markdown": False,
+                            "message_index": idx,
+                        },
+                    )
+                )
             elif role == "assistant":
+                thinking = msg.get("thinking")
+                if isinstance(thinking, str) and thinking.strip():
+                    # Importierte Sessions tragen ihren Gedankengang als
+                    # eigenen Schlüssel; der Live-Stream baut die Zeile selbst.
+                    rows.append(
+                        FeedRow(
+                            KIND_THINKING,
+                            {
+                                "text": thinking,
+                                "finished": True,
+                                "message_index": idx,
+                            },
+                        )
+                    )
                 for tc in msg.get("tool_calls") or []:
                     if not isinstance(tc, dict):
                         continue
@@ -1520,8 +1961,16 @@ class ChatPage(QWidget):
                     continue
                 if not text.strip():
                     continue
-                self._add_bubble(
-                    "Assistant", text, markdown=True, message_index=idx
+                rows.append(
+                    FeedRow(
+                        KIND_BUBBLE,
+                        {
+                            "role": "Assistant",
+                            "text": text,
+                            "markdown": True,
+                            "message_index": idx,
+                        },
+                    )
                 )
             elif role == "tool":
                 name = str(msg.get("name") or "tool")
@@ -1529,10 +1978,143 @@ class ChatPage(QWidget):
                 args = pending_args.pop(tid, None)
                 if args is None:
                     args = pending_args.pop(name, {})
-                trace = ToolTraceWidget(name, args if args is not None else {})
-                trace.set_result(text)
-                self._wire_tool_menu(trace, idx)
-                self.feed.addWidget(trace)
+                rows.append(
+                    FeedRow(
+                        KIND_TOOL,
+                        {
+                            "name": name,
+                            "args": args if args is not None else {},
+                            "result": text,
+                            "message_index": idx,
+                        },
+                    )
+                )
+        self._reset_live_rows()
+        self.feed_view.set_rows(_group_runs(rows))
+
+    def _reset_live_rows(self) -> None:
+        """Zeiger der laufenden Sitzung verwerfen (Session-Wechsel / New)."""
+        self._stream_idx = None
+        self._think_idx = None
+        self._think_text = ""
+        self._last_trace_idx = None
+        self._think_block = None
+        self._think_started_at = None
+        self._ask_rows = {}
+        # Chips der alten Sitzung dürfen nicht in der neuen landen.
+        self._followup_gen += 1
+        self.followup_bar.clear()
+        self._last_turn_failed = False
+
+    # ------------------------------------------------------ Feed-Widget-Factory
+
+    def _build_feed_widget(self, row: FeedRow, _idx: int) -> QWidget | None:
+        """Widget für eine Zeile — der Feed ruft das nur für Sichtbares auf."""
+        from core.store.preferences import get_trace_density
+
+        payload = row.payload
+        if row.kind == KIND_GROUP:
+            from core.store.preferences import get_trace_density
+
+            items = payload.get("items")
+            if not isinstance(items, list) or not items:
+                return None
+            return StepGroupWidget(
+                items,
+                child_factory=self._build_step_child,
+                compact=get_trace_density() == "compact",
+            )
+        if row.kind == KIND_BUBBLE:
+            bubble = Bubble(
+                str(payload.get("role") or "Assistant"),
+                str(payload.get("text") or ""),
+                markdown=bool(payload.get("markdown", False)),
+                pixmap=payload.get("pixmap"),
+            )
+            index = payload.get("message_index")
+            if isinstance(index, int):
+                bubble.set_message_index(index)
+            self._wire_bubble_menu(bubble)
+            return bubble
+        if row.kind == KIND_THINKING:
+            block = ThinkingBlock(
+                compact=bool(payload.get("compact")),
+                expand_while_streaming=bool(payload.get("expand_while_streaming")),
+            )
+            text = str(payload.get("text") or "")
+            if text:
+                block.append_text(text)
+            if payload.get("finished"):
+                block.finish(seconds=payload.get("seconds"))
+            return block
+        if row.kind == KIND_TOOL:
+            trace = ToolTraceWidget(
+                str(payload.get("name") or "tool"),
+                payload.get("args") or {},
+                compact=bool(payload.get("compact")),
+            )
+            result = str(payload.get("result") or "")
+            if result:
+                trace.set_result(result)
+            index = payload.get("message_index")
+            self._wire_tool_menu(trace, index if isinstance(index, int) else None)
+            return trace
+        if row.kind == KIND_ASK:
+            event = dict(payload.get("event") or {})
+            ask_id = str(event.get("ask_id") or "")
+            card = AskWidget(
+                event,
+                on_answer=lambda text, aid=ask_id: self._answer_ask(aid, text),
+                compact=get_trace_density() == "compact",
+            )
+            if payload.get("settled"):
+                card.set_answered(payload.get("answer"))
+            return card
+        return None
+
+    def _build_placeholder(self, row: FeedRow, _idx: int) -> QWidget | None:
+        """Billiger Verteter für Zeilen, die während des Scrollens neu herein kommen.
+
+        Ein echtes Zeilen-Widget (Markdown, Denk-Block, Tool-Spur) kostet
+        gemessen ~4 ms; ein QLabel 0,4 ms. Laufen die Zeilen herein, während
+        der Nutzer scrollt, zeigt die Zeile erst diesen Vertreter und wird
+        nach der Bewegung stückweise scharfgestellt.
+        """
+        if row.kind == KIND_TOOL:
+            text = str(row.payload.get("name") or "tool")
+        elif row.kind == KIND_THINKING:
+            text = "Denken…"
+        elif row.kind == KIND_GROUP:
+            items = row.payload.get("items")
+            count = len(items) if isinstance(items, list) else 0
+            text = f"{count} step{'s' if count != 1 else ''}"
+        else:
+            text = str(row.payload.get("text") or "")
+        if not text.strip():
+            return None
+        label = QLabel(text[:_PLACEHOLDER_CHARS])
+        label.setStyleSheet("color: #8b949e;")
+        label.setWordWrap(True)
+        label.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
+        return label
+
+    def _update_feed_widget(self, row: FeedRow, widget: QWidget, _idx: int) -> None:
+        """Laufendes Widget an den Zeileninhalt angleichen (Streaming)."""
+        payload = row.payload
+        text = str(payload.get("text") or "")
+        if row.kind == KIND_BUBBLE and isinstance(widget, Bubble):
+            if widget._markdown:
+                widget.set_markdown(text)
+            elif isinstance(widget.body, QLabel):
+                widget.body.setText(text)
+            index = payload.get("message_index")
+            if isinstance(index, int):
+                widget.set_message_index(index)
+        elif row.kind == KIND_THINKING:
+            widget.clear()
+            widget.append_text(text)
+        elif row.kind == KIND_TOOL and isinstance(widget, ToolTraceWidget):
+            widget.set_result(str(payload.get("result") or ""))
 
     def _wire_tool_menu(self, trace, message_index: int | None) -> None:
         trace.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -1574,14 +2156,90 @@ class ChatPage(QWidget):
             bubble.set_message_index(idx)
 
     def _tag_latest_you_bubble(self) -> None:
-        for i in range(self.feed.count() - 1, -1, -1):
-            item = self.feed.itemAt(i)
-            if item is None:
+        idx = self._last_index_for_role("user")
+        if idx is None:
+            return
+        rows = self.feed_view.rows()
+        for i in range(len(rows) - 1, -1, -1):
+            row = rows[i]
+            if row.kind != KIND_BUBBLE:
                 continue
-            w = item.widget()
-            if isinstance(w, Bubble) and (w._role or "").lower() == "you":
-                self._tag_last_role_bubble(w, "user")
-                return
+            if str(row.payload.get("role") or "").lower() != "you":
+                continue
+            row.payload["message_index"] = idx
+            widget = self.feed_view.widget_for(i)
+            if isinstance(widget, Bubble):
+                widget.set_message_index(idx)
+            return
+
+    def apply_scroll_prefs(self) -> None:
+        """Scroll- und Follow-up-Einstellung aus den Settings übernehmen."""
+        from core.store.preferences import (
+            get_followup_suggestions,
+            get_scroll_step,
+        )
+
+        self.feed_view.set_scroll_step(get_scroll_step())
+        if not get_followup_suggestions():
+            self._followup_gen += 1
+            self.followup_bar.clear()
+
+    # ------------------------------------------------- Follow-up-Vorschläge
+
+    def _pick_followup(self, text: str) -> None:
+        """Ein Klick füllt den Composer — senden bleibt Nutzerentscheidung."""
+        self.composer.setPlainText(text)
+        self.composer.setFocus()
+
+    def _maybe_followups(self) -> None:
+        """Nach einem fehlerfreien Turn die nächste Nachricht vorhersagen.
+
+        Gate wie bei qwen: Feature an und der letzte Turn ohne Fehler. Der
+        Call läuft im Worker — ein hängender Provider darf den Feed nicht
+        blockieren, und eine fehlgeschlagene Vorhersage bleibt still leer.
+        """
+        from core.store.preferences import (
+            get_followup_count,
+            get_followup_suggestions,
+        )
+
+        self._followup_gen += 1
+        self.followup_bar.clear()
+        if not get_followup_suggestions() or self._last_turn_failed:
+            return
+        context = self._followup_context()
+        if not context:
+            return
+        gen = self._followup_gen
+        from dataclasses import replace
+
+        settings = self.session.settings
+        label = self.session.model_label
+        if label and label != "auto":
+            settings = replace(settings, model=label)
+        worker = FollowupWorker(settings, context, get_followup_count(), self)
+        worker.finished_ok.connect(lambda items: self._show_followups(gen, items))
+        self._followup_worker = worker
+        worker.start()
+
+    def _show_followups(self, gen: int, items: list[str]) -> None:
+        # Ein Zwischenresultat einer verlassenen Session darf nicht aufploppen.
+        if gen != self._followup_gen or not items:
+            return
+        self.followup_bar.set_suggestions(items)
+
+    def _followup_context(self) -> list[dict]:
+        """Die letzten User-/Assistant-Nachrichten — ohne Tool-Spuren."""
+        out: list[dict] = []
+        for msg in self.session.messages[-12:]:
+            role = msg.get("role")
+            if role not in ("user", "assistant"):
+                continue
+            content = str(msg.get("content") or "").strip()
+            if not content:
+                continue
+            out.append({"role": role, "content": content[:2000]})
+        return out[-8:]
 
     def _on_harness_changed(self, _index: int = 0) -> None:
         from core.store.preferences import set_default_harness_mode
@@ -1610,14 +2268,21 @@ class ChatPage(QWidget):
     def _finish_think_block(self) -> None:
         import time
 
-        block = self._think_block
-        if block is None:
+        if self._think_idx is None:
             return
         secs = None
         if self._think_started_at is not None:
             secs = max(0.0, time.monotonic() - self._think_started_at)
-        block.finish(seconds=secs)
-        block.collapse()
+        row = self.feed_view.row_at(self._think_idx)
+        if row is not None:
+            row.payload["finished"] = True
+            row.payload["seconds"] = secs
+            self.feed_view.update_row(self._think_idx)
+        block = self.feed_view.widget_for(self._think_idx)
+        if isinstance(block, ThinkingBlock):
+            block.collapse()
+        self.feed_view.unpin(self._think_idx)
+        self._think_idx = None
         self._think_started_at = None
 
     def _update_meta(self) -> None:
@@ -1631,7 +2296,7 @@ class ChatPage(QWidget):
             self._refresh_attach_label()
 
     def _near_scroll_bottom(self, *, slack: int = 80) -> bool:
-        bar = self.scroll.verticalScrollBar()
+        bar = self.feed_view.verticalScrollBar()
         return bar.value() >= bar.maximum() - slack
 
     @Slot(int)
@@ -1643,14 +2308,26 @@ class ChatPage(QWidget):
         else:
             self._stick_bottom = False
 
+    def _follow_bottom(self) -> None:
+        """Wer unten klebt, bleibt unten — auch wenn das Transcript wächst.
+
+        Der virtuelle Feed schätzt Zeilenhöhen und korrigiert sie später. Jede
+        Korrektur verschiebt das Ende, und ein einmaliges Springen nach unten
+        landete dadurch wenige Pixel über dem eigentlichen Ende.
+        """
+        if not self._stick_bottom:
+            return
+        bar = self.feed_view.verticalScrollBar()
+        if bar.value() < bar.maximum():
+            self.feed_view.scroll_to_end()
+
     def _scroll_bottom(self, *, force: bool = False) -> None:
         """Follow new content when stuck to bottom; force on send / errors."""
         if not force and not self._stick_bottom and not self._near_scroll_bottom():
             return
 
         def _go() -> None:
-            bar = self.scroll.verticalScrollBar()
-            bar.setValue(bar.maximum())
+            self.feed_view.scroll_to_end()
 
         # Layout often updates after this call — defer so we hit the real maximum.
         QTimer.singleShot(0, _go)
@@ -1664,30 +2341,54 @@ class ChatPage(QWidget):
         pixmap: QPixmap | None = None,
         scroll: bool = True,
         message_index: int | None = None,
-    ) -> Bubble:
-        bubble = Bubble(role, text, markdown=markdown, pixmap=pixmap)
-        if message_index is not None:
-            bubble.set_message_index(message_index)
-        self._wire_bubble_menu(bubble)
-        self.feed.addWidget(bubble)
+    ) -> Bubble | None:
+        """Neue Chat-Zeile — das Widget entsteht erst, wenn sie sichtbar wird."""
+        idx = self.feed_view.append_row(
+            KIND_BUBBLE,
+            {
+                "role": role,
+                "text": text,
+                "markdown": markdown,
+                "pixmap": pixmap,
+                "message_index": message_index,
+            },
+        )
         self._refresh_landing()
         if scroll:
             force = role.lower() in ("you", "error")
             if force:
                 self._stick_bottom = True
             self._scroll_bottom(force=force or self._stick_bottom)
-        return bubble
+        return self.feed_view.widget_for(idx)
+
+    def _tag_stream_bubble(self, role: str) -> None:
+        if self._stream_idx is None:
+            return
+        idx = self._last_index_for_role(role)
+        row = self.feed_view.row_at(self._stream_idx)
+        if idx is None or row is None:
+            return
+        row.payload["message_index"] = idx
+        widget = self.feed_view.widget_for(self._stream_idx)
+        if isinstance(widget, Bubble):
+            widget.set_message_index(idx)
 
     def _discard_empty_stream_bubble(self) -> None:
         """Remove a stream bubble that never received text (tool-only rounds)."""
-        b = self._stream_bubble
-        if b is None:
+        if self._stream_idx is None:
             return
-        if (b.plain_text() or "").strip():
+        row = self.feed_view.row_at(self._stream_idx)
+        if row is None:
+            self._stream_idx = None
             return
-        self.feed.removeWidget(b)
-        b.deleteLater()
-        self._stream_bubble = None
+        if str(row.payload.get("text") or "").strip():
+            return
+        # Der Stream steht immer am Ende — nur dort darf remove_last greifen.
+        if self._stream_idx == self.feed_view.row_count() - 1:
+            self.feed_view.remove_last()
+        else:
+            self.feed_view.unpin(self._stream_idx)
+        self._stream_idx = None
         self._refresh_landing()
 
     def _set_activity(self, text: str | None) -> None:
@@ -1696,10 +2397,6 @@ class ChatPage(QWidget):
             self.status.hide()
             self.status.setText("")
             self._pulse_timer.stop()
-            if self._status_bubble is not None:
-                self.feed.removeWidget(self._status_bubble)
-                self._status_bubble.deleteLater()
-                self._status_bubble = None
             return
         self.busy_bar.show()
         self.status.show()
@@ -1708,10 +2405,6 @@ class ChatPage(QWidget):
         if not self._pulse_timer.isActive():
             self._pulse_timer.start()
         # Status stays in the footer bar only — no extra bubble (avoids duplicate chrome).
-        if self._status_bubble is not None:
-            self.feed.removeWidget(self._status_bubble)
-            self._status_bubble.deleteLater()
-            self._status_bubble = None
         # Do NOT scroll here — status updates during tool expand would yank the view.
 
     def _pulse_status(self) -> None:
@@ -1737,7 +2430,7 @@ class ChatPage(QWidget):
             self.retry_btn.setEnabled(False)
         elif not busy:
             self._set_activity(None)
-            self._stream_bubble = None
+            self._stream_idx = None
             # Keep retry enabled only after an error (set in on_fail / error event).
             if not getattr(self, "_can_retry", False):
                 self.retry_btn.setEnabled(False)
@@ -1921,12 +2614,8 @@ class ChatPage(QWidget):
         if self._busy:
             return
         self.session.reset_conversation()
-        while self.feed.count():
-            item = self.feed.takeAt(0)
-            w = item.widget()
-            if w:
-                w.deleteLater()
-        self._ask_cards = {}
+        self.feed_view.clear()
+        self._reset_live_rows()
         self._invalidate_ctx()
         self._refresh_landing()
         self.sidebar.show_source(SOURCE_NCC, self.session.session_id)
@@ -2006,9 +2695,12 @@ class ChatPage(QWidget):
             return
         data = load_session(session_id)
         if not data:
+            if self._open_live_session(session_id):
+                return
             QMessageBox.warning(self, "NCC AI", "Could not load session.")
             self.sidebar.refresh(self.session.session_id)
             return
+        self._live_qwen = None
         model = data.get("model")
         settings = self.session.settings
         if model:
@@ -2026,22 +2718,81 @@ class ChatPage(QWidget):
             refresh_models=False,
             available_models=prev_models,
         )
-        while self.feed.count():
-            item = self.feed.takeAt(0)
-            w = item.widget()
-            if w:
-                w.deleteLater()
         # Cards from the previous session belong to a worker that no longer exists.
-        self._ask_cards = {}
+        self.feed_view.clear()
+        self._reset_live_rows()
         self._populate_models(fetch=False)
         self._update_vision_ui()
         self._replay_history_bubbles()
         self._refresh_landing()
+        # Ein altes Transcript öffnet sich bei der letzten Nachricht — wer
+        # zurückliest, scrollet hoch, sonst wäre der Blick mitten in der
+        # Geschichte ohne Anlass.
+        self._stick_bottom = True
+        self._scroll_bottom(force=True)
         self.sidebar.show_source(
             str(data.get("source") or SOURCE_NCC), self.session.session_id
         )
         self._maybe_refresh_transcript()
         self._invalidate_ctx()
+
+    def _open_live_session(self, session_id: str) -> bool:
+        """Ein fremdes Transkript bei jedem Öffnen frisch lesen (Owner 2027-01-02).
+
+        Eine Kopie im Assistant-Store altert still: gemessen stand in einer
+        19:49 importierten Session keine einzige Denk- oder Tool-Zeile mehr,
+        obwohl dieselbe Qwen-Datei 1 499 Denk-Parts trug. Gelesen wird deshalb
+        bei der Quelle — und geschrieben wird in sie zurück per
+        ``--resume``, nie von NCC aus.
+        """
+        from harness.transcript import get
+
+        adapter = get(SOURCE_QWEN)
+        if adapter is None:
+            return False
+        try:
+            messages = adapter.load(session_id)
+        except Exception:  # noqa: BLE001 — eine undeutbare Datei ist kein Absturz
+            return False
+        if not messages:
+            return False
+        cwd = ""
+        try:
+            cwd = adapter.cwd_of(session_id)
+        except Exception:  # noqa: BLE001
+            cwd = ""
+        prev_models = list(self.session.available_models)
+        self.session = ChatSession.create(
+            self.session.settings,
+            interactive_auth=False,
+            confirm_hook=self.confirm.confirm,
+            messages=messages,
+            title=f"Qwen · {session_id[:8]}",
+            refresh_models=False,
+            available_models=prev_models,
+        )
+        self.session.read_only = True
+        self._live_qwen = (session_id, cwd)
+        self.feed_view.clear()
+        self._reset_live_rows()
+        self._populate_models(fetch=False)
+        self._update_vision_ui()
+        self._replay_history_bubbles()
+        self._refresh_landing()
+        self._stick_bottom = True
+        self._scroll_bottom(force=True)
+        self.sidebar.show_source(SOURCE_QWEN, session_id)
+        self._invalidate_ctx()
+        return True
+
+    def _reload_live_session(self) -> None:
+        """Nach einem Turn den Stand aus der Quelle nachziehen."""
+        if not self._live_qwen:
+            return
+        session_id = self._live_qwen[0]
+        self._open_live_session(session_id)
+        # Auch in der lebenden Session: nach dem Nachziehen wieder vorhersagen.
+        self._maybe_followups()
 
     @Slot(dict)
     def on_confirm_request(self, payload: dict) -> None:
@@ -2154,6 +2905,9 @@ class ChatPage(QWidget):
             return
         self._last_user = text
         self._can_retry = False
+        self._last_turn_failed = False
+        self._followup_gen += 1
+        self.followup_bar.clear()
         self.composer.clear()
         self._pending_images.clear()
         self._refresh_attach_label()
@@ -2176,7 +2930,13 @@ class ChatPage(QWidget):
         self._scroll_bottom(force=True)
         QTimer.singleShot(0, self._tag_latest_you_bubble)
 
-        self._worker = ChatWorker(self.session, text, images, self)
+        if self._live_qwen:
+            # Lebende Qwen-Session: der Turn geht an qwen selbst, das schreibt
+            # seine Datei weit — NCC liest danach nach.
+            session_id, cwd = self._live_qwen
+            self._worker = QwenResumeWorker(text, session_id, cwd, self)
+        else:
+            self._worker = ChatWorker(self.session, text, images, self)
         self._worker.event.connect(self.on_event)
         self._worker.failed.connect(self.on_fail)
         self._worker.finished.connect(self._on_worker_finished)
@@ -2193,7 +2953,6 @@ class ChatPage(QWidget):
             self._set_activity(f"Streaming from {self.session.model_label}")
             # Lazy bubble on first token — do not show a fake "Generating…" wall.
             self._discard_empty_stream_bubble()
-            self._stream_bubble = None
         elif kind == "thinking_delta":
             piece = event.get("text") or ""
             if not piece:
@@ -2206,14 +2965,23 @@ class ChatPage(QWidget):
             )
 
             self._set_activity("Thinking…")
-            if self._think_block is None:
+            if self._think_idx is None:
                 self._think_started_at = time.monotonic()
-                self._think_block = ThinkingBlock(
-                    compact=get_trace_density() == "compact",
-                    expand_while_streaming=get_expand_thinking_while_streaming(),
+                self._think_text = ""
+                self._think_idx = self.feed_view.append_row(
+                    KIND_THINKING,
+                    {
+                        "text": "",
+                        "compact": get_trace_density() == "compact",
+                        "expand_while_streaming": get_expand_thinking_while_streaming(),
+                    },
                 )
-                self.feed.addWidget(self._think_block)
-            self._think_block.append_text(piece)
+                self.feed_view.pin(self._think_idx)
+            self._think_text += piece
+            row = self.feed_view.row_at(self._think_idx)
+            if row is not None:
+                row.payload["text"] = self._think_text
+                self.feed_view.update_row(self._think_idx)
             self._scroll_bottom()
         elif kind == "assistant_delta":
             piece = event.get("text") or ""
@@ -2221,22 +2989,29 @@ class ChatPage(QWidget):
                 return
             # Collapse thinking when answer tokens start
             self._finish_think_block()
-            if self._stream_bubble is None:
-                self._stream_bubble = self._add_bubble(
-                    "Assistant", piece, markdown=True
-                )
+            if self._stream_idx is None:
+                self._add_bubble("Assistant", piece, markdown=True)
+                self._stream_idx = self.feed_view.row_count() - 1
+                self.feed_view.pin(self._stream_idx)
             else:
-                self._stream_bubble.append_markdown(piece)
+                row = self.feed_view.row_at(self._stream_idx)
+                if row is not None:
+                    row.payload["text"] = str(row.payload.get("text") or "") + piece
+                    self.feed_view.update_row(self._stream_idx)
             self._scroll_bottom()
         elif kind == "assistant":
             self._set_activity(None)
             self._finish_think_block()
             text = event.get("text") or ""
-            if event.get("streamed") and self._stream_bubble is not None:
-                self._stream_bubble.set_markdown(text)
+            if event.get("streamed") and self._stream_idx is not None:
+                row = self.feed_view.row_at(self._stream_idx)
+                if row is not None:
+                    row.payload["text"] = text
+                    self.feed_view.update_row(self._stream_idx)
                 # Tag with last assistant message index once committed to session.
-                self._tag_last_role_bubble(self._stream_bubble, "assistant")
-                self._stream_bubble = None
+                self._tag_stream_bubble("assistant")
+                self.feed_view.unpin(self._stream_idx)
+                self._stream_idx = None
             elif text.strip():
                 self._discard_empty_stream_bubble()
                 b = self._add_bubble("Assistant", text, markdown=True)
@@ -2249,36 +3024,43 @@ class ChatPage(QWidget):
             from core.store.preferences import get_trace_density
 
             self._set_activity(f"Running {event.get('name') or 'tool'}")
-            trace = ToolTraceWidget(
-                str(event.get("name")),
-                event.get("args"),
-                compact=get_trace_density() == "compact",
+            self._last_trace_idx = self.feed_view.append_row(
+                KIND_TOOL,
+                {
+                    "name": str(event.get("name")),
+                    "args": event.get("args"),
+                    "result": "",
+                    "compact": get_trace_density() == "compact",
+                },
             )
-            self._last_trace = trace
-            self.feed.addWidget(trace)
+            self.feed_view.pin(self._last_trace_idx)
             self._scroll_bottom()
         elif kind == "ask":
             self._show_ask_card(dict(event))
         elif kind == "tool_result":
             body = event.get("text") or ""
-            if getattr(self, "_last_trace", None) is not None:
-                self._last_trace.set_result(body)
-                # Index of the tool message just appended in session.
-                tidx = self._last_index_for_role("tool")
-                self._wire_tool_menu(self._last_trace, tidx)
-                self._last_trace = None
+            if self._last_trace_idx is not None:
+                row = self.feed_view.row_at(self._last_trace_idx)
+                if row is not None:
+                    row.payload["result"] = body
+                    # Index of the tool message just appended in session.
+                    row.payload["message_index"] = self._last_index_for_role("tool")
+                    self.feed_view.update_row(self._last_trace_idx)
+                self.feed_view.unpin(self._last_trace_idx)
+                self._last_trace_idx = None
             else:
                 from core.store.preferences import get_trace_density
 
-                trace = ToolTraceWidget(
-                    str(event.get("name") or "tool"),
-                    {},
-                    compact=get_trace_density() == "compact",
+                self.feed_view.append_row(
+                    KIND_TOOL,
+                    {
+                        "name": str(event.get("name") or "tool"),
+                        "args": {},
+                        "result": body,
+                        "message_index": self._last_index_for_role("tool"),
+                        "compact": get_trace_density() == "compact",
+                    },
                 )
-                trace.set_result(body)
-                tidx = self._last_index_for_role("tool")
-                self._wire_tool_menu(trace, tidx)
-                self.feed.addWidget(trace)
             if event.get("name") == "propose_config_patch" or '"diff"' in body[:400]:
                 try:
                     data = json.loads(body) if body.strip().startswith("{") else None
@@ -2307,9 +3089,9 @@ class ChatPage(QWidget):
         elif kind == "status":
             self._set_activity(str(event.get("text") or "Working"))
         elif kind == "error":
+            self._last_turn_failed = True
             self._set_activity(None)
             self._discard_empty_stream_bubble()
-            self._stream_bubble = None
             self._settle_ask_cards()
             self._add_bubble("Error", event.get("text") or "")
             self._arm_retry(True)
@@ -2322,39 +3104,71 @@ class ChatPage(QWidget):
         elif kind == "done":
             self._set_activity(None)
             self._finish_think_block()
-            self._think_block = None
             self._discard_empty_stream_bubble()
             self._settle_ask_cards()
+            self._collapse_last_turn()
             self._update_meta()
             self.session.persist()
+            if self._live_qwen:
+                # Was qwen geschrieben hat, steht ab jetzt in seiner Datei —
+                # der Feed zieht nach statt die Live-Events weiterzuzeigen.
+                QTimer.singleShot(0, self._reload_live_session)
+                return
             self.sidebar.refresh(self.session.session_id)
             self._maybe_refresh_transcript()
+            self._maybe_followups()
+
+    def _collapse_last_turn(self) -> None:
+        """Den gerade gedrehten Arbeitsgang einklappen.
+
+        Laufen darf er sichtbar bleiben — wer zusieht, will sehen, was gerade
+        gelesen wird. Erst wenn der Turn fertig ist, wird er eine Zeile.
+        """
+        rows = self.feed_view.rows()
+        start = _last_segment_start(rows)
+        segment = rows[start:]
+        if not segment:
+            return
+        grouped = _group_runs(segment)
+        if len(grouped) == len(segment):
+            return
+        self.feed_view.splice_rows(start, len(segment), grouped)
 
     def _show_ask_card(self, event: dict) -> None:
         """Render one `ask_user` question; its chips release the parked tool call."""
-        from core.store.preferences import get_trace_density
-
         self._discard_empty_stream_bubble()
         self._set_activity("Waiting for your answer")
         ask_id = str(event.get("ask_id") or "")
-        card = AskWidget(
-            event,
-            on_answer=lambda text: self._answer_ask(ask_id, text),
-            compact=get_trace_density() == "compact",
-        )
-        self._ask_cards[ask_id] = card
-        self.feed.addWidget(card)
+        idx = self.feed_view.append_row(KIND_ASK, {"event": event})
+        # Die Karte muss anklickbar bleiben, auch wenn der Nutzer wegscrollt.
+        self.feed_view.pin(idx)
+        self._ask_rows[ask_id] = idx
         self._scroll_bottom()
+
+    def _settle_ask_card(self, ask_id: str, text: str | None) -> None:
+        """Karte schließen — auf der Zeile, damit ein späterer rebuild sie hält."""
+        idx = self._ask_rows.get(ask_id)
+        row = self.feed_view.row_at(idx) if idx is not None else None
+        if row is None:
+            return
+        row.payload["settled"] = True
+        row.payload["answer"] = text
+        self.feed_view.update_row(idx)
+        card = self.feed_view.widget_for(idx)
+        if isinstance(card, AskWidget):
+            card.set_answered(text)
 
     def _answer_ask(self, ask_id: str, text: str | None) -> None:
         # The tool blocks on this; nothing else in the GUI can un-park the worker.
+        self._settle_ask_card(ask_id, text)
         self.session.answer_ask(ask_id, text)
 
     def _settle_ask_cards(self) -> None:
         """Close every card the run left open — no one can answer them any more."""
-        for card in self._ask_cards.values():
-            card.set_answered(None)
-        self._ask_cards = {}
+        for ask_id in list(self._ask_rows):
+            row = self.feed_view.row_at(self._ask_rows[ask_id])
+            if row is not None and not row.payload.get("settled"):
+                self._settle_ask_card(ask_id, None)
 
     def _maybe_reauth(self, err: str) -> None:
         low = err.lower()
@@ -2456,6 +3270,7 @@ class AssistantPanel(QWidget):
         self.tabs.addTab(self.plugins_page, "Plugins")
         self.settings_page = SettingsPage()
         self.settings_page.providers_changed.connect(self.chat_page.refresh_providers_ui)
+        self.settings_page.chat_prefs_changed.connect(self.chat_page.apply_scroll_prefs)
         self.tabs.addTab(self.settings_page, "Settings")
 
 

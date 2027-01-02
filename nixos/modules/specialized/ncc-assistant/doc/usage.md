@@ -364,12 +364,35 @@ ncc ai agent run --verbose --goal "…"   # full thinking/tool dumps
 Tabs: **Chat**, **Agent**, **Workflows**, **Tools**, **Jobs**,
 **Cron**, **Plugins**, **Settings**.
 
-**History sources:** the History sidebar keeps own assistant chats and imported
-foreign ones apart (**NCC** / **Qwen Code**). „+" imports a Qwen Code session
-(`~/.qwen/projects/*/chats/*.jsonl`) one-way: the transcript travels into the
-assistant, Qwen's own files are never written, and messages sent afterwards land
-only in the assistant's session store — `qwen --resume` on the original id does
-not see them. A session keeps its `source` marker across every rewrite.
+**History sources:** the History sidebar keeps own assistant chats and foreign
+ones apart (**NCC** / **Qwen Code**). The **Qwen Code** tab reads the live
+sessions (`~/.qwen/projects/*/chats/*.jsonl`) through a transcript adapter —
+every click loads the current transcript, so it cannot go stale the way a
+snapshot does (measured 2027-01-02: an imported copy held 1 297 messages with
+no thinking at all while the same Qwen file carried 1 499 thought parts).
+A live session is read-only for NCC: sending a turn runs
+`qwen --resume <id>` in the session's own directory (Qwen namespaces sessions
+per project — resuming from another directory answers „No saved session
+found"), and Qwen writes its own file; NCC then re-reads it. „+" still imports
+a session into the assistant's store as a copy you can continue natively —
+those copies keep their `source` marker across every rewrite.
+
+Transcript reading and transcript writing are separate adapters:
+`harness/transcript/` (read + interpret: `list_sessions`, `load`, `cwd_of`) versus
+`harness/` (send a turn). Both resolve by name and are linked through the
+`source` key (`native` / `qwen` / `claude`). `harness/transcript/claude.py` is a
+skeleton: it lists Claude Code sessions but refuses to interpret them until
+sidechains, `toolUseResult` and command wrappers have a rule.
+
+**Follow-up suggestions:** after every error-free turn the model predicts what
+you would type next and shows 1–3 clickable chips above the composer (owner,
+2027-01-02 — after Qwen Code's own follow-up suggestions). A click **fills the
+composer**; sending stays your decision. The prediction is one small extra
+LLM call on the session's model, never a tool call, and it works the same for
+native chats and live Qwen sessions. Quality filters follow Qwen's: 2–12 words,
+no markdown, no praise, no slash/shell commands (a click can never auto-execute
+one). Settings → **4b · Trace display**: *Follow-up suggestions* on/off
+(default on) and how many chips (1–3, default 2); the change applies live.
 
 **Retry / timeouts:** Chat and Companion show **Retry** after an error (resends the
 last user message). Settings → **4c · LLM request**: HTTP timeout (default 300s)

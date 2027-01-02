@@ -270,8 +270,8 @@ class ChatPageAskCardTests(_QtCase):
 
     def _cards(self) -> list:
         widgets = []
-        for i in range(self.page.feed.count()):
-            w = self.page.feed.itemAt(i).widget()
+        for i in range(self.page.feed_view.row_count()):
+            w = self.page.feed_view.widget_for(i)
             if w is not None and type(w).__name__ == "AskWidget":
                 widgets.append(w)
         return widgets
@@ -289,7 +289,9 @@ class ChatPageAskCardTests(_QtCase):
         self.page.on_event({"kind": "done"})
         self.app.processEvents()
         card = self._cards()[0]
-        self.assertEqual(self.page._ask_cards, {})
+        # Settled on the row, not just on the widget — a rebuild stays closed.
+        row = self.page.feed_view.row_at(self.page._ask_rows["call_1"])
+        self.assertTrue(row.payload["settled"])
         self.assertEqual(card._status.text(), "No answer")
         self.assertFalse(card._buttons[0].isEnabled())
 

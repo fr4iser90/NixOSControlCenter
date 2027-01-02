@@ -142,6 +142,157 @@ predates changelog tracking; no release history is reconstructed here.
   `qwen_session_id` mit sich.
 
 ### Changed
+- **Chat-Feed ist jetzt virtuell** (`window/feed_view.py`, Owner 2027-01-01:
+  „dauert ewig lange … wie würden es Profis machen?"). Vorher stand jede
+  Nachricht als Live-Widget in einem `QVBoxLayout`: gemessen für die größte
+  echte Session (5145 Nachrichten, 15,7 M Zeichen) **58 s bis das Fenster
+  stand, 1,4 GB RAM** — ein Lauf mit Profiler endete im OOM-Killer. Der Feed
+  instanziiert jetzt nur die Zeilen im Viewport (+ Overscan, gemessen 6
+  Widgets statt 10 290); Positionen laufen über eine Präfix-Summe (O(1) bzw.
+  O(log n)), Höhen werden geschätzt, im Hintergrund nachgemessen und in
+  `~/.config/ncc-assistant/height-cache.json` gecacht. Gleiche Session:
+  **0,5 s Fensterbau, 230 MB RAM**. Live-Zeilen (Stream-Blase, Denk-Block,
+  laufender Tool-Trace, Frage-Karte) bleiben gepinnt, damit In-place-Updates
+  und Klickbarkeit erhalten bleiben.
+- Blasen rechnen ihre Höhe wieder bei Breitenwechsel nach: `set_markdown`
+  lief beim Bau mit Viewportbreite 0 und fiel auf 480 px zurück — in einer
+  936-px-Spalte blieb so unter jedem Block Luft. `QLabel` zentriert zudem
+  senkrecht (Default `Left|VCenter`); bei fester Zeilenhöhe wanderte der Text
+  in die Mitte der Blase.
+- **Scrollen im Chat-Feed ist wieder flüssig** (Owner 2027-01-01: „wenn ich
+  chat scrolle, ist das viel zu langsam"). Ursache war nicht der Scroll-Pfad,
+  sondern die Hintergrund-Nachmessung: ihr Tick maß 120 Zeilen Markdown
+  synchron im GUI-Thread, alle 30 ms — gemessen an der großen Session
+  **113 ms pro Wheel-Schritt** (max 349 ms), gegen **2,4 ms** mit fertigem
+  Lauf. Der Tick nimmt sich jetzt Zeit statt Zeilen (`MEASURE_BUDGET_MS`),
+  und jede Nutzerbewegung pausiert die Nachmessung für
+  `MEASURE_SCROLL_REST_MS`. Der Höhen-Cache wächst auf 20 000 Einträge, damit
+  eine grosse Session beim Wieder-Öffnen nicht erneut von vorn nachgemessen
+  wird.
+- **Der Scroll-Pfad selbst wurde nachgemessen und eingebaut** (Owner
+  2027-01-01: „analysiere nochmal scrolling"). Eine erste Messung galt als
+  bewiesen, war aber ein Artefakt — das synthetische Wheel-Event kam im Feed
+  nicht an, gemessen wurde nur `processEvents`. Ehrlich gemessen an der
+  14 301-Zeilen-Session kostet ein Schritt **nicht** die Zeilenzahl, sondern
+  die Zeilen, die neu ins Bild kommen: 2,1 ms (Band unverändert) bis 57,8 ms
+  (400 px) — also ~6,5 ms pro frisch gebauter Zeile. Drei Engstellen, jede
+  einzeln gemessen: die Präfix-Summe über alle Zeilen (10,6 → 1,5 ms pro
+  Schritt; `accumulate`, und nur noch einmal pro Lauf statt pro
+  Layout-Event), die Zeilen Suche im Event-Filter (11,5 → 1,3 ms; die
+  Zeilennummer liegt am Widget) und der Widget-Bau. Zeilen, die aus dem Bild
+  rutschen, bleiben in einem begrenzten Puff (`_RECYCLE_LIMIT` 120) und
+  werden beim Zurückscrollen wieder eingeblendet statt neu gebaut: Median
+  **19,7 → 4,9 ms** pro Schritt. Bauen und Umpositionieren haben
+  unterschiedliche Auslöser: das Umpositionieren hängt am Scroll-Offset und
+  nicht am Zeilenband — bei hohen Zeilen bleibt das Band über mehrere Kerben
+  hinweg gleich, und dann stand der Feed still, obwohl gescrollt wurde.
+  Abdeckung: `test_widgets_move_even_when_the_band_stays_the_same`,
+  `test_every_built_widget_sits_at_its_row_position`,
+  `test_scrolling_back_reuses_the_built_widget`,
+  `test_the_recycle_pool_stays_bounded`.
+- **Während der Bewegung zeigt jede Zeile einen billigen Vertreter** (Owner
+  2027-01-01: „scrolling ist immer noch viel zu langsam"). Der Rest war der
+  Widget-Bau: ein echtes Zeilen-Widget (Markdown, Denk-Block, Tool-Spur)
+  kostet gemessen ~4 ms, ein `QLabel` 0,4 ms. Solange sich der Scrollbalken
+  bewegt, bauen hereinkommende Zeilen deshalb einen `QLabel`-Vertretter
+  (`FeedView(placeholder=…)`, Text auf `_PLACEHOLDER_CHARS` gekürzt); nach
+  `MEASURE_SCROLL_REST_MS` Ruhe werden sie im Bild von vorn stückweise
+  scharfgestellt (`UPGRADE_PER_TICK`). Ein Springen nach unten (Senden, Chat
+  öffnen, Folgen) gilt als eigene Bewegung und schickt den Feed nicht in
+  diesen Modus. Gegenprobe an der 14 301-Zeilen-Session, 100 × 120 px:
+  **Median 13,3 → 3,4 ms**, mit Painting 14,0 → 4,2 ms. Abdeckung:
+  `test_scrolling_shows_placeholders_before_the_real_widgets`.
+- **Der Qwen-Tab liest lebende Sessions, und Weiterschreiben geht an qwen**
+  (Owner 2027-01-02: „live lesen, resume über qwen"). Eine Kopie im
+  Assistant-Store ist eine Momentaufnahme und altert still: gemessen stand in
+  einer 19:49 importierten Session **keine** Denk- oder Tool-Zeile (1 297
+  Nachrichten, Schlüssel nur `role`/`content`), obwohl dieselbe Qwen-Datei
+  1 499 Denk-Parts trug. Gelesen wird jetzt bei der Quelle — neues Paket
+  `harness/transcript/` mit dem Vertrag in `types.py` (`list_sessions`, `load`,
+  `cwd_of`, `supports_resume`), `qwen.py` (her aus `window/qwen_import.py`,
+  das ein Shim bleibt) und `resolve.py`. Ein lebendes Transkript ist für NCC
+  **schreibgeschützt** (`ChatSession.read_only`): ein Turn läuft über
+  `qwen --resume <id>` im Ordner der Session — gemessen 2027-01-02 (qwen
+  0.30.6) findet qwen die Session von jedem anderen Verzeichnis aus nicht
+  („No saved session found with ID …") — und schreibt ihre Datei selbst;
+  `QwenHarness` bekommt dafür `resume=` und lässt dem Prozess
+  `RESUME_FLUSH_SEC` (10 s) zum Schreiben, bevor er weggenommen wird. Nach dem
+  Turn zieht der Feed den Stand nach. `harness/transcript/claude.py` ist Skelett:
+  listen ja, deuten verweigert (`NotImplementedError`), bis Sidechains,
+  `toolUseResult` und Befehlseingebungen eine Regel haben. Abdeckung:
+  `tests/ncc-assistant/test_transcript_adapters_v1.py` (10) sowie
+  `test_a_live_qwen_session_is_read_from_the_source`,
+  `test_a_live_qwen_session_is_never_written_to_the_store`,
+  `test_sending_in_a_live_session_goes_to_the_harness` und
+  `test_the_qwen_tab_lists_the_live_sessions`.
+- **Follow-up-Vorschläge: das Modell sagt die nächste Nachricht voraus**
+  (Owner 2027-01-02, nach den Follow-up Suggestions von Qwen Code). Nach jedem
+  fehlerfreien Turn macht ein eigener kleiner LLM-Call (`FollowupWorker`,
+  `chat_completion` mit Vorhersage-Prompt) 1–3 Vorschläge, die als Chips
+  über dem Composer erscheinen (`FollowupBar`). Ein Klick **füllt den
+  Composer** — senden bleibt Nutzerentscheidung. Gilt für eigene wie für
+  lebende Qwen-Sessions (nach dem Nachziehen). Qualitätsfilter nach
+  dem Vorbild von qwen: 2–12 Wörter, kein Markdown, keine Lobfloskeln, keine
+  Slash-/Shell-Befehle — ein Klick kann nichts auto-auslösen. Fehler
+  bleiben still leer; ein Turn mit Fehler bekommt keine Chips.
+  Settings → 4b: an/aus (standard an) und Anzahl (1–3, standard 2),
+  wirken sofort (`preferences.json`: `followup_suggestions`,
+  `followup_count`). Abdeckung:
+  `test_a_finished_turn_offers_chips_that_fill_the_composer`,
+  `test_the_followup_parser_drops_lists_markdown_and_commands`,
+  `test_disabling_followups_keeps_the_bar_silent`,
+  `test_the_settings_followup_controls_persist`.
+- **Ein Arbeitsgang wird zu einer Zeile** (Owner 2027-01-01: „nach einem
+  prompt vieles liest, denkt etc."). Zwischen zwei Antworten stehen Denken und
+  Tool-Spuren — in einer langen Session Dutzend hintereinander, und jede für
+  sich füllt den Bildschirm mit Kopfzeilen. Ab `GROUP_MIN_ROWS` (3) fasst der
+  Feed sie zu einer zugeklappten Zeile zusammen (`StepGroupWidget`,
+  `KIND_GROUP`); darunter bleibt jede Zeile für sich. Laufen bleibt der
+  Arbeitsgang sichtbar, `done` klappt ihn zusammen (`splice_rows` ersetzt nur
+  den betroffenen Bereich, damit Indizes vor ihm — an denen hängen gepinnte
+  Karten — bleiben). Aufgeklappt baut die Gruppe ihre Schritte in Brocken
+  (3 pro Tick): ein Arbeitsgang mit 50 Tool-Spuren würde sonst auf einen Tick
+  den Widget-Bau kosten, den der virtuelle Feed gerade vermieden hat. An der
+  grossen Session: 14 301 Zeilen → 7 963, davon 1 352 Arbeitsgänge.
+  Abdeckung: `test_a_long_turn_collapses_into_one_step_group`,
+  `test_a_replayed_history_groups_the_same_way`,
+  `test_expanding_a_group_builds_its_steps`.
+- **Scrollgeschwindigkeit einstellbar, Shift + Mausrad springt
+  nachrichteweise** (Owner 2027-01-01). Das Feld sitzt in den Settings unter
+  „4b · Trace display" (die Chat-Toolbar ist bei 1400 px Breite schon randvoll);
+  gespeichert wird `scroll_step` in den Präferenzen, 20–1000 px pro Kerbe,
+  Default 120 px — bisher war die Kerbenweite Qt-Festgröße. `Shift + Mausrad`
+  über dem Chat springt eine Nachricht weit: eine Nutzer-Blase oder der Block
+  dahinter (Denken, Tool-Spuren, Antwort) zählt als eine Nachricht, sonst
+  hielt eine Kerbe mittendrin in einem Tool-Lauf. An der grossen Session sind
+  das 3 364 Nachrichten unter 14 301 Zeilen. Abdeckung:
+  `test_a_wheel_notch_moves_by_the_configured_step`,
+  `test_message_anchors_keep_a_turn_together`,
+  `test_shift_wheel_jumps_message_by_message`,
+  `test_the_settings_scroll_speed_reaches_the_chat_feed`.
+- **Ein geöffneter Chat startet bei der letzten Nachricht** (Owner
+  2027-01-01: „wenn ich den chat von qwen anklicke, lande ich ganz oben?").
+  `_load_session_id` leerte den Feed und spielte den Verlauf ab, sprang
+  aber nicht ans Ende. Zusätzlich klebt der Feed jetzt am Boden, während die
+  Nachmessung die Transcript-Höhe korrigiert — ein einmaliges Springen
+  landete wenige Pixel über dem Ende.
+- Der Denk-Block hat jetzt einen **eigenen Akzent** (Owner 2027-01-01:
+  „deutlicher markieren"): 3 px violetter Balken links, Titel in Violett
+  (anstelle von `palette(mid)`) und ein violetter Rahmen um den aufgeklappten
+  Text. Vorher war der zugeklappte Block von Assistant-Output und Tool-Zeilen
+  optisch nicht zu unterscheiden.
+- **Qwen-Code-Import führt Denken und Tool-Runden getrennt** (Owner
+  2027-01-01: „sieht aus als ob beim qwen code ding das thinking nicht
+  korrekt erkannt markiert hat"). Qwen trägt den Gedankengang im Part-Flag
+  `thought`; der Importer hat alle Parts verkettet, поэтому stood Denken als
+  normaler Antworttext im Feed. Er teilt jetzt: `thought` → eigener
+  Denk-Block (Schlüssel `thinking`, reine Anzeige — der API-Pfad baut seine
+  Nachricht aus `role`/`content`/`tool_calls` neu), `functionCall` →
+  `tool_calls`, `tool_result` → Tool-Nachricht. Tool-Ausgaben werden auf
+  4 000 Zeichen gekürzt, verwaiste Ergebnisse verworfen. Gemessen über acht
+  echte Sessions: 2 847 Denk-Parts, davon **1 514 in Tool-Runden ohne
+  Antworttext** — die wären ohne den Tool-Teil weiter verschwunden.
+  Abdeckung: `tests/gui/test_qwen_import_feed.py`.
 - GitHub Agent act-safe stubs (`core/workflows/github_agent_stubs.py`): the
   generated impressum/privacy stubs now use the explicit fill-in token
   `[EINZUTRAGEN]` instead of `TODO` placeholders, and the module docstring

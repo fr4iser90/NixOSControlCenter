@@ -77,6 +77,68 @@ def set_trace_density(density: str) -> None:
         save_preferences({"trace_density": d})
 
 
+#: Pixel, die eine Mausrad-Kerbe im Chat-Feed weiterrückt.
+SCROLL_STEP_MIN = 20
+SCROLL_STEP_MAX = 1000
+SCROLL_STEP_DEFAULT = 120
+
+
+def get_scroll_step() -> int:
+    raw = load_preferences().get("scroll_step")
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return SCROLL_STEP_DEFAULT
+    return max(SCROLL_STEP_MIN, min(SCROLL_STEP_MAX, value))
+
+
+def set_scroll_step(pixels: int) -> None:
+    try:
+        value = int(pixels)
+    except (TypeError, ValueError):
+        return
+    save_preferences(
+        {"scroll_step": max(SCROLL_STEP_MIN, min(SCROLL_STEP_MAX, value))}
+    )
+
+
+#: Follow-up-Vorschläge (Owner 2027-01-02): Nach jeder Antwort sagt das Modell
+#: die nächste Nachricht voraus und bietet sie als klickbare Chips an.
+FOLLOWUP_COUNT_MIN = 1
+FOLLOWUP_COUNT_MAX = 3
+FOLLOWUP_COUNT_DEFAULT = 2
+
+
+def get_followup_suggestions() -> bool:
+    raw = load_preferences().get("followup_suggestions")
+    if raw is None:
+        return True
+    return bool(raw)
+
+
+def set_followup_suggestions(enabled: bool) -> None:
+    save_preferences({"followup_suggestions": bool(enabled)})
+
+
+def get_followup_count() -> int:
+    raw = load_preferences().get("followup_count")
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return FOLLOWUP_COUNT_DEFAULT
+    return max(FOLLOWUP_COUNT_MIN, min(FOLLOWUP_COUNT_MAX, value))
+
+
+def set_followup_count(n: int) -> None:
+    try:
+        value = int(n)
+    except (TypeError, ValueError):
+        return
+    save_preferences(
+        {"followup_count": max(FOLLOWUP_COUNT_MIN, min(FOLLOWUP_COUNT_MAX, value))}
+    )
+
+
 def get_expand_thinking_while_streaming() -> bool:
     return bool(load_preferences().get("expand_thinking_while_streaming"))
 

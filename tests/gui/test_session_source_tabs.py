@@ -40,6 +40,7 @@ if _HAS_QT:
         SOURCE_QWEN,
         save_session,
     )
+    from harness.transcript import qwen as _qwen_mod  # noqa: E402
     from window.app import SessionSidebar, SessionRow  # noqa: E402
 
 
@@ -90,6 +91,13 @@ class SessionSourceTabTests(unittest.TestCase):
         patcher = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": self._tmp.name})
         patcher.start()
         self.addCleanup(patcher.stop)
+        # Der Qwen-Reiter lists lebende Sessions. Ohne diese Sperre läse der
+        # Test die echten ~/.qwen des Rechners — grün heute, morgen anders.
+        self._qwen_home = Path(self._tmp.name) / "qwen-projects"
+        self._qwen_home.mkdir()
+        q_patcher = mock.patch.object(_qwen_mod, "QWEN_CHATS", self._qwen_home)
+        q_patcher.start()
+        self.addCleanup(q_patcher.stop)
         _seed()
 
     def test_default_view_lists_only_own_sessions(self):
@@ -118,6 +126,42 @@ class SessionSourceTabTests(unittest.TestCase):
         assert isinstance(row, SessionRow)
         labels = [w.text() for w in row.findChildren(QLabel)]
         self.assertTrue(any("Qwen Code" in t for t in labels), labels)
+
+    def test_a_live_session_outranks_its_stale_copy(self):
+        """Owner (2027-01-02): „live lesen".
+
+        Die Kopie im Assistant-Store ist eine Momentaufnahme. Steht im Reiter
+        auch die lebende Session dazu, zählt die — sonst stünden zwei
+        Versionen derselben Session nebeneinander und niemand wüsste, welche
+        stimmt.
+        """
+        import json
+
+        chats = self._qwen_home / "-tmp-probe" / "chats"
+        chats.mkdir(parents=True)
+        (chats / "qwen-abc.jsonl").write_text(
+            json.dumps({"type": "user", "cwd": "/tmp/projekt",
+                        "message": {"parts": [{"text": "hallo"}]}}) + "\n",
+            encoding="utf-8",
+        )
+        sb = SessionSidebar()
+        sb.show_source(SOURCE_QWEN)
+        entries = sb._entries()
+        self.assertEqual([e["id"] for e in entries], ["qwen-abc"])
+        self.assertTrue(entries[0]["live"])
+
+        row = sb.list.itemWidget(sb.list.item(0))
+        assert isinstance(row, SessionRow)
+        labels = [w.text() for w in row.findChildren(QLabel)]
+        self.assertTrue(any("live" in t for t in labels), labels)
+
+    def test_a_copy_without_its_source_stays_listed(self):
+        """Ist die Qwen-Datei weg, darf die Kopie nicht verschwinden."""
+        sb = SessionSidebar()
+        sb.show_source(SOURCE_QWEN)
+        entries = sb._entries()
+        self.assertEqual([e["id"] for e in entries], ["imp-1"])
+        self.assertFalse(entries[0].get("live"))
 
     def test_show_source_jumps_to_the_owning_tab(self):
         sb = SessionSidebar()

@@ -25,7 +25,7 @@ this file is about where their **code** lives.
 | `widgets/` | Qt building blocks **shared** by the surfaces above | yes |
 | `core/` | shared logic, Qt-free, grouped (see below) | yes |
 | `cli/` | the single entrypoint (`python -m cli`) | yes |
-| `harness/` | coding-harness adapters (native / qwen / dsh) | yes |
+| `harness/` | coding-harness adapters (native / qwen / dsh); `harness/transcript/` reads and interprets another harness's session history (Qwen live, Claude skeleton) — it interprets, `harness/` sends | yes |
 | `plugins/` | feature plugins (`doomscroll/`, `morning_brief/`) | yes |
 | `voice/` | voice front-end: wake word/PTT → STT → agent bridge → TTS (`ncc ai voice`, service `ncc-voice`; folded in from the former `specialized/voice-control` module, 2026-12-23) | yes |
 
