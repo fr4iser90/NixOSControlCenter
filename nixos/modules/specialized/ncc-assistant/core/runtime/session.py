@@ -58,6 +58,11 @@ class ChatSession:
     # Eine lebende fremde Session (Qwen) gehört ihrem Harness: NCC liest ihr
     # Transcript und schreibt ihre Datei nicht zu.
     read_only: bool = False
+    # Hat der Chat eine Zeile über den qwen-Harness gedreht, hält er hier die
+    # qwen-Session — die nächste Runde läuft per --resume weiter (Owner
+    # 2027-01-02: Harness qwen im Chat soll über Qwen-Code-Tools laufen).
+    qwen_session_id: str = ""
+    qwen_cwd: str = ""
     # ask_id → pending `ask_user`. The worker blocks in `_wait_ask`; whichever
     # surface rendered the question releases it through `answer_ask`.
     _asks: dict[str, dict[str, Any]] = field(
@@ -320,17 +325,21 @@ class ChatSession:
                 provider_name = p.name
         except Exception:
             pass
-        save_session(
-            {
-                "id": self.session_id,
-                "title": self.title,
-                "model": self.settings.model or self.model_label,
-                "endpoint": self.settings.endpoint,
-                "api": self.settings.api,
-                "provider": provider_name,
-                "messages": strip_heavy_content(self.messages),
-            }
-        )
+        data: dict[str, Any] = {
+            "id": self.session_id,
+            "title": self.title,
+            "model": self.settings.model or self.model_label,
+            "endpoint": self.settings.endpoint,
+            "api": self.settings.api,
+            "provider": provider_name,
+            "messages": strip_heavy_content(self.messages),
+        }
+        if self.qwen_session_id:
+            # qwen-Session + ihr Ordner gehören zur Kette: --resume findet die
+            # Session nur im Ordner, in dem sie entstand.
+            data["qwen_session_id"] = self.qwen_session_id
+            data["qwen_cwd"] = self.qwen_cwd
+        save_session(data)
 
     def reset_conversation(self) -> None:
         self.abandon_asks()

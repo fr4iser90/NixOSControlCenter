@@ -439,6 +439,174 @@ class StreamFeedTests(_QtCase):
         page.followup_check.setChecked(False)
         self.assertFalse(get_followup_suggestions(), "Schalter nicht gespeichert")
 
+    # ------------------------------------------------- Harness qwen im Chat
+
+    def _patch_qwen_worker(self):
+        import window.app as app_mod
+        from PySide6.QtCore import QThread, Signal
+
+        started: list[tuple] = []
+        original = app_mod.ChatQwenWorker
+
+        class _Stop(QThread):
+            event = Signal(object)
+            failed = Signal(str)
+
+            def __init__(self, text, cwd, approval, resume, history, parent=None):
+                super().__init__(parent)
+                started.append((text, cwd, approval, resume))
+
+            def run(self):
+                return
+
+        app_mod.ChatQwenWorker = _Stop
+        self.addCleanup(setattr, app_mod, "ChatQwenWorker", original)
+        return started
+
+    def test_qwen_harness_chat_goes_over_the_harness(self):
+        """Owner (2027-01-02): Harness qwen fährt den Turn über Qwen-Code-Tools."""
+        from core.store.preferences import get_chat_approval_mode
+
+        self.page.harness_combo.setCurrentIndex(
+            self.page.harness_combo.findData("qwen")
+        )
+        started = self._patch_qwen_worker()
+        self.page.composer.setPlainText("commit das")
+        self.page.on_send()
+        self.pump()
+
+        self.assertEqual(len(started), 1, "Turn ging nicht an den qwen-Harness")
+        text, _cwd, approval, resume = started[0]
+        self.assertEqual(text, "commit das")
+        self.assertEqual(approval, get_chat_approval_mode())
+        self.assertEqual(resume, None, "frische Kette startet ohne resume")
+        self.assertEqual(
+            self.page.session.messages[-1]["content"], "commit das",
+            "Nutzer-Nachricht fehlt im NCC-Chat",
+        )
+
+    def test_the_qwen_chain_resumes_the_same_session(self):
+        started = self._patch_qwen_worker()
+        self.page.harness_combo.setCurrentIndex(
+            self.page.harness_combo.findData("qwen")
+        )
+        self.page.on_event({"kind": "qwen_session", "session_id": "qs-1"})
+        self.assertEqual(self.page.session.qwen_session_id, "qs-1")
+        self.page.composer.setPlainText("und jetzt pushen")
+        self.page.on_send()
+        self.pump()
+        self.assertEqual(started[-1][3], "qs-1", "zweite Runde ohne resume")
+
+    def test_native_harness_stays_control_plane(self):
+        """Owner: nur Harness native bleibt das Control-Plane-Assistent."""
+        import window.app as app_mod
+        from PySide6.QtCore import QThread, Signal
+
+        original = app_mod.ChatWorker
+        started: list[str] = []
+
+        class _Stop(QThread):
+            event = Signal(object)
+            failed = Signal(str)
+
+            def __init__(self, session, text="", images=None, parent=None,
+                         compact=False):
+                super().__init__(parent)
+                started.append(text)
+
+            def run(self):
+                return
+
+        app_mod.ChatWorker = _Stop
+        self.addCleanup(setattr, app_mod, "ChatWorker", original)
+        self.page.harness_combo.setCurrentIndex(
+            self.page.harness_combo.findData("native")
+        )
+        self.page.composer.setPlainText("hi")
+        self.page.on_send()
+        self.pump()
+        self.assertEqual(started, ["hi"], "native-Turn lief nicht über ChatSession")
+
+    def test_the_approval_combo_persists_and_gates_on_qwen(self):
+        from core.store.preferences import get_chat_approval_mode
+
+        self.page.approval_combo.setCurrentIndex(
+            self.page.approval_combo.findData("auto")
+        )
+        self.assertEqual(get_chat_approval_mode(), "auto", "Modus nicht gespeichert")
+        self.assertFalse(
+            self.page.approval_combo.isEnabled(),
+            "bei native darf der Modus nicht aktiv sein",
+        )
+        self.page.harness_combo.setCurrentIndex(
+            self.page.harness_combo.findData("qwen")
+        )
+        self.assertTrue(self.page.approval_combo.isEnabled())
+
+    # ------------------------------------------- Arbeitsordner pro Chat
+
+    def test_the_cwd_chip_sets_and_shows_the_chat_folder(self):
+        """Owner (2027-01-02): der Chip zeigt den wirksamen Ordner und merkt ihn."""
+        self.page.harness_combo.setCurrentIndex(
+            self.page.harness_combo.findData("qwen")
+        )
+        self.page._set_cwd("/tmp/projekt-a")
+        self.assertEqual(self.page.session.qwen_cwd, "/tmp/projekt-a")
+        self.assertEqual(
+            self.page.cwd_btn.text(), "projekt-a",
+            "der Chip zeigt nicht den wirksamen Ordner",
+        )
+        from core.store.preferences import get_qwen_cwd_history
+
+        self.assertEqual(get_qwen_cwd_history()[0], "/tmp/projekt-a")
+
+    def test_a_qwen_turn_runs_in_the_chat_folder(self):
+        started = self._patch_qwen_worker()
+        self.page.harness_combo.setCurrentIndex(
+            self.page.harness_combo.findData("qwen")
+        )
+        self.page._set_cwd("/tmp/projekt-b")
+        self.page.composer.setPlainText("bau das")
+        self.page.on_send()
+        self.pump()
+        self.assertEqual(
+            started[-1][1], "/tmp/projekt-b",
+            "der Turn lief nicht im Chat-Ordner",
+        )
+
+    def test_a_new_chat_forgets_the_previous_project_chain(self):
+        """Regression: 'New' riss qwen-Kette und Ordner des alten Chats mit."""
+        self.page.on_event({"kind": "qwen_session", "session_id": "qs-alt"})
+        self.page._set_cwd("/tmp/projekt-alt")
+        self.page.on_new_session()
+        self.assertEqual(self.page.session.qwen_session_id, "")
+        self.assertEqual(self.page.session.qwen_cwd, "")
+        self.assertEqual(
+            self.page.cwd_btn.text(), "projekt-alt",
+            "ein frischer Chat soll den letzten Ordner erben",
+        )
+
+    def test_a_new_chat_inherits_the_current_qwen_project_folder(self):
+        """Owner (2027-01-02): frischer Chat übernimmt den Ordner, in dem
+        gerade mit qwen Code gearbeitet wird — nicht Home."""
+        self.page._ambient_cwd = lambda: "/tmp/ambient-projekt"
+        self.assertEqual(
+            self.page._effective_cwd(), "/tmp/ambient-projekt",
+            "neuer Chat ohne eigenen Ordner lief nicht im Qwen-Projekt",
+        )
+        self.page._refresh_cwd_label()
+        self.assertEqual(self.page.cwd_btn.text(), "ambient-projekt")
+
+    def test_the_folder_chip_is_gated_like_the_approval_combo(self):
+        self.page.harness_combo.setCurrentIndex(
+            self.page.harness_combo.findData("native")
+        )
+        self.assertFalse(self.page.cwd_btn.isEnabled())
+        self.page.harness_combo.setCurrentIndex(
+            self.page.harness_combo.findData("qwen")
+        )
+        self.assertTrue(self.page.cwd_btn.isEnabled())
+
     def test_the_settings_scroll_speed_reaches_the_chat_feed(self):
         """Die Einstellung sitzt in den Settings — wirken muss sie im Feed."""
         from widgets.pages import SettingsPage

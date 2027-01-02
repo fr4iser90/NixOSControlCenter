@@ -2448,6 +2448,29 @@ class SettingsPage(QWidget):
         self.followup_count_spin.valueChanged.connect(_on_followup_count)
         trace_form.addRow("Suggestions", self.followup_count_spin)
 
+        # Owner (2027-01-02): Harness qwen im Chat braucht einen Arbeitsordner
+        # — qwen legt seine Session pro Ordner ab. Leer = Home.
+        self.qwen_cwd_edit = QLineEdit()
+        self.qwen_cwd_edit.setPlaceholderText("~/…  (leer = Home)")
+        self.qwen_cwd_edit.setToolTip(
+            "Working directory for qwen-harness chat turns.\n"
+            "Qwen keeps its sessions per directory."
+        )
+        try:
+            from core.store.preferences import get_chat_qwen_cwd
+
+            self.qwen_cwd_edit.setText(get_chat_qwen_cwd())
+        except Exception:
+            pass
+
+        def _on_qwen_cwd() -> None:
+            from core.store.preferences import set_chat_qwen_cwd as _set
+
+            _set(self.qwen_cwd_edit.text())
+
+        self.qwen_cwd_edit.editingFinished.connect(_on_qwen_cwd)
+        trace_form.addRow("Qwen folder", self.qwen_cwd_edit)
+
         self.density_combo.currentIndexChanged.connect(_on_density)
         self._expand_think_check.toggled.connect(_on_expand)
         trace_form.addRow("Density", self.density_combo)

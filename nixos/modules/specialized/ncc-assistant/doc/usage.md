@@ -394,6 +394,36 @@ no markdown, no praise, no slash/shell commands (a click can never auto-execute
 one). Settings → **4b · Trace display**: *Follow-up suggestions* on/off
 (default on) and how many chips (1–3, default 2); the change applies live.
 
+**Harness in the chat toolbar is real** (owner, 2027-01-02): with **Harness =
+qwen**, a chat turn runs through the Qwen Code harness — qwen brings its own
+tools (shell, read/edit, …) and the turn's tool rounds render like the ones in
+the Qwen tab. The first answer carries qwen's session id; the next turn resumes
+the same qwen session (`--resume`, in the session's own directory), so a chat
+keeps its tool memory. The chat's history keeps the user/assistant text either
+way. With **Harness = native** (and `auto`), the chat stays the NixOS
+control-plane assistant: its built-in tools are the module/config/memory set —
+no general shell — and writes ask through the confirm dialog.
+
+**Approval selector** next to the harness combo (owner wanted the VSCode-style
+permission symbol): *Ask Approval / Auto Edit / Classifier / Full Access
+(yolo)* maps to qwen's `--approval-mode`. It applies to qwen turns only and is
+disabled (grey) for native. Headless qwen cannot ask, so a mode that would ask
+means qwen declines those calls — pick *Full Access (yolo)* for the VSCode-like
+"does everything" behaviour. Persisted per window
+(`preferences.json`: `chat_approval_mode`, default yolo).
+
+**Working directory per chat** (owner, 2027-01-02 — chats belong to different
+projects): the folder chip next to the approval combo shows the directory the
+qwen turns of *this* chat run in; a click opens the recent-folder list or a
+folder dialog. The choice is stored on the chat (`qwen_cwd` in the session
+file) and survives reopening it; a live Qwen transcript shows its own folder.
+New chats inherit the global default (Settings → **4b**, *Qwen folder*), then
+the most recently used folder, then the folder of the most recent live Qwen
+session (the project you are working in with Qwen Code right now), then home —
+but never the previous chat's project: **New** clears the qwen chain and its
+folder. The chip is grey for
+native, like the approval combo.
+
 **Retry / timeouts:** Chat and Companion show **Retry** after an error (resends the
 last user message). Settings → **4c · LLM request**: HTTP timeout (default 300s)
 and auto-retries on transient failures before the first streamed token

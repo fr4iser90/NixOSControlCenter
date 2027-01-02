@@ -704,6 +704,51 @@ class QwenResumeWorker(QThread):
             self.failed.emit(f"{exc}\n{traceback.format_exc()}")
 
 
+class ChatQwenWorker(QThread):
+    """Ein Chat-Turn über den qwen-Harness — qwen bringt seine Tools mit.
+
+    Owner (2027-01-02): Harness qwen im Chat soll über Qwen-Code-Tools laufen
+    (Shell, Edit …); nur Harness native bleibt das Control-Plane-Assistent.
+    ``resume`` hält die Kette: die erste Antwort liefert qwen's session_id,
+    die nächste dreht dieselbe Session weiter. Der Approval-Modus kommt aus
+    der Toolbar des Chats — headless kann nicht fragen, der Modus entscheidet.
+    """
+
+    event = Signal(object)
+    failed = Signal(str)
+
+    def __init__(
+        self,
+        text: str,
+        cwd: str,
+        approval: str,
+        resume: str | None,
+        history: list[dict],
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self._text = text
+        self._cwd = cwd
+        self._approval = approval
+        self._resume = resume
+        self._history = history
+
+    def run(self) -> None:
+        try:
+            from harness import get_harness
+
+            for ev in get_harness("qwen").send(
+                self._text,
+                cwd=self._cwd or None,
+                approval_mode=self._approval,
+                resume=self._resume,
+                history=self._history,
+            ):
+                self.event.emit(ev)
+        except Exception as exc:  # noqa: BLE001
+            self.failed.emit(f"{exc}\n{traceback.format_exc()}")
+
+
 _FOLLOWUP_PROMPT = (
     "You close a coding-assistant conversation. Predict the messages the USER "
     "would naturally type next, most likely first.\n"
@@ -1342,6 +1387,9 @@ class ChatPage(QWidget):
         self._followup_worker: FollowupWorker | None = None
         self._followup_gen = 0
         self._last_turn_failed = False
+        # Laufender Turn über den qwen-Harness? Dann bleibt die Antwort im
+        # NCC-Chat stehen und die qwen-Session-Id wird mitgeschrieben.
+        self._qwen_turn = False
         # ask_id -> Feed-Zeile der Frage-Karte; der Worker steht bis auf eine
         # Antwort Still. Adressiert über die Zeile, nicht über ein Widget: das
         # entsteht erst, wenn die Karte sichtbar wird.
@@ -1399,7 +1447,7 @@ class ChatPage(QWidget):
 
         bar.addWidget(QLabel("Model"))
         self.model_combo = QComboBox()
-        self.model_combo.setMinimumWidth(200)
+        self.model_combo.setMinimumWidth(170)
         self.model_combo.currentIndexChanged.connect(self.on_model_changed)
         bar.addWidget(self.model_combo)
 
@@ -1428,6 +1476,43 @@ class ChatPage(QWidget):
         self.harness_resolved_lbl.setStyleSheet("color: palette(mid); font-size: 11px;")
         bar.addWidget(self.harness_resolved_lbl)
         self._refresh_harness_resolved()
+
+        # Owner (2027-01-02): Berechtigungs-Wahlfeld wie in VSCode — wie viel
+        # Recht der aktuelle Chat hat. Wirkt nur mit Harness qwen; native bleibt
+        # Control-Plane und fragt bei Writes ohnehin per Dialog nach. Kein
+        # Label: die Combo-Texte erklären sich selbst, und die Toolbar ist eng.
+        self.approval_combo = QComboBox()
+        self.approval_combo.setMinimumWidth(110)
+        for key, label in (
+            ("default", "Ask Approval"),
+            ("auto-edit", "Auto Edit"),
+            ("auto", "Classifier"),
+            ("yolo", "Full Access (yolo)"),
+        ):
+            self.approval_combo.addItem(label, key)
+        from core.store.preferences import get_chat_approval_mode
+
+        ai = self.approval_combo.findData(get_chat_approval_mode())
+        if ai >= 0:
+            self.approval_combo.setCurrentIndex(ai)
+
+        def _on_approval(_i: int = 0) -> None:
+            from core.store.preferences import set_chat_approval_mode
+
+            set_chat_approval_mode(str(self.approval_combo.currentData() or "yolo"))
+
+        self.approval_combo.currentIndexChanged.connect(_on_approval)
+        bar.addWidget(self.approval_combo)
+        self._refresh_approval_state()
+
+        # Owner (2027-01-02): Arbeitsordner pro Chat sichtbar und schaltbar —
+        # Chats gehören oft zu unterschiedlichen Projekten. Der Chip zeigt den
+        # wirksamen Ordner; ein Klick wählt einen (Verlauf + Dialog). Pro Chat
+        # gemerkt, neue Chats erben den letzten benutzten.
+        self.cwd_btn = QToolButton()
+        self.cwd_btn.clicked.connect(self._pick_cwd)
+        bar.addWidget(self.cwd_btn)
+        self._refresh_cwd_label()
 
         new_btn = QPushButton("New")
         new_btn.setToolTip("Start a new chat session")
@@ -2248,6 +2333,110 @@ class ChatPage(QWidget):
         set_default_harness_mode(mode)
         self._refresh_harness_resolved()
 
+    def _refresh_approval_state(self) -> None:
+        """Das Approval-Wahlfeld gilt nur, wenn auch qwen den Turn fährt."""
+        if not hasattr(self, "approval_combo"):
+            return  # __init__ ruft das vor dem Bau des Combos
+        on = self.harness_mode() == "qwen"
+        self.approval_combo.setEnabled(on)
+        self.approval_combo.setToolTip(
+            "How much a turn may run on its own. Headless qwen cannot ask —\n"
+            "'Ask Approval' means qwen declines what it would have to confirm."
+            if on
+            else "Only with harness qwen — native stays control-plane."
+        )
+        if hasattr(self, "cwd_btn"):
+            self.cwd_btn.setEnabled(on)
+
+    def _effective_cwd(self) -> str:
+        """Der Ordner, in dem qwen-Turns dieses Chats laufen.
+
+        Reihenfolge: Chat-eigener Ordner (pro Projekt gemerkt) → allgemeine
+        Einstellung → zuletzt benutzter Ordner → Ordner der letzten Qwen-
+        Session → Home.
+        """
+        from core.store.preferences import get_chat_qwen_cwd, get_qwen_cwd_history
+
+        return (
+            self.session.qwen_cwd
+            or get_chat_qwen_cwd()
+            or (get_qwen_cwd_history() or [""])[0]
+            or self._ambient_cwd()
+            or str(Path.home())
+        )
+
+    def _ambient_cwd(self) -> str:
+        """Ordner der zuletzt aktiven Qwen-Session — Projekt-Übernahme.
+
+        Owner (2027-01-02): Chats gehören zu unterschiedlichen Projekten; der
+        Ordner soll von selbst mitlaufen, in dem gerade mit qwen Code
+        gearbeitet wird — statt in Home zu landen.
+        """
+        try:
+            from harness.transcript import get
+
+            adapter = get(SOURCE_QWEN)
+            if adapter is None:
+                return ""
+            for s in adapter.list_sessions(limit=5) or []:
+                cwd = str(s.get("cwd") or "")
+                if cwd:
+                    return cwd
+                sid = str(s.get("id") or "")
+                if not sid:
+                    continue
+                try:
+                    cwd = str(adapter.cwd_of(sid) or "")
+                except Exception:  # noqa: BLE001 — undeutbare Datei ist egal
+                    continue
+                if cwd:
+                    return cwd
+            return ""
+        except Exception:  # noqa: BLE001 — keine Übernahme ist kein Absturz
+            return ""
+
+    def _refresh_cwd_label(self) -> None:
+        if not hasattr(self, "cwd_btn"):
+            return
+        cwd = self._effective_cwd()
+        self.cwd_btn.setText(Path(cwd).name or cwd)
+        self.cwd_btn.setToolTip(
+            f"Working directory for qwen turns:\n{cwd}\n"
+            "Click to switch — each chat remembers its own folder."
+        )
+
+    def _pick_cwd(self) -> None:
+        from core.store.preferences import get_qwen_cwd_history
+
+        menu = QMenu(self)
+        history = get_qwen_cwd_history()
+        for path in history[:6]:
+            act = menu.addAction(Path(path).name or path)
+            act.setToolTip(path)
+            act.triggered.connect(lambda _checked=False, p=path: self._set_cwd(p))
+        if history:
+            menu.addSeparator()
+        other = menu.addAction("Other folder…")
+        other.triggered.connect(self._choose_cwd_dialog)
+        menu.exec(self.cwd_btn.mapToGlobal(self.cwd_btn.rect().bottomLeft()))
+
+    def _choose_cwd_dialog(self) -> None:
+        path = QFileDialog.getExistingDirectory(
+            self, "Working directory for qwen", self._effective_cwd()
+        )
+        if path:
+            self._set_cwd(path)
+
+    def _set_cwd(self, path: str) -> None:
+        from core.store.preferences import push_qwen_cwd_history
+
+        path = str(path or "").strip()
+        if not path:
+            return
+        push_qwen_cwd_history(path)
+        self.session.qwen_cwd = path
+        self._refresh_cwd_label()
+
     def harness_mode(self) -> str:
         return str(self.harness_combo.currentData() or "auto")
 
@@ -2264,6 +2453,7 @@ class ChatPage(QWidget):
                 self.harness_resolved_lbl.setText(f"→ {resolved}")
         else:
             self.harness_resolved_lbl.setText("")
+        self._refresh_approval_state()
 
     def _finish_think_block(self) -> None:
         import time
@@ -2613,11 +2803,17 @@ class ChatPage(QWidget):
     def on_new_session(self) -> None:
         if self._busy:
             return
+        # Ein neuer Chat ist ein neues Projekt: die qwen-Kette (und ihr Ordner)
+        # darf nicht aus dem alten Chat mitgerissen werden — sonst läuft der
+        # neue Chat im Projektordner des Vorgängers.
+        self.session.qwen_session_id = ""
+        self.session.qwen_cwd = ""
         self.session.reset_conversation()
         self.feed_view.clear()
         self._reset_live_rows()
         self._invalidate_ctx()
         self._refresh_landing()
+        self._refresh_cwd_label()
         self.sidebar.show_source(SOURCE_NCC, self.session.session_id)
         self._maybe_refresh_transcript()
 
@@ -2718,6 +2914,11 @@ class ChatPage(QWidget):
             refresh_models=False,
             available_models=prev_models,
         )
+        # qwen-Kette mitnehmen: hat dieser Chat schon Turns über den
+        # qwen-Harness gedreht, fährt die nächste Runde dieselbe Session.
+        self.session.qwen_session_id = str(data.get("qwen_session_id") or "")
+        self.session.qwen_cwd = str(data.get("qwen_cwd") or "")
+        self._refresh_cwd_label()
         # Cards from the previous session belong to a worker that no longer exists.
         self.feed_view.clear()
         self._reset_live_rows()
@@ -2772,7 +2973,10 @@ class ChatPage(QWidget):
             available_models=prev_models,
         )
         self.session.read_only = True
+        # Der Chip zeigt den Ordner der lebenden Quelle, nicht den Home-Default.
+        self.session.qwen_cwd = cwd
         self._live_qwen = (session_id, cwd)
+        self._refresh_cwd_label()
         self.feed_view.clear()
         self._reset_live_rows()
         self._populate_models(fetch=False)
@@ -2935,6 +3139,27 @@ class ChatPage(QWidget):
             # seine Datei weit — NCC liest danach nach.
             session_id, cwd = self._live_qwen
             self._worker = QwenResumeWorker(text, session_id, cwd, self)
+        elif self.harness_mode() == "qwen":
+            # Owner (2027-01-02): Harness qwen fährt den Turn — qwen bringt
+            # seine eigenen Tools mit. Die Geschichte bleibt im NCC-Chat
+            # (user/assistant), die Werkzeug-Kette trägt qwen selbst (--resume).
+            from core.store.preferences import get_chat_approval_mode
+
+            history = list(self.session.messages)
+            self.session.messages.append({"role": "user", "content": text})
+            # Resume findet qwen's Session nur in ihrem Ordner — der Chat-Ordner
+            # schlägt daher die allgemeine Einstellung.
+            cwd = self._effective_cwd()
+            self.session.qwen_cwd = cwd
+            self._qwen_turn = True
+            self._worker = ChatQwenWorker(
+                text,
+                cwd,
+                get_chat_approval_mode(),
+                self.session.qwen_session_id or None,
+                history,
+                self,
+            )
         else:
             self._worker = ChatWorker(self.session, text, images, self)
         self._worker.event.connect(self.on_event)
@@ -3018,7 +3243,22 @@ class ChatPage(QWidget):
                 self._tag_last_role_bubble(b, "assistant")
             else:
                 self._discard_empty_stream_bubble()
+            if self._qwen_turn and text.strip():
+                # Der qwen-Turn schreibt sein Werkzeug-Transcript selbst; im
+                # NCC-Chat bleibt die Antwort als Geschichte stehen.
+                self.session.messages.append({"role": "assistant", "content": text})
             self._update_meta()
+        elif kind == "qwen_session":
+            sid = str(event.get("session_id") or "")
+            if (
+                sid
+                and not self.session.read_only
+                and self.session.qwen_session_id != sid
+            ):
+                # Erste Antwort einer qwen-Kette: ab jetzt dreht die nächste
+                # Runde dieselbe qwen-Session weiter (--resume).
+                self.session.qwen_session_id = sid
+                self.session.persist()
         elif kind == "tool":
             self._discard_empty_stream_bubble()
             from core.store.preferences import get_trace_density
@@ -3103,6 +3343,7 @@ class ChatPage(QWidget):
             self._add_bubble("Status", f"Spawned nested run: {title}", markdown=False)
         elif kind == "done":
             self._set_activity(None)
+            self._qwen_turn = False
             self._finish_think_block()
             self._discard_empty_stream_bubble()
             self._settle_ask_cards()

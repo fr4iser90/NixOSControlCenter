@@ -242,6 +242,48 @@ predates changelog tracking; no release history is reconstructed here.
   `test_the_followup_parser_drops_lists_markdown_and_commands`,
   `test_disabling_followups_keeps_the_bar_silent`,
   `test_the_settings_followup_controls_persist`.
+- **Der Harness-Wahlfeld im Chat wirkt — qwen bringt seine Tools mit**
+  (Owner 2027-01-02: „bei harness qwen sollte das via qwen code tools laufen,
+  nur bei nativ Control-Plane only"). Bisher war die Combo in der Chat-
+  Toolbar inert (`on_send` fuhr immer die native ChatSession). Jetzt: Harness qwen
+  fährt den Turn über `ChatQwenWorker` → `QwenHarness`; qwen's Tool-Runden
+  rendern wie im Qwen-Tab. Die erste Antwort trägt qwen's `session_id`
+  (neues `qwen_session`-Event aus dem stream-json), die nächste Runde
+  läuft per `--resume` in dieselbe Session weiter — im gespeicherten
+  `qwen_cwd`, denn qwen findet Sessions nur in ihrem Ordner. Die
+  Chat-Historie hält User/Assistant-Text beider Wege. Harness native/auto bleibt
+  das Control-Plane-Assistent (eingebaute Tools, Confirm-Dialoge).
+  **Approval-Wahlfeld** neben der Harness-Combo (Owner wollte das
+  VSCode-Berechtigungssymbol): Ask Approval / Auto Edit / Classifier /
+  Full Access (yolo) → `--approval-mode` (`QwenHarness.send(approval_mode=…)`
+  schlägt die Env-Variable). Headless kann nicht fragen — ein fragender
+  Modus heißt Ablehnung; „Full Access" entspricht VSCode-yolo. Deaktiviert
+  (grau) bei native. Persistiert (`chat_approval_mode`, default yolo);
+  Qwen-Arbeitsordner in Settings 4b (`chat_qwen_cwd`, leer = Home).
+  Gemessen 2027-01-02 (qwen 0.30.6): `run_shell_command` lief mit yolo
+  durch, `qwen_session`-Event kam, Antwort = Echo-Output, 13 s.
+  Abdeckung: `test_qwen_harness_chat_goes_over_the_harness`,
+  `test_the_qwen_chain_resumes_the_same_session`,
+  `test_native_harness_stays_control_plane`,
+  `test_the_approval_combo_persists_and_gates_on_qwen`.
+- **Arbeitsordner pro Chat sichtbar und übernommen** (Owner 2027-01-02:
+  „die Arbeitsordner müssen korrekt gesetzt werden — Chats gehören oft zu
+  unterschiedlichen Projekten"). Der Ordner-Chip neben dem Approval-Wahlfeld
+  zeigt den wirksamen Ordner des Chats (Ordnername, Tooltip = voller Pfad);
+  ein Klick öffnet Verlauf + Ordnerdialog (`qwen_cwd_history`, max. 8). Pro
+  Chat gemerkt im Session-File (`qwen_cwd`), überlebt Wiederöffnen; lebende
+  Qwen-Transkripte zeigen ihren eigenen Ordner. Ein neuer Chat erbt Settings
+  4b → zuletzt benutzter Ordner → Ordner der letzten lebenden Qwen-Session
+  (Projekt-Übernahme: in dem gerade mit qwen Code gearbeitet wird) → Home,
+  aber nie die Kette des alten Chats:
+  **New** löscht `qwen_session_id`/`qwen_cwd` (vorher riss „New" die qwen-
+  Session und den Projektordner des Vorgängers mit). Grau bei native wie das
+  Approval-Wahlfeld.
+  Abdeckung: `test_the_cwd_chip_sets_and_shows_the_chat_folder`,
+  `test_a_qwen_turn_runs_in_the_chat_folder`,
+  `test_a_new_chat_forgets_the_previous_project_chain`,
+  `test_a_new_chat_inherits_the_current_qwen_project_folder`,
+  `test_the_folder_chip_is_gated_like_the_approval_combo`.
 - **Ein Arbeitsgang wird zu einer Zeile** (Owner 2027-01-01: „nach einem
   prompt vieles liest, denkt etc."). Zwischen zwei Antworten stehen Denken und
   Tool-Spuren — in einer langen Session Dutzend hintereinander, und jede für

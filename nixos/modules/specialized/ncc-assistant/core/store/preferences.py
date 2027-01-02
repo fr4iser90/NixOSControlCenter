@@ -139,6 +139,55 @@ def set_followup_count(n: int) -> None:
     )
 
 
+#: Approval-Modus pro Chat für den qwen-Harness (Owner 2027-01-02: ein
+#: Berechtigungs-Wahlfeld wie in VSCode). Headless kann nicht fragen — der
+#: Modus entscheidet also, wie viel qwen allein darf.
+APPROVAL_MODES = ("default", "auto-edit", "auto", "yolo")
+APPROVAL_DEFAULT = "yolo"
+
+
+def get_chat_approval_mode() -> str:
+    raw = load_preferences().get("chat_approval_mode")
+    if isinstance(raw, str) and raw.strip() in APPROVAL_MODES:
+        return raw.strip()
+    return APPROVAL_DEFAULT
+
+
+def set_chat_approval_mode(mode: str) -> None:
+    m = (mode or "").strip()
+    if m in APPROVAL_MODES:
+        save_preferences({"chat_approval_mode": m})
+
+
+def get_chat_qwen_cwd() -> str:
+    raw = load_preferences().get("chat_qwen_cwd")
+    return str(raw).strip() if isinstance(raw, str) else ""
+
+
+def set_chat_qwen_cwd(path: str) -> None:
+    save_preferences({"chat_qwen_cwd": str(path or "").strip()})
+
+
+#: Zuletzt benutzte qwen-Arbeitsordner (Owner 2027-01-02: Chats gehören oft zu
+#: unterschiedlichen Projekten — der Ordner pro Chat bleibt gemerkt).
+QWEN_CWD_HISTORY_MAX = 8
+
+
+def get_qwen_cwd_history() -> list[str]:
+    raw = load_preferences().get("qwen_cwd_history")
+    if not isinstance(raw, list):
+        return []
+    return [str(x).strip() for x in raw if str(x).strip()][:QWEN_CWD_HISTORY_MAX]
+
+
+def push_qwen_cwd_history(path: str) -> None:
+    p = str(path or "").strip()
+    if not p:
+        return
+    out = [p, *[h for h in get_qwen_cwd_history() if h != p]]
+    save_preferences({"qwen_cwd_history": out[:QWEN_CWD_HISTORY_MAX]})
+
+
 def get_expand_thinking_while_streaming() -> bool:
     return bool(load_preferences().get("expand_thinking_while_streaming"))
 

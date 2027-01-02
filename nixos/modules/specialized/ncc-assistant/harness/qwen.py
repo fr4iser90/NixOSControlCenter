@@ -233,6 +233,7 @@ class QwenHarness:
         session: Any | None = None,
         history: list[dict[str, Any]] | None = None,
         resume: str | None = None,
+        approval_mode: str | None = None,
     ) -> Iterator[Event]:
         del session
         info = self.probe()
@@ -306,7 +307,13 @@ class QwenHarness:
         # is declined and the harness can only talk. The voice daemon exports
         # NCC_ASSISTANT_QWEN_APPROVAL_MODE (voice.agent.approvalMode); unset =
         # qwen's own default, i.e. tools declined in non-interactive mode.
-        approval = (os.environ.get("NCC_ASSISTANT_QWEN_APPROVAL_MODE") or "").strip()
+        # A per-turn ``approval_mode`` (the chat's permission selector) wins
+        # over the environment — the GUI decides per chat, not per process.
+        approval = (
+            approval_mode
+            or os.environ.get("NCC_ASSISTANT_QWEN_APPROVAL_MODE")
+            or ""
+        ).strip()
         if approval:
             cmd += ["--approval-mode", approval]
         # Speed lever (voice.agent.model → NCC_VOICE_AGENT_MODEL): select a
@@ -340,6 +347,7 @@ class QwenHarness:
         emitted_reply = False
         last_reply = ""
         result_seen = False
+        session_emitted = False
         rc = 0
         try:
             for line in proc.stdout:
@@ -364,6 +372,13 @@ class QwenHarness:
                     continue
                 if not isinstance(obj, dict):
                     continue
+                # Die Session-Id trägt qwen in system/assistant/result mit —
+                # einmal gemerkt, damit die Oberfläche die Kette (--resume)
+                # weiterspielen kann.
+                sid = str(obj.get("session_id") or "")
+                if sid and not session_emitted:
+                    session_emitted = True
+                    yield {"kind": "qwen_session", "session_id": sid}
                 for ev in map_qwen_line(obj):
                     ev_kind = str(ev.get("kind") or "")
                     if ev_kind == "assistant_delta":
